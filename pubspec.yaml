@@ -82,10 +82,6 @@ dev_dependencies:
   graphql_codegen: 3.0.2
   json_serializable: ^6.14.1
   drift_dev: ^2.35.0
-  # Adaptive For you P0 (D204 Q7): the offline replay evaluator, a pure
-  # Dart path package used by tests only (never by app code on main).
-  foryou_eval:
-    path: packages/foryou_eval
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

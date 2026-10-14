@@ -426,13 +426,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  foryou_eval:
-    dependency: "direct dev"
-    description:
-      path: "packages/foryou_eval"
-      relative: true
-    source: path
-    version: "0.1.0"
   freezed:
     dependency: "direct dev"
     description:

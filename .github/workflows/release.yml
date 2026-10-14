@@ -1,0 +1,160 @@
+# Goes to .github/workflows/release.yml in the Unstable-Enjoyer/Toasty-Stash
+# repo, where the app sits at the repo root (pubspec.yaml, android/, lib/,
+# CHANGELOG.md). Runs when a tag vX.Y.Z is pushed.
+# Assets (fixed names, the in-app updater and Obtainium rely on them):
+#   ToastyStash-<version>-arm64-v8a.apk / -armeabi-v7a.apk / -universal.apk
+#   each with a .sha256 file. Tags are vX.Y.Z; Obtainium's APK filter: ToastyStash-.*-arm64-v8a\.apk
+# Secrets (repo Settings > Secrets and variables > Actions):
+#   ANDROID_KEYSTORE_B64   base64 of the release .jks (keep an offline backup!)
+#   ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   EXPECTED_CERT_SHA256   release certificate SHA-256 (hex; colons, spaces and case are ignored)
+# Two jobs (least privilege): `build` holds the signing secrets and can only
+# read the repo; `publish` can write releases and never sees a secret.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      # A tag that does not match pubspec `version:` would name the files
+      # vX.Y.Z while their version code says otherwise (D103 review P2-10).
+      - name: Tag matches pubspec version
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          P=$(awk '/^version:/{print $2; exit}' pubspec.yaml)
+          P=${P%%+*}
+          if [ "$P" != "$V" ]; then
+            echo "tag $GITHUB_REF_NAME does not match pubspec version '$P'"
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      # Pinned to a full commit SHA (v2.23.0). flutter-version is the SDK used locally.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with: { channel: stable, flutter-version: "3.47.5", cache: true }
+      # Java reads key.properties as a .properties file, so a backslash in a
+      # password or alias is written doubled (as tooling does for local
+      # release builds) and a leading space is escaped (it would be trimmed).
+      # Limits: a value with a line break cannot be stored and fails the build;
+      # keep secrets to plain ASCII, since the file's character encoding is up
+      # to Java. '=', ':', '#', '!' and quotes inside a value are safe.
+      # Values go straight to the file and are never echoed.
+      - name: Write signing config (never printed)
+        working-directory: android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SP: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          if [ -z "$KS" ] || [ -z "$SP" ] || [ -z "$KA" ] || [ -z "$KP" ]; then
+            echo "a signing secret is missing"
+            exit 1
+          fi
+          NL=$'\n'; CR=$'\r'
+          for S in "$SP" "$KA" "$KP"; do
+            case "$S" in
+              *"$NL"*|*"$CR"*) echo "a signing secret contains a line break"; exit 1 ;;
+            esac
+          done
+          esc() { # double the backslashes, escape a leading space
+            local v=${1//\\/\\\\}
+            [ "${v:0:1}" = " " ] && v="\\$v"
+            printf '%s' "$v"
+          }
+          printf '%s' "$KS" | base64 -d > release.jks
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$PWD/release.jks" "$(esc "$SP")" "$(esc "$KA")" "$(esc "$KP")" > key.properties
+      # D103: the in-app updater and Obtainium pick the APK by name.
+      # Three single-purpose builds (NOT --split-per-abi, which adds
+      # 1000*abi to the version code and would make the universal APK look
+      # like a downgrade): every APK has the same version code.
+      - name: Build signed release APKs (arm64-v8a, armeabi-v7a, universal)
+        env: { CHAMP_REQUIRE_RELEASE_SIGNING: "1" }
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          OUT=$GITHUB_WORKSPACE/dist
+          mkdir -p "$OUT"
+          flutter pub get
+          build() { # <target-platform> <abi label>
+            flutter build apk --release --target-platform "$1"
+            cp build/app/outputs/flutter-apk/app-release.apk "$OUT/ToastyStash-$V-$2.apk"
+          }
+          build android-arm64 arm64-v8a
+          build android-arm armeabi-v7a
+          build android-arm,android-arm64 universal
+      - name: Verify signer (every APK)
+        env: { EXPECTED: "${{ secrets.EXPECTED_CERT_SHA256 }}" }
+        run: |
+          [ -n "$EXPECTED" ] || { echo "EXPECTED_CERT_SHA256 is not set"; exit 1; }
+          # Colons, spaces and case do not matter (keytool prints AA:BB:..).
+          norm() { printf '%s' "$1" | tr -d ':[:space:]' | tr 'A-F' 'a-f'; }
+          WANT=$(norm "$EXPECTED")
+          [ -n "$WANT" ] || { echo "EXPECTED_CERT_SHA256 is empty after cleanup"; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for APK in dist/ToastyStash-*.apk; do
+            GOT=$("$BT/apksigner" verify --print-certs "$APK" | awk -F': ' '/SHA-256 digest/{print $2; exit}')
+            [ -n "$GOT" ] && [ "$(norm "$GOT")" = "$WANT" ] || { echo "signer mismatch: $APK"; exit 1; }
+          done
+      - name: Package (checksums and notes)
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          (cd dist && for f in ToastyStash-*.apk; do sha256sum "$f" > "$f.sha256"; done)
+          awk -v v="$V" '$0 ~ "^## \\["v"\\]"{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
+          # Release-notes gate: no empty notes, no placeholder date.
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "CHANGELOG.md has no notes for $V"
+            exit 1
+          fi
+          if grep -F "## [$V]" CHANGELOG.md | grep -q 'TBD'; then
+            echo "CHANGELOG.md heading for $V still says TBD"
+            exit 1
+          fi
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/release.jks android/key.properties
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: release-files }
+      - name: Create the release (GitHub CLI)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          [ -s notes.md ] || { echo "notes.md is missing or empty"; exit 1; }
+          for A in arm64-v8a armeabi-v7a universal; do
+            for F in "dist/ToastyStash-$V-$A.apk" "dist/ToastyStash-$V-$A.apk.sha256"; do
+              [ -f "$F" ] || { echo "missing $F"; exit 1; }
+            done
+          done
+          # Releases are created as drafts (D228): only the owner sees the draft and publishes it.
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --draft \
+            dist/ToastyStash-*.apk dist/*.sha256 \
+            --title "Toasty Stash $GITHUB_REF_NAME" \
+            --notes-file notes.md
