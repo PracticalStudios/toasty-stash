@@ -8,8 +8,8 @@
 ///   whose learned profile already carries its likes, so the Feed's pages
 ///   stay exactly what its engine produced;
 /// * session de-duplication: the top picks one screen shows are avoided
-///   by the others' random draws and lowered in their ranked draws for the
-///   rest of the app session;
+///   by the others' draws for the rest of the app session (a pool too
+///   small to fill a page without them ranks them lowered);
 /// * a base profile and coverage from the server's play history when the
 ///   Feed index has not been built yet.
 ///
@@ -44,7 +44,7 @@ enum ForYouConsumer {
 }
 
 /// Tuning of the shared layer. Scores from the Feed engine are weighted
-/// sums of signals in −1..1 sampled at temperature 0.15-0.6, so these
+/// sums of signals in −1..1 sampled at temperature 0.15-0.3, so these
 /// nudges move an item by roughly one softmax "step".
 abstract final class ForYouTuning {
   /// Home's default scene / gallery mix (O-F31): an even blend, whatever
@@ -64,7 +64,8 @@ abstract final class ForYouTuning {
   /// slider's stop (D77, ×0 … ×2).
   static const double oCountBoost = 0.08;
 
-  /// Lowered score of another screen's top pick.
+  /// Lowered score of another screen's top pick (only ranked when the
+  /// pool cannot fill the page without it).
   static const double dedupPenalty = 0.35;
 
   /// Items at the head of a screen's first page that count as its top

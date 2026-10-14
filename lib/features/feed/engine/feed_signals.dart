@@ -21,7 +21,9 @@ double performerSignal(FeedPost item, AffinityProfile profile) {
 }
 
 /// Largest, over the item's tags, of
-/// `clamp(min(lift / maxTagLift, 1) + affinity, −1, 1)`; no tags → 0.
+/// `clamp(share × min(lift / maxTagLift, 1) + affinity, −1, 1)`, where
+/// share is the profile's [AffinityProfile.historyShare] (1 until the
+/// first deliberate interaction, D231); no tags → 0.
 double tagSignal(
   FeedPost item,
   Map<String, double> tagLifts,
@@ -33,7 +35,10 @@ double tagSignal(
   for (final t in item.tags) {
     final lift = tagLifts[t.id] ?? 0;
     final liftNorm = math.min(safeDivide(lift, maxTagLift), 1.0);
-    final value = clampNum(liftNorm + (profile.tagAffinities[t.id] ?? 0), -1, 1);
+    final value = clampNum(
+        profile.historyShare * liftNorm + (profile.tagAffinities[t.id] ?? 0),
+        -1,
+        1);
     if (value > max) max = value;
   }
   return max;

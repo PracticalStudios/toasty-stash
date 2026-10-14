@@ -205,6 +205,7 @@ FeedAlgorithmState drainPausedSignals(FeedAlgorithmState state) {
         overlay,
         post,
         ForYouLearning.scale(s, learn),
+        logged: true,
       );
       n++;
     } on FormatException {
@@ -241,6 +242,7 @@ final class ForYouFeedbackUndo {
     required this.interactions,
     required this.queued,
     required this.hid,
+    this.action,
   });
 
   final ForYouFeedbackKind kind;
@@ -261,6 +263,10 @@ final class ForYouFeedbackUndo {
 
   /// Less like this hid the card (it was not hidden before).
   final bool hid;
+
+  /// The overlay's action on this item before (null: none), so Undo puts
+  /// back that action alone (D231).
+  final LikeAction? action;
 }
 
 List<String> _capped(List<String> list, String key) {
@@ -318,6 +324,7 @@ List<String> _capped(List<String> list, String key) {
       interactions: next.feedInteractions - state.feedInteractions,
       queued: pausedSignalCount(next) > queuedBefore,
       hid: hid,
+      action: o.evidence.of(item.key),
     ),
   );
 }
@@ -378,6 +385,9 @@ FeedAlgorithmState undoForYouFeedback(
               undo.performers,
             ),
             studioAffinities: restore(o.studioAffinities, undo.studios),
+            // Only this item's action goes back; the others, and the
+            // decay the action applied to them, stay as the values do.
+            evidence: o.evidence.restored(undo.key, undo.action),
           ),
     feedInteractions: (state.feedInteractions - undo.interactions)
         .clamp(0, 1 << 31)

@@ -17,7 +17,8 @@ final Provider<ForYouSession> forYouSessionProvider = Provider<ForYouSession>((
 });
 
 /// The Feed's hooks into the shared engine: the other screens' top picks
-/// are lowered in its ranked draws and skipped by its random draws. Both
+/// are skipped by its draws (ranked lowered only when the pool cannot fill
+/// the page without them). Both
 /// empty (the Feed's own ranking, unchanged) until another screen showed
 /// a "For you" page. O(picks).
 ({Map<String, double> adjustments, Set<String> avoid}) forYouFeedHooks(

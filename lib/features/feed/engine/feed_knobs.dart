@@ -60,7 +60,7 @@ abstract final class ForYouLearning {
   static double factor(int stop) => factors[stop.clamp(0, 4)];
 
   /// The most a single action may move one affinity at Fast and Very
-  /// fast (a full-strength like is 0.45 at Normal).
+  /// fast (a full-strength like is 0.6 at Normal).
   static const double maxActionStrength = 0.6;
 
   /// [strength] scaled for learning stop [stop]; faster stops are capped

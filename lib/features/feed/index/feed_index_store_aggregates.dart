@@ -60,9 +60,17 @@ extension FeedIndexAggregates on FeedIndexStore {
   ///
   /// Cost (host, 20 % of scenes played): 100,000 scenes × 10 tags ≈ 0.6 s,
   /// 1,000,000 × 15 ≈ 4 s, on the writer's isolate; readers keep the old
-  /// copy meanwhile. Memory: SQLite's sorter for the played links' tag
-  /// groups (3 M rows at 1 M scenes) and the rate map (one entry per tag
-  /// on a played scene).
+  /// copy meanwhile. D231 adds seven queries (synthetic index after
+  /// ANALYZE, 2 performers per scene): the performers and studios of the
+  /// 1,000 newest played scenes, their play rates, and the library shares
+  /// of tags, performers and studios; about 40 ms at 50,000 scenes × 10 tags
+  /// and 1.45 s at 1,000,000 × 8 (performer rates 0.37 s, studio rates
+  /// 0.39 s, tag shares 0.44 s, the rest under 0.1 s each). Stored: the
+  /// rates of at most the performers and studios on those 1,000 scenes
+  /// (1,883 and 198 there, about 50 KB; listing every played one was
+  /// 91,285, 2.3 MB) and the shares of about 550 entities (about 9 KB).
+  /// Memory: SQLite's sorter for the played links' tag and performer
+  /// groups (3 M rows at 1 M scenes) and the rate maps.
   Future<bool> refreshAggregates(
     DateTime now, {
     Future<void> Function(Future<void> Function() write)? write,
@@ -74,7 +82,14 @@ extension FeedIndexAggregates on FeedIndexStore {
           (FeedMetaKeys.precomputedCache, _precomputedData),
           (FeedMetaKeys.coverageCache, () => _coverageData(now)),
         ]) {
-      if (_stored(await meta(key))?.$1 == version) continue;
+      final (String, Map<String, Object?>)? have = _stored(await meta(key));
+      // A copy stored before D231 has no performer and studio rates, and no
+      // library shares (added last): redo it.
+      if (have?.$1 == version &&
+          (key != FeedMetaKeys.precomputedCache ||
+              have!.$2.containsKey('tagShares'))) {
+        continue;
+      }
       final String json = jsonEncode(<String, Object?>{
         'v': version,
         'data': await compute(),
@@ -200,6 +215,83 @@ extension FeedIndexAggregates on FeedIndexStore {
             (((r['played'] as int?) ?? 0) / t) / math.max(base, 0.001);
       }
     }
+    // D231: the same rate for performers and studios, so the blend can tell
+    // a taste from an entity on most scenes. Only the performers and studios
+    // of the newest played scenes the base profile reads (`profileRows`,
+    // 1,000) are listed: the blend reads no other, and the copy is decoded
+    // at every session start. Performers take the tags' shape (played links
+    // by primary key, grouped; each total one range count on
+    // `idx_ps_performer`). Studios: the played scenes off
+    // `idx_s_play_count`, grouped (`+studio_id`: left to itself, SQLite
+    // walks all of `idx_s_studio` and looks every scene row up, 1.3 s at
+    // 1,000,000 scenes after ANALYZE), each total one index-only range count
+    // on `idx_s_studio`.
+    final Map<String, double> performerRates = <String, double>{};
+    final Map<String, double> studioRates = <String, double>{};
+    if (base > 0) {
+      const String recent =
+          'SELECT id, studio_id FROM scenes WHERE play_count > 0 '
+          'AND last_played_at IS NOT NULL ORDER BY last_played_at DESC '
+          'LIMIT 1000';
+      final Set<String> recentPerformers = <String>{
+        for (final Map<String, Object?> r in await _select(
+          'SELECT DISTINCT ps.performer_id AS who FROM ($recent) r '
+          'CROSS JOIN performers_scenes ps ON ps.scene_id = r.id',
+        ))
+          '${r['who']}',
+      };
+      final Set<String> recentStudios = <String>{
+        for (final Map<String, Object?> r in await _select(
+          'SELECT DISTINCT studio_id AS who FROM ($recent) '
+          'WHERE studio_id IS NOT NULL',
+        ))
+          '${r['who']}',
+      };
+      for (final Map<String, Object?> r in await _select(
+        'WITH p AS (SELECT ps.performer_id AS who, COUNT(*) AS played '
+        'FROM scenes s CROSS JOIN performers_scenes ps ON ps.scene_id = s.id '
+        'WHERE s.play_count > 0 GROUP BY ps.performer_id) '
+        'SELECT p.who AS who, p.played AS played, (SELECT COUNT(*) FROM '
+        'performers_scenes x WHERE x.performer_id = p.who) AS total FROM p',
+      )) {
+        final int t = (r['total'] as int?) ?? 0;
+        if (t == 0 || !recentPerformers.contains('${r['who']}')) continue;
+        performerRates['${r['who']}'] =
+            (((r['played'] as int?) ?? 0) / t) / math.max(base, 0.001);
+      }
+      for (final Map<String, Object?> r in await _select(
+        'WITH p AS (SELECT studio_id AS who, COUNT(*) AS played FROM scenes '
+        'WHERE play_count > 0 AND studio_id IS NOT NULL '
+        'GROUP BY +studio_id) '
+        'SELECT p.who AS who, p.played AS played, (SELECT COUNT(*) FROM scenes '
+        'x WHERE x.studio_id = p.who) AS total FROM p',
+      )) {
+        final int t = (r['total'] as int?) ?? 0;
+        if (t == 0 || !recentStudios.contains('${r['who']}')) continue;
+        studioRates['${r['who']}'] =
+            (((r['played'] as int?) ?? 0) / t) / math.max(base, 0.001);
+      }
+    }
+    // D231: the share of the scenes that carry each common tag, performer
+    // and studio ([FeedConstants.libraryShareFloor] and up), played or not.
+    // Each is one ordered walk of the entity's own index (`idx_st_tag`,
+    // `idx_ps_performer`, `idx_s_studio`), counted per group with no sort.
+    Future<Map<String, double>> shares(String id, String from) async {
+      final int least = math.max(
+        1,
+        (total * FeedConstants.libraryShareFloor).ceil(),
+      );
+      return <String, double>{
+        if (total > 0)
+          for (final Map<String, Object?> r in await _select(
+            'SELECT $id AS id, COUNT(*) AS n FROM $from '
+            'GROUP BY $id HAVING COUNT(*) >= ?',
+            <Object?>[least],
+          ))
+            '${r['id']}': ((r['n'] as int?) ?? 0) / total,
+      };
+    }
+
     return FeedPrecomputedAggregate(
       totalScenes: total,
       scenesPlayed: played,
@@ -207,6 +299,16 @@ extension FeedIndexAggregates on FeedIndexStore {
       totalPlayDuration: (s['dur'] as num?)?.toDouble() ?? 0,
       basePlayRate: base,
       tagPlayRates: rates,
+      performerPlayRates: performerRates,
+      studioPlayRates: studioRates,
+      shares: LibraryShares(
+        tags: await shares('tag_id', 'scenes_tags'),
+        performers: await shares('performer_id', 'performers_scenes'),
+        studios: await shares(
+          'studio_id',
+          'scenes WHERE studio_id IS NOT NULL',
+        ),
+      ),
     ).toJson();
   }
 }

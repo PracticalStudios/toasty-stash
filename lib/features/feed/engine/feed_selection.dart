@@ -15,7 +15,7 @@ import 'feed_settings.dart';
 import 'feed_signals.dart';
 
 /// Share of random picks: `max(0.10 + dvf/100 × 0.20,
-/// 1 − 0.13 × ln(1 + interactions))`.
+/// 1 − 0.5 × ln(1 + interactions))`.
 double computeRandomRate(num feedInteractions, double discoverVsFamiliar) {
   final floor = FeedConstants.randomFloorMin +
       (discoverVsFamiliar / 100) *
@@ -24,9 +24,9 @@ double computeRandomRate(num feedInteractions, double discoverVsFamiliar) {
       floor, 1.0 - FeedConstants.convergenceRate * math.log(1 + feedInteractions));
 }
 
-/// Softmax temperature from the Discover slider: `0.15 + dvf/100 × 0.45`.
+/// Softmax temperature from the Discover slider: `0.15 + dvf/100 × 0.15`.
 double selectionTemperature(double discoverVsFamiliar) =>
-    0.15 + (discoverVsFamiliar / 100) * 0.45;
+    0.15 + (discoverVsFamiliar / 100) * FeedConstants.temperatureSpan;
 
 /// Pick one index with probability proportional to
 /// `exp((score − max) / max(T, 0.01))`. Empty → −1; one item → 0.
@@ -136,7 +136,9 @@ bool _hasClash(
 /// Shared "For you" engine hooks (D36.3), both empty by default so the
 /// Feed's own pages are unchanged: [scoreAdjustments] (item key → value
 /// added to its score in ranked picks) and [avoidKeys] (skipped by random
-/// picks like meh'd items; still allowed in ranked picks and the top-up).
+/// picks like meh'd items, and by ranked picks and the top-up while enough
+/// other candidates are left to fill them; only a pool too small for that
+/// ranks them, lowered by their adjustment).
 ///
 /// Complexity with C candidates, F tags + performers per item, K = pageSize,
 /// W = 5: scoring O(C × F); ranked sampling O(K × C) (each pick is an O(C)
@@ -192,9 +194,22 @@ List<FeedPost> selectFeedPage({
   final temperature = selectionTemperature(settings.discoverVsFamiliar);
 
   final used = <String>{};
-  List<FeedPost> ranked(List<FeedPost> pool, int count) => _pickScored(pool,
-      count, temperature, profile, weights, precomputed, nowMs, used, rng,
-      scoreAdjustments, favorites);
+  List<FeedPost> ranked(List<FeedPost> pool, int count) {
+    var from = pool;
+    if (avoidKeys.isNotEmpty && count > 0) {
+      final free = [
+        for (final p in pool)
+          if (!avoidKeys.contains(p.key)) p,
+      ];
+      var open = 0;
+      for (final p in free) {
+        if (!used.contains(p.key)) open++;
+      }
+      if (open >= count) from = free;
+    }
+    return _pickScored(from, count, temperature, profile, weights,
+        precomputed, nowMs, used, rng, scoreAdjustments, favorites);
+  }
 
   final picks = <FeedPost>[
     ..._pickRandom(scenes, randomScene, used, mehSet, rng),

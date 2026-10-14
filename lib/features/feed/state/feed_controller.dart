@@ -90,6 +90,9 @@ class FeedController extends Notifier<FeedViewState>
   bool _dirty = false;
   bool _visible = true;
 
+  /// The newest like or unlike not saved yet ([_LikeBump], D231).
+  final _LikeBump _likeBump = _LikeBump();
+
   /// Bumped by a rebuild (server switch): async work of an older run stops.
   int _run = 0;
 
@@ -166,6 +169,7 @@ class FeedController extends Notifier<FeedViewState>
     _stateLoaded = false;
     _stateUnverified = false;
     _dirty = false;
+    _likeBump.reset();
     _pendingLikes.clear();
     _pendingSettings.clear();
     _unverifiedOps.clear();
@@ -406,35 +410,6 @@ class FeedController extends Notifier<FeedViewState>
       exhausted: false,
     );
     return true;
-  }
-
-  /// Session start (spec §8): profile, precomputed lifts and coverage from
-  /// the index, a new session seed, the blend with the learned overlay.
-  Future<void> _startSession(FeedIndexStore store, int run) async {
-    final int now = _clock.nowMs();
-    final List<ProfileRow> rows = await store.profileRows();
-    final FeedPrecomputedAggregate pre = await store.precomputed();
-    final DbState db = await store.coverage(
-      DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
-    );
-    if (!_live(run)) return; // L1: never onto the state of a newer run
-    final FeedSessionStart start = startSession(
-      savedState: _algo.toJson(),
-      profileRows: rows,
-      tagPlayRates: pre.tagPlayRates,
-      basePlayRate: pre.basePlayRate,
-      dbState: db,
-      sessionSeed: generateSessionSeed(_random),
-      nowMs: now,
-    );
-    _algo = start.state;
-    _base = start.baseProfile;
-    _inputs = FeedRankInputs(
-      profile: start.blendedProfile,
-      precomputed: start.precomputed,
-      dbState: db,
-    );
-    if (ref.mounted) state = state.copyWith(dbState: db);
   }
 
   /// How much of the index the ranked pages may use (D58.3): 1 once it is

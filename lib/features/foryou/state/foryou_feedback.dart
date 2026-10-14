@@ -7,7 +7,8 @@
 ///   a settings edit and a Never show edit never overwrite each other;
 /// * the running Feed controller as the owner of that state while it
 ///   runs ([ForYouStateSink]: edits go to it, it saves them);
-/// * [forYouStateRevisionProvider], bumped on each such edit: the shared
+/// * [forYouStateRevisionProvider], bumped on each such edit (and on a
+///   saved like or unlike, D231): the shared
 ///   engine reads the saved state again for its next page (Home, Reels
 ///   and Up next skip a newly blocked performer at once) without
 ///   restarting any list;
@@ -172,7 +173,16 @@ final Provider<ForYouStateWriter> forYouStateWriterProvider =
         // No running Feed (it would own the likes): the shared likes show
         // the saved choice of these items only (a small change).
         onLikesSaved: (Map<String, bool> liked) {
-          if (!ref.mounted || !ref.exists(feedLikesProvider)) return;
+          if (!ref.mounted) return;
+          // D231: the saved like ranks the next For you page (the shared
+          // engine reads the saved state again; no list restarts). Not after
+          // a switch to another server: this writer is still mounted until
+          // something reads it there, and that revision is the other one's.
+          if ((ref.read(activeServerProvider)?.id ?? '') ==
+              (server?.id ?? '')) {
+            ref.read(forYouStateRevisionProvider.notifier).bump();
+          }
+          if (!ref.exists(feedLikesProvider)) return;
           if (ref.read(feedLikeSinkProvider).sink != null) return;
           ref.read(feedLikesProvider.notifier).showStored(liked);
         },
@@ -207,7 +217,8 @@ bool forYouFeedUnverified(Ref ref) {
   return ref.read(feedSettingsSinkProvider).sink?.stateUnverified ?? false;
 }
 
-/// Bumped on every More / Less / Never show edit this run.
+/// Bumped on every More / Less / Never show edit this run, and (D231) by
+/// each save of a like or unlike.
 class ForYouStateRevision extends Notifier<int> {
   @override
   int build() {

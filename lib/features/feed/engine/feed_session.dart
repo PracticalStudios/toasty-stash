@@ -38,13 +38,17 @@ FeedSessionStart startSession({
   required Object? savedState,
   required List<ProfileRow> profileRows,
   required Map<String, double> tagPlayRates,
+  Map<String, double> performerPlayRates = const <String, double>{},
+  Map<String, double> studioPlayRates = const <String, double>{},
+  LibraryShares shares = LibraryShares.none,
   required double basePlayRate,
   required DbState dbState,
   required int sessionSeed,
   required int nowMs,
 }) {
   var state = savedState == null ? FeedAlgorithmState.initial : migrateState(savedState);
-  final base = buildBaseProfileFromData(profileRows, nowMs);
+  final base = buildBaseProfileFromData(profileRows, nowMs)
+      .withLifts(performerPlayRates, studioPlayRates, shares);
   final blended = blendProfiles(base, state.overlay, state.feedInteractions);
   var maxTagLift = 1.0;
   for (final v in tagPlayRates.values) {

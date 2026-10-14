@@ -147,7 +147,7 @@ final class FeedAlgorithmState {
   static const _known = {
     'version', 'overlay', 'feedInteractions', 'recentlyShown', 'likedItems',
     'mehItems', 'cachedProfile', 'coldCache', 'lastUpdated', 'dbState',
-    'settings',
+    'settings', 'likeEvidence',
   };
 
   FeedAlgorithmState copyWith({
@@ -195,6 +195,9 @@ final class FeedAlgorithmState {
         'lastUpdated': lastUpdated,
         'dbState': dbState?.toJson(),
         'settings': settings.toJson(),
+        // D231: a top-level key (the add-on keeps those), absent while empty.
+        if (!overlay.evidence.isEmpty)
+          'likeEvidence': overlay.evidence.toJson(),
         ...extras,
       };
 }
@@ -210,6 +213,10 @@ bool _jsTruthy(Object? v) =>
 /// - Not an object, or a falsy `version` → defaults.
 /// - Missing overlay maps → {}; missing `feedInteractions` → 0; non-list
 ///   `recentlyShown`/`likedItems`/`mehItems` → [].
+/// - `likeEvidence` (D231) is read onto the overlay; missing (a state saved
+///   before it existed) → none. The blend leaves every value that no
+///   recorded action carried as it is, so older likes keep counting as
+///   before.
 /// - Missing `settings` → defaults. Missing individual settings take their
 ///   defaults (the typed model needs a value for each; the add-on would leave
 ///   them undefined).
@@ -244,7 +251,8 @@ FeedAlgorithmState migrateState(Object? raw) {
   final dropCold = version != FeedConstants.stateVersion;
   return FeedAlgorithmState(
     version: FeedConstants.stateVersion,
-    overlay: AffinityProfile.fromJson(raw['overlay']),
+    overlay: AffinityProfile.fromJson(raw['overlay'])
+        .withEvidence(LikeEvidence.fromJson(raw['likeEvidence'])),
     feedInteractions: jsonInt(raw['feedInteractions']) ?? 0,
     recentlyShown: _stringList(raw['recentlyShown']),
     likedItems: _stringList(raw['likedItems']),

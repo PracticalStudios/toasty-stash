@@ -1,7 +1,74 @@
-// Read-failed mode retries (see FeedController._loadSavedState), split out of
+// Read-failed mode retries (see FeedController._loadSavedState), and the
+// session start with the like bookkeeping (D231), split out of
 // feed_controller.dart by job. Same library: the extension uses the
 // controller's private state.
 part of 'feed_controller.dart';
+
+/// The newest like or unlike not saved yet (D231), as its op number
+/// ([_OpLog.lastSeq]; 0: none). The first save that covers it bumps
+/// [forYouStateRevisionProvider], so Home, Reels and Up next rank their next
+/// page with it (they read the saved state again; no list restarts). Only a
+/// save that started after the like carries it (its `upTo` is taken with the
+/// snapshot it saves); an older save leaves the mark for the next.
+class _LikeBump {
+  int _seq = 0;
+
+  /// A like or unlike was just made.
+  void mark() => _seq = _OpLog.lastSeq;
+
+  /// A rebuild (server switch): nothing is pending.
+  void reset() => _seq = 0;
+
+  /// A save of every op up to [upTo] finished.
+  void saved(int upTo, Ref ref) {
+    if (_seq == 0 || upTo < _seq) return;
+    _seq = 0;
+    ref.read(forYouStateRevisionProvider.notifier).bump();
+  }
+}
+
+/// Session start and the like bookkeeping, split out of
+/// feed_controller.dart (size rule).
+extension FeedControllerSession on FeedController {
+  /// The liked set changed by a like or unlike made here: the likes
+  /// provider adopts it and the next save bumps the For you revision.
+  void _likesChanged() {
+    _syncLikes();
+    _likeBump.mark();
+  }
+
+  /// Session start (spec §8): profile, precomputed lifts and coverage from
+  /// the index, a new session seed, the blend with the learned overlay.
+  Future<void> _startSession(FeedIndexStore store, int run) async {
+    final int now = _clock.nowMs();
+    final List<ProfileRow> rows = await store.profileRows();
+    final FeedPrecomputedAggregate pre = await store.precomputed();
+    final DbState db = await store.coverage(
+      DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
+    );
+    if (!_live(run)) return; // L1: never onto the state of a newer run
+    final FeedSessionStart start = startSession(
+      savedState: _algo.toJson(),
+      profileRows: rows,
+      tagPlayRates: pre.tagPlayRates,
+      performerPlayRates: pre.performerPlayRates,
+      studioPlayRates: pre.studioPlayRates,
+      shares: pre.shares,
+      basePlayRate: pre.basePlayRate,
+      dbState: db,
+      sessionSeed: generateSessionSeed(_random),
+      nowMs: now,
+    );
+    _algo = start.state;
+    _base = start.baseProfile;
+    _inputs = FeedRankInputs(
+      profile: start.blendedProfile,
+      precomputed: start.precomputed,
+      dbState: db,
+    );
+    if (_ref.mounted) _emit(_now.copyWith(dbState: db));
+  }
+}
 
 /// The least wait between automatic retries started by a save.
 const int _stateRetryEveryMs = 5000;

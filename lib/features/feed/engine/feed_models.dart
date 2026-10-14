@@ -163,6 +163,193 @@ final class FeedPost {
   }
 }
 
+/// One deliberate positive action of the learned overlay (D231): a like,
+/// More like this, a real watch, a gallery browse. The item [key], the
+/// action's [strength] (decayed with the overlay) and what the item carried.
+final class LikeAction {
+  const LikeAction({
+    required this.key,
+    required this.strength,
+    this.tags = const [],
+    this.performers = const [],
+    this.studio,
+  });
+
+  /// The action on [item] at [strength].
+  factory LikeAction.of(FeedPost item, double strength) => LikeAction(
+        key: item.key,
+        strength: strength,
+        tags: [for (final t in item.tags) t.id],
+        performers: [for (final p in item.performers) p.id],
+        studio: item.studio?.id,
+      );
+
+  final String key;
+  final double strength;
+  final List<String> tags;
+  final List<String> performers;
+  final String? studio;
+
+  LikeAction withStrength(double strength) => LikeAction(
+        key: key,
+        strength: strength,
+        tags: tags,
+        performers: performers,
+        studio: studio,
+      );
+
+  Map<String, Object?> toJson() => {
+        'k': key,
+        's': strength,
+        't': tags,
+        'p': performers,
+        if (studio != null) 'st': studio,
+      };
+
+  /// Null when [v] is not an action with a key and a finite strength > 0.
+  static LikeAction? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final key = v['k'];
+    final strength = jsonDouble(v['s']);
+    if (key is! String || strength == null || !strength.isFinite) return null;
+    if (!(strength > 0)) return null;
+    List<String> ids(Object? l) =>
+        l is List ? [for (final e in l) if (e != null) '$e'] : const [];
+    final studio = v['st'];
+    return LikeAction(
+      key: key,
+      strength: strength,
+      tags: ids(v['t']),
+      performers: ids(v['p']),
+      studio: studio == null ? null : '$studio',
+    );
+  }
+}
+
+/// What the deliberate positive actions of a learned overlay were about
+/// (D231): one [LikeAction] per item, the newest last. An overlay value is
+/// clamped to 1 and sums every action, so it no longer says whether a tag
+/// was on two liked items or on twenty, nor which tags came along with which;
+/// the actions do, and the blend reads them ([blendProfiles]). Decayed and
+/// pruned with the overlay. Saved with the state as the top-level key
+/// `likeEvidence`, left out while empty.
+///
+/// Size: one action per item acted on while its decayed strength is at least
+/// [FeedConstants.overlayPruneBelow] (a like stays about 640 deliberate
+/// actions), about 60 to 100 bytes of JSON each.
+final class LikeEvidence {
+  const LikeEvidence({this.actions = const []});
+
+  static const LikeEvidence none = LikeEvidence();
+
+  /// Most actions a saved log is read with (about what the decay leaves).
+  static const int maxActions = 640;
+
+  final List<LikeAction> actions;
+
+  bool get isEmpty => actions.isEmpty;
+
+  /// The summed strength of the actions.
+  double get weight =>
+      actions.fold(0.0, (double sum, LikeAction a) => sum + a.strength);
+
+  /// Per tag, performer and studio: the summed strength of the actions whose
+  /// item carried it.
+  Map<String, double> get tags => _sums((a) => a.tags);
+  Map<String, double> get performers => _sums((a) => a.performers);
+  Map<String, double> get studios => _sums((a) => [?a.studio]);
+
+  Map<String, double> _sums(List<String> Function(LikeAction) ids) {
+    final out = <String, double>{};
+    for (final a in actions) {
+      for (final id in ids(a).toSet()) {
+        out[id] = (out[id] ?? 0) + a.strength;
+      }
+    }
+    return out;
+  }
+
+  /// The action on [key], or null.
+  LikeAction? of(String key) {
+    for (final a in actions) {
+      if (a.key == key) return a;
+    }
+    return null;
+  }
+
+  /// With [action] as the newest; an earlier action on the same item is
+  /// replaced and its strength kept when larger, so acting again on one
+  /// item (like, unlike, like) never counts it twice.
+  LikeEvidence withAction(LikeAction action) {
+    final old = of(action.key);
+    return LikeEvidence(actions: [
+      for (final a in actions)
+        if (a.key != action.key) a,
+      old != null && old.strength > action.strength
+          ? action.withStrength(old.strength)
+          : action,
+    ]);
+  }
+
+  /// Without the action on [key].
+  LikeEvidence without(String key) => of(key) == null
+      ? this
+      : LikeEvidence(actions: [
+          for (final a in actions)
+            if (a.key != key) a,
+        ]);
+
+  /// The action on [key] put back to [before] (null: none), the others as
+  /// they are.
+  LikeEvidence restored(String key, LikeAction? before) =>
+      before == null ? without(key) : without(key).withAction(before);
+
+  Map<String, Object?> toJson() => {
+        'actions': [for (final a in actions) a.toJson()],
+      };
+
+  /// Missing or malformed → [none]; unusable actions are skipped (a copy
+  /// written before the actions were kept reads as none), and only the
+  /// newest [maxActions] are kept.
+  static LikeEvidence fromJson(Object? v) {
+    if (v is! Map) return none;
+    final list = v['actions'];
+    if (list is! List) return none;
+    final actions = <LikeAction>[];
+    final seen = <String>{};
+    for (final e in list) {
+      final a = LikeAction.fromJson(e);
+      if (a != null && seen.add(a.key)) actions.add(a);
+    }
+    if (actions.isEmpty) return none;
+    // A saved log never has more than it naturally reaches; a bigger one
+    // (hand-made) keeps its newest.
+    return LikeEvidence(
+      actions: actions.length > maxActions
+          ? actions.sublist(actions.length - maxActions)
+          : actions,
+    );
+  }
+}
+
+/// The share of the library's scenes that carry a tag, a performer or a
+/// studio (0..1), for those at or above
+/// [FeedConstants.libraryShareFloor]; anything rarer is missing and reads
+/// as 0. Session data from the index aggregate, not saved with a profile.
+final class LibraryShares {
+  const LibraryShares({
+    this.tags = const {},
+    this.performers = const {},
+    this.studios = const {},
+  });
+
+  static const LibraryShares none = LibraryShares();
+
+  final Map<String, double> tags;
+  final Map<String, double> performers;
+  final Map<String, double> studios;
+}
+
 /// Tag / performer / studio affinity maps (id → value). Used for the base
 /// profile (0..1), the learned overlay (−1..1), and the blended profile (−1..1).
 final class AffinityProfile {
@@ -170,6 +357,11 @@ final class AffinityProfile {
     this.tagAffinities = const {},
     this.performerAffinities = const {},
     this.studioAffinities = const {},
+    this.historyShare = 1,
+    this.performerLifts = const {},
+    this.studioLifts = const {},
+    this.shares = LibraryShares.none,
+    this.evidence = LikeEvidence.none,
   });
 
   static const AffinityProfile empty = AffinityProfile();
@@ -177,6 +369,60 @@ final class AffinityProfile {
   final Map<String, double> tagAffinities;
   final Map<String, double> performerAffinities;
   final Map<String, double> studioAffinities;
+
+  /// The play history's share of a blended profile (`blendAlpha`; 1 for a
+  /// base profile, an overlay, and a blend with no deliberate interaction
+  /// yet). The tag lift, which also comes from the play history, counts at
+  /// this share (D231), so a learned tag can still rise above a tag that is
+  /// only played a lot. Not saved.
+  final double historyShare;
+
+  /// Per performer and studio of a base profile: its play rate over the base
+  /// play rate (like the tag lift; 1 = played as often as any scene, so it
+  /// says nothing about taste). Read by the blend to tell a real preference
+  /// from an entity on most scenes. Not saved; an id missing here counts as
+  /// 1, so a profile rebuilt from a saved copy or from an old aggregate
+  /// switches the history floor off.
+  final Map<String, double> performerLifts;
+  final Map<String, double> studioLifts;
+
+  /// On a base profile: how common each tag, performer and studio is in the
+  /// library, so the blend can tell what the likes single out from what is
+  /// on many scenes anyway (D231). Not saved; without it nothing is common.
+  final LibraryShares shares;
+
+  /// On a learned overlay: what its positive actions were about (D231).
+  final LikeEvidence evidence;
+
+  /// This profile with the lifts of its performers and studios, and the
+  /// library [shares].
+  AffinityProfile withLifts(
+    Map<String, double> performers,
+    Map<String, double> studios, [
+    LibraryShares shares = LibraryShares.none,
+  ]) =>
+      AffinityProfile(
+        tagAffinities: tagAffinities,
+        performerAffinities: performerAffinities,
+        studioAffinities: studioAffinities,
+        historyShare: historyShare,
+        performerLifts: performers,
+        studioLifts: studios,
+        shares: shares,
+        evidence: evidence,
+      );
+
+  /// This profile with [evidence] (an overlay read from a saved state).
+  AffinityProfile withEvidence(LikeEvidence evidence) => AffinityProfile(
+        tagAffinities: tagAffinities,
+        performerAffinities: performerAffinities,
+        studioAffinities: studioAffinities,
+        historyShare: historyShare,
+        performerLifts: performerLifts,
+        studioLifts: studioLifts,
+        shares: shares,
+        evidence: evidence,
+      );
 
   bool get isEmpty =>
       tagAffinities.isEmpty &&
@@ -208,6 +454,8 @@ Map<String, double> _numMap(Object? v) {
   };
 }
 
+/// [_numMap] for sums of like strengths: a sum that is not finite or is
+/// negative is dropped.
 /// Session-only numbers computed at session start (`types.ts:152-158`).
 final class SessionPrecomputed {
   const SessionPrecomputed({

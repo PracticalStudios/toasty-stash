@@ -92,8 +92,9 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
   /// The user's favorites (read once per session start; null: none).
   final Future<ForYouFavorites> Function()? favorites;
 
-  /// Bumped by a More / Less / Never show edit: the next page reads the
-  /// saved state again (no list restarts).
+  /// Bumped by a More / Less / Never show edit and by a saved like or
+  /// unlike (D231): the next page reads the saved state again (no list
+  /// restarts, pages already handed out stay as they are).
   final int Function()? stateRevision;
   int _seenState = 0;
 

@@ -230,7 +230,7 @@ extension FeedControllerControls on FeedController {
         ],
       ),
     );
-    if (!identical(before.likedItems, _algo.likedItems)) _syncLikes();
+    if (!identical(before.likedItems, _algo.likedItems)) _likesChanged();
     _instant?.clear();
     _saveSoon();
     if (settingsChanged && _reloads(before.settings, _algo.settings)) _reset();
@@ -436,7 +436,7 @@ extension FeedControllerReactions on FeedController {
         meh: _algo.mehItems.toSet(),
       ),
     );
-    if (list == ReactionList.liked) _syncLikes();
+    if (list == ReactionList.liked) _likesChanged();
     _savePolicy?.markDeliberate();
     unawaited(_save());
   }
@@ -708,6 +708,8 @@ extension FeedControllerReactions on FeedController {
     if (!_live(run) || !identical(_store, store)) return;
     _sinceSave.dropUpTo(upTo);
     _unverifiedOps.dropUpTo(upTo); // moved there by a refusal meanwhile
+    // D231: a saved like ranks the next For you pages ([_LikeBump]).
+    _likeBump.saved(upTo, _ref);
     // Queued for this server while the Feed runs: applied and saved now.
     _applyQueuedFromElsewhere();
   }

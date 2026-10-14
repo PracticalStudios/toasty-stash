@@ -39,13 +39,29 @@ abstract final class FeedConstants {
   static const double randomFloorMax = 0.30;
 
   /// How fast random picks give way to ranked picks as interactions grow
-  /// (`:18`).
-  static const double convergenceRate = 0.13;
+  /// (`:18`; the add-on's 0.13, raised by D231 so a few likes show: the
+  /// floor is reached after 4 interactions at Discover 50).
+  static const double convergenceRate = 0.5;
+
+  /// Deliberate interactions over which the learned overlay takes its
+  /// share of the blended profile (`blendAlpha`; the add-on's 30, D231).
+  static const double blendInteractions = 1;
+
+  /// How much the softmax temperature grows over the Discover slider
+  /// (`selectionTemperature`; the add-on's 0.45, D231).
+  static const double temperatureSpan = 0.15;
 
   /// Like strength range; the like is scaled by how much of the card was
-  /// watched (`:23-24`).
-  static const double likeBaseStrength = 0.25;
-  static const double likeMaxStrength = 0.45;
+  /// watched (`:23-24`; the add-on's 0.25 and 0.45, D231).
+  static const double likeBaseStrength = 0.5;
+  static const double likeMaxStrength = 0.6;
+
+  /// The smallest share of the library's scenes at which a tag, performer or
+  /// studio is listed in [LibraryShares] (D231). Rarer ones read as 0: after
+  /// 20 likes (weight about 10) chance gives such an entity at most 0.02 of
+  /// like strength against the 0.5 of one like, and the lists stay a few
+  /// hundred entries at any library size (at most `tags per scene / 0.002`).
+  static const double libraryShareFloor = 0.002;
 
   /// Meh strength (`:25`).
   static const double mehStrength = -0.25;

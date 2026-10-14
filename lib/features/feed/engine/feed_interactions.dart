@@ -69,7 +69,7 @@ abstract final class InteractionSignals {
     );
   }
 
-  /// Like strength `0.25 + 0.20 × clamp(engagement, 0, 1)`, where engagement
+  /// Like strength `0.5 + 0.1 × clamp(engagement, 0, 1)`, where engagement
   /// is that card's largest watched fraction (galleries: null → 0)
   /// (`AO:src/features/feed/LikeButton.tsx:44-49`; follows the add-on, not the
   /// Kotlin port's "most visible card", DIVERGENCES D29).
@@ -106,11 +106,17 @@ double clampAffinity(double v) => v.isFinite ? math.max(-1, math.min(1, v)) : 0;
 /// Add [strength] to the overlay entry of each tag, performer, and the studio
 /// of [item], clamping each to −1..1. Maps are unbounded, as in the add-on
 /// (the Kotlin port's 2000-entry cap is not followed, DIVERGENCES D25).
+///
+/// With [logged] (a deliberate action), a positive [strength] also records
+/// the action in the overlay's [LikeEvidence] (one per item, D231), and a
+/// negative one takes its own amount off the item's action; the action goes
+/// when what is left is under `overlayPruneBelow`, so a Less removes a like.
 AffinityProfile applyOverlayNudge(
   AffinityProfile overlay,
   FeedPost item,
-  double strength,
-) {
+  double strength, {
+  bool logged = false,
+}) {
   final tags = Map<String, double>.of(overlay.tagAffinities);
   final performers = Map<String, double>.of(overlay.performerAffinities);
   final studios = Map<String, double>.of(overlay.studioAffinities);
@@ -122,15 +128,30 @@ AffinityProfile applyOverlayNudge(
   }
   final s = item.studio;
   if (s != null) studios[s.id] = clampAffinity((studios[s.id] ?? 0) + strength);
+  var evidence = overlay.evidence;
+  if (logged && strength.isFinite) {
+    if (strength > 0) {
+      evidence = evidence.withAction(LikeAction.of(item, strength));
+    } else if (strength < 0) {
+      // A meh lowers the item's action by its own amount; a Less removes it.
+      final had = evidence.of(item.key);
+      final left = had == null ? 0.0 : had.strength + strength;
+      evidence = left >= FeedConstants.overlayPruneBelow
+          ? evidence.restored(item.key, had!.withStrength(left))
+          : evidence.without(item.key);
+    }
+  }
   return AffinityProfile(
     tagAffinities: tags,
     performerAffinities: performers,
     studioAffinities: studios,
+    evidence: evidence,
   );
 }
 
 /// Multiply every overlay value by 0.99 and drop entries whose size is
-/// below 0.001 (`engine.ts:356-363`).
+/// below 0.001 (`engine.ts:356-363`). The overlay's [LikeEvidence] decays
+/// with it, so an old like fades from both alike.
 AffinityProfile decayOverlay(AffinityProfile overlay) {
   Map<String, double> decay(Map<String, double> m) {
     final out = <String, double>{};
@@ -141,10 +162,17 @@ AffinityProfile decayOverlay(AffinityProfile overlay) {
     return out;
   }
 
+  final actions = <LikeAction>[];
+  for (final a in overlay.evidence.actions) {
+    final d = a.strength * FeedConstants.overlayDecay;
+    if (d >= FeedConstants.overlayPruneBelow) actions.add(a.withStrength(d));
+  }
   return AffinityProfile(
     tagAffinities: decay(overlay.tagAffinities),
     performerAffinities: decay(overlay.performerAffinities),
     studioAffinities: decay(overlay.studioAffinities),
+    evidence:
+        actions.isEmpty ? LikeEvidence.none : LikeEvidence(actions: actions),
   );
 }
 
@@ -221,7 +249,8 @@ final class FeedInteractionRecorder {
       );
     }
     strength = ForYouLearning.scale(strength, learn);
-    var overlay = applyOverlayNudge(state.overlay, item, strength);
+    var overlay =
+        applyOverlayNudge(state.overlay, item, strength, logged: deliberate);
     final interactions = state.feedInteractions + (deliberate ? 1 : 0);
     var reblend = deliberate;
     if (!deliberate &&
