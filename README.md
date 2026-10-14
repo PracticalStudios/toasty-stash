@@ -37,13 +37,14 @@ Toasty Stash is free and open source under the GNU General Public License v3.0.
 
 The top of the page is a row of chips built from the front-page rows you saved in the Stash web UI. A style mixer lets you adjust the feed with plain-language weight sliders, presets, a learning-speed control and a switch that pauses learning.
 
+The style mixer is part of For you settings, and its settings apply to Home, Reels and the Feed. Its weight sliders adjust how much each ranking factor counts toward your feed. Its learning-speed control sets how much each like, skip or watch changes your picks, from Slow to Very fast, or Paused.
+
 ### A ranked feed of scenes and galleries that adapts to what you like and watch [For you]
+
+<p>The feed is ranked by your likes and viewing. A gallery shelf and recently added galleries and images appear inside it. The same ranking powers the suggestions on the watch page.</p>
 
 <table>
   <tr>
-    <td valign="top">
-      <p>The feed is ranked by your likes and viewing. A gallery shelf and recently added galleries and images appear inside it. The same ranking powers the suggestions on the watch page.</p>
-    </td>
     <td valign="top" width="240">
       <img src="docs/images/foryou-tablet-portrait.webp" width="240" alt="Toasty Stash on a tablet in portrait.">
     </td>
@@ -99,15 +100,19 @@ Choose the lists the hub shows, from saved filters, recently added items, contin
 
 ### Photo sets in a theater view or an image viewer [Galleries]
 
+<p>Galleries open in a theater view or an image viewer. A segmented position line shows where you are. Tap a segment to jump, or drag to scrub, and a floating preview shows the position. Images sort by file name in natural order.</p>
+
 <table>
   <tr>
-    <td valign="top">
-      <p>Galleries open in a theater view or an image viewer. A segmented position line shows where you are. Tap a segment to jump, or drag to scrub, and a floating preview shows the position. Images sort by file name in natural order.</p>
-    </td>
     <td valign="top" width="260">
       <img src="docs/images/gallery.webp" width="260" alt="The photo viewer on photo 2 of 6, a pink and steel toaster on a woven mat.">
       <br>
       <sub>Photo viewer for galleries, showing photo 2 of 6</sub>
+    </td>
+    <td valign="top" width="220">
+      <img src="docs/images/demo-gallery.webp" width="220" alt="Animated clip of a photo swiped to the next one, pulled down into the image grid, and the grid paged.">
+      <br>
+      <sub>From one photo to the image grid</sub>
     </td>
   </tr>
 </table>
@@ -123,15 +128,17 @@ Each page has a header, stats, a favorite button, and a row of chips above an en
 
 ## Install
 
-Download the APK from the [Releases page](https://github.com/Unstable-Enjoyer/toasty-stash/releases/latest). Most phones need the arm64 file, `ToastyStash-<version>-arm64-v8a.apk`. Use `ToastyStash-<version>-universal.apk` if you are unsure. Open the file to install it, and allow installing from this source if Android asks.
+An APK is an Android app installation file. On the [Releases page](https://github.com/Unstable-Enjoyer/toasty-stash/releases/latest), expand **Assets** and download `ToastyStash-<version>-arm64-v8a.apk` for most phones, or `ToastyStash-<version>-universal.apk` if you are unsure. Open the downloaded file from your browser's downloads or your phone's Files app. If Android asks, open Settings and allow that browser or file manager to install apps from this source. Return to the installer, tap **Install**, then **Open**.
 
 The app updates itself from Settings > About > Check for updates.
 
 Obtainium is a free Android app that installs and updates apps straight from their GitHub Releases. To use it with Toasty Stash, add `https://github.com/Unstable-Enjoyer/toasty-stash` as the source and set the APK filter to `ToastyStash-.*-arm64-v8a\.apk`.
 
+If you chose the universal APK, use `ToastyStash-.*-universal\.apk` instead.
+
 ## Connect to your server
 
-1. Open the app. On first run, enter the address of your Stash server. Add the port if your server does not use the default port.
+1. Open the app. On first run, enter the full address you use to open Stash in a browser, including `http://` or `https://` and any port shown in that address. For example: `http://192.168.1.20:9999`. The address must be reachable from the phone.
 2. If your server asks for an API key, paste it in. Create the key in your Stash server's settings. The app keeps the key in the phone's secure storage.
 3. Not sure of the address? Tap **Find my server**. The app scans your local network for a Stash server. It only finds servers on the same network as the phone.
 
@@ -139,8 +146,10 @@ Obtainium is a free Android app that installs and updates apps straight from the
 
 Clone the repository and run `flutter pub get`, then `flutter build apk --debug`, with a Flutter install whose Dart SDK matches `sdk: ^3.13.4` in `pubspec.yaml`. A plain `flutter build apk` makes a release build, which needs the maintainer's signing key and stops without it. Self-built APKs are debug or self-signed builds.
 
-<details id="full-feature-list">
-<summary>Full feature list</summary>
+## Full feature list
+
+<details>
+<summary>Show all features</summary>
 
 - **A ranked feed that adapts to what you like and watch.** Shelves of galleries and recently added items sit inside it. [For you]
 - **A home page of rows.** Built from the front-page rows you saved in the Stash web UI, with a style mixer for the feed's weights, presets, a learning-speed control and a pause switch. [Home]
@@ -152,8 +161,8 @@ Clone the repository and run `flutter pub get`, then `flutter build apk --debug`
 - **Photo galleries.** A theater view and an image viewer with a segmented position line. Tap a segment to jump, or drag to scrub. Images sort by file name in natural order. [Galleries]
 - **Channel-style pages.** A header, stats, a favorite button, and a row of chips over an endless grid. [Performers, studios and tags]
 - **A local network scan.** Finds a Stash server on the same network as the phone, and can move a saved server to a new address. [Find my server]
-- **Menus and previews.** One card menu with More / Less like this. Hold a thumbnail to preview it. Previews autoplay in single-column lists.
-- **Resume.** Choose Ask, Always continue or Always start over. The scene page offers both Resume and Start over.
+- **Menus and previews.** The card menu includes More like this and Less like this, which add to or take back what For you learns from that item. Hold a thumbnail to preview it. In single-column lists, the card in the middle of the screen plays a muted preview.
+- **Resume playback.** Settings > Playback > Partly watched videos sets what happens when you open a video you partly watched: Ask shows a prompt with Continue from [time] or Start over, Always continue resumes at the saved point, and Always start over begins at the start. The scene page offers Resume from [time] and Start from beginning.
 - **Settings.** Playback, feeds, vertical video, ranking, appearance themes, and data and storage cache controls.
 
 </details>
