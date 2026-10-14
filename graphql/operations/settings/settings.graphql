@@ -1,0 +1,222 @@
+# P5.1 Settings operations. Rows H1, H12, A12 (FEATURE-PARITY-MATRIX).
+#
+# Secret-bearing fields are split out on purpose:
+# - SettingsConfiguration never selects general.apiKey, general.username,
+#   general.password, stashBoxes.api_key or interface.handyKey.
+# - SettingsSecurity reads only the login name (never the password hash).
+# - SettingsStashBoxKeys reads stash-box keys only at save time, so an
+#   edited stash-box list can be written back without dropping the keys of
+#   the entries the user did not touch. The keys stay in memory for that one
+#   call and are never logged or stored.
+#
+# Task options in `defaults` (scan/identify/autoTag/generate) are never
+# selected or written (D3, H4).
+
+query SettingsConfiguration {
+  configuration {
+    general {
+      stashes {
+        path
+        excludeVideo
+        excludeImage
+      }
+      databasePath
+      backupDirectoryPath
+      deleteTrashPath
+      generatedPath
+      metadataPath
+      configFilePath
+      scrapersPath
+      pluginsPath
+      cachePath
+      blobsPath
+      blobsStorage
+      ffmpegPath
+      ffprobePath
+      calculateMD5
+      videoFileNamingAlgorithm
+      parallelTasks
+      previewAudio
+      previewSegments
+      previewSegmentDuration
+      previewExcludeStart
+      previewExcludeEnd
+      previewPreset
+      transcodeHardwareAcceleration
+      maxTranscodeSize
+      maxStreamingTranscodeSize
+      transcodeInputArgs
+      transcodeOutputArgs
+      liveTranscodeInputArgs
+      liveTranscodeOutputArgs
+      drawFunscriptHeatmapRange
+      writeImageThumbnails
+      createImageClipsFromVideos
+      maxSessionAge
+      logFile
+      logOut
+      logLevel
+      logAccess
+      logFileMaxSize
+      useCustomSpriteInterval
+      spriteInterval
+      minimumSprites
+      maximumSprites
+      spriteScreenshotSize
+      videoExtensions
+      imageExtensions
+      galleryExtensions
+      createGalleriesFromFolders
+      galleryCoverRegex
+      excludes
+      imageExcludes
+      customPerformerImageLocation
+      stashBoxes {
+        endpoint
+        name
+        max_requests_per_minute
+      }
+      pythonPath
+    }
+    interface {
+      sfwContentMode
+      menuItems
+      soundOnPreview
+      wallShowTitle
+      wallPlayback
+      showScrubber
+      maximumLoopDuration
+      autostartVideo
+      autostartVideoOnPlaySelected
+      continuePlaylistDefault
+      showStudioAsText
+      css
+      cssEnabled
+      javascript
+      javascriptEnabled
+      customLocales
+      customLocalesEnabled
+      language
+      imageLightbox {
+        slideshowDelay
+        displayMode
+        scaleUp
+        resetZoomOnNav
+        scrollMode
+        scrollAttemptsBeforeChange
+        disableAnimation
+      }
+      disableDropdownCreate {
+        performer
+        tag
+        studio
+        movie
+        gallery
+      }
+      funscriptOffset
+      useStashHostedFunscript
+    }
+    dlna {
+      serverName
+      enabled
+      port
+      whitelistedIPs
+      interfaces
+      videoSortOrder
+    }
+    scraping {
+      scraperUserAgent
+      scraperCDPPath
+      scraperCertCheck
+      excludeTagPatterns
+    }
+    defaults {
+      deleteFile
+      deleteGenerated
+    }
+    ui
+  }
+}
+
+query SettingsSecurity {
+  configuration {
+    general {
+      username
+    }
+  }
+}
+
+query SettingsStashBoxKeys {
+  configuration {
+    general {
+      stashBoxes {
+        endpoint
+        api_key
+        name
+        max_requests_per_minute
+      }
+    }
+  }
+}
+
+query SettingsDlnaStatus {
+  dlnaStatus {
+    running
+    until
+    recentIPAddresses
+    allowedIPAddresses {
+      ipAddress
+      until
+    }
+  }
+}
+
+query SettingsDirectory($path: String) {
+  directory(path: $path) {
+    path
+    parent
+    directories
+  }
+}
+
+query SettingsValidateStashBox($input: StashBoxInput!) {
+  validateStashBoxCredentials(input: $input) {
+    valid
+    status
+  }
+}
+
+mutation SettingsConfigureGeneral($input: ConfigGeneralInput!) {
+  configureGeneral(input: $input) {
+    parallelTasks
+  }
+}
+
+mutation SettingsConfigureInterface($input: ConfigInterfaceInput!) {
+  configureInterface(input: $input) {
+    sfwContentMode
+  }
+}
+
+mutation SettingsConfigureDlna($input: ConfigDLNAInput!) {
+  configureDLNA(input: $input) {
+    port
+  }
+}
+
+mutation SettingsConfigureScraping($input: ConfigScrapingInput!) {
+  configureScraping(input: $input) {
+    scraperCertCheck
+  }
+}
+
+mutation SettingsConfigureDefaults($input: ConfigDefaultSettingsInput!) {
+  configureDefaults(input: $input) {
+    deleteFile
+    deleteGenerated
+  }
+}
+
+mutation SettingsConfigureUiSetting($key: String!, $value: Any) {
+  configureUISetting(key: $key, value: $value)
+}

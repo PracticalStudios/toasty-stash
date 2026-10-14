@@ -1,0 +1,103 @@
+# Studio reads (C1, C2, D11, D13). Counts with depth -1 include child
+# studios.
+
+fragment StudioCard on Studio {
+  id
+  name
+  image_path
+  favorite
+  rating100
+  organized
+  o_counter
+  created_at
+  updated_at
+  scene_count
+  image_count
+  gallery_count
+  performer_count
+  group_count
+  parent_studio {
+    id
+    name
+  }
+  child_studios {
+    id
+  }
+  tags {
+    id
+    name
+  }
+}
+
+fragment StudioDetail on Studio {
+  ...StudioCard
+  urls
+  aliases
+  details
+  ignore_auto_tag
+  scene_count_all: scene_count(depth: -1)
+  image_count_all: image_count(depth: -1)
+  gallery_count_all: gallery_count(depth: -1)
+  performer_count_all: performer_count(depth: -1)
+  group_count_all: group_count(depth: -1)
+  parent_studio {
+    ...StudioRef
+  }
+  child_studios {
+    ...StudioRef
+  }
+  tags {
+    ...TagRef
+  }
+  groups {
+    ...GroupRef
+  }
+  stash_ids {
+    ...StashIdFields
+  }
+  custom_fields
+}
+
+query FindStudiosCards(
+  $filter: FindFilterType
+  $studio_filter: StudioFilterType
+  $ids: [ID!]
+) {
+  findStudios(filter: $filter, studio_filter: $studio_filter, ids: $ids) {
+    studios {
+      ...StudioCard
+    }
+  }
+}
+
+query CountStudios(
+  $filter: FindFilterType
+  $studio_filter: StudioFilterType
+  $ids: [ID!]
+) {
+  findStudios(filter: $filter, studio_filter: $studio_filter, ids: $ids) {
+    count
+  }
+}
+
+query FindStudioDetail($id: ID!) {
+  findStudio(id: $id) {
+    ...StudioDetail
+  }
+}
+
+# Favorite-only and rating-only writes (D16, E8): only id and the one field
+# are sent.
+mutation StudioUpdateFavorite($id: ID!, $favorite: Boolean!) {
+  studioUpdate(input: { id: $id, favorite: $favorite }) {
+    id
+    favorite
+  }
+}
+
+mutation StudioUpdateRating($id: ID!, $rating100: Int) {
+  studioUpdate(input: { id: $id, rating100: $rating100 }) {
+    id
+    rating100
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Toasty Stash charcoal (D136): flat adaptive-icon background, no gradient.
+         splash_background is the charcoal #25211D on Android 11 and older too (D137 item 2). -->
+    <color name="ic_launcher_background">#25211D</color>
+    <color name="splash_background">#25211D</color>
+</resources>

@@ -1,0 +1,500 @@
+# Single-item editing (P3.2 / P3.3 / P3.5): what each editor reads, the
+# full update / create writes, and the destroy writes. Every edit fragment
+# selects exactly the fields the editor shows (names come along with ids so
+# relation chips can be labelled); an update answers with the same fragment
+# so the editor can compare what the server stored.
+
+# ------------------------------------------------------------ fragments
+
+fragment EditStashId on StashID {
+  endpoint
+  stash_id
+  updated_at
+}
+
+fragment SceneEdit on Scene {
+  id
+  title
+  code
+  date
+  director
+  urls
+  rating100
+  organized
+  details
+  studio {
+    id
+    name
+  }
+  performers {
+    id
+    name
+    disambiguation
+  }
+  tags {
+    id
+    name
+  }
+  groups {
+    scene_index
+    group {
+      id
+      name
+    }
+  }
+  galleries {
+    id
+    title
+    files {
+      basename
+    }
+    folder {
+      path
+    }
+  }
+  stash_ids {
+    ...EditStashId
+  }
+  custom_fields
+  files {
+    path
+  }
+}
+
+fragment PerformerEdit on Performer {
+  id
+  name
+  disambiguation
+  alias_list
+  gender
+  birthdate
+  death_date
+  country
+  ethnicity
+  hair_color
+  eye_color
+  height_cm
+  weight
+  measurements
+  fake_tits
+  penis_length
+  circumcised
+  career_start
+  career_end
+  tattoos
+  piercings
+  urls
+  favorite
+  rating100
+  ignore_auto_tag
+  details
+  tags {
+    id
+    name
+  }
+  stash_ids {
+    ...EditStashId
+  }
+  custom_fields
+}
+
+fragment StudioEdit on Studio {
+  id
+  name
+  aliases
+  urls
+  rating100
+  favorite
+  organized
+  ignore_auto_tag
+  details
+  parent_studio {
+    id
+    name
+  }
+  tags {
+    id
+    name
+  }
+  stash_ids {
+    ...EditStashId
+  }
+  custom_fields
+}
+
+fragment TagEdit on Tag {
+  id
+  name
+  sort_name
+  aliases
+  description
+  favorite
+  ignore_auto_tag
+  parents {
+    id
+    name
+  }
+  children {
+    id
+    name
+  }
+  stash_ids {
+    ...EditStashId
+  }
+  custom_fields
+}
+
+fragment GroupEdit on Group {
+  id
+  name
+  aliases
+  duration
+  date
+  rating100
+  director
+  synopsis
+  urls
+  studio {
+    id
+    name
+  }
+  tags {
+    id
+    name
+  }
+  containing_groups {
+    description
+    group {
+      id
+      name
+    }
+  }
+  sub_groups {
+    description
+    group {
+      id
+      name
+    }
+  }
+  custom_fields
+}
+
+fragment GalleryEdit on Gallery {
+  id
+  title
+  code
+  date
+  photographer
+  urls
+  rating100
+  organized
+  details
+  studio {
+    id
+    name
+  }
+  performers {
+    id
+    name
+    disambiguation
+  }
+  tags {
+    id
+    name
+  }
+  scenes {
+    id
+    title
+    files {
+      basename
+    }
+  }
+  custom_fields
+  files {
+    path
+  }
+  folder {
+    path
+  }
+}
+
+fragment ImageEdit on Image {
+  id
+  title
+  code
+  date
+  photographer
+  urls
+  rating100
+  organized
+  details
+  studio {
+    id
+    name
+  }
+  performers {
+    id
+    name
+    disambiguation
+  }
+  tags {
+    id
+    name
+  }
+  galleries {
+    id
+    title
+    files {
+      basename
+    }
+    folder {
+      path
+    }
+  }
+  custom_fields
+  visual_files {
+    __typename
+    ... on ImageFile {
+      path
+    }
+    ... on VideoFile {
+      path
+    }
+  }
+}
+
+fragment MarkerEdit on SceneMarker {
+  id
+  title
+  seconds
+  end_seconds
+  primary_tag {
+    id
+    name
+  }
+  tags {
+    id
+    name
+  }
+  scene {
+    id
+    title
+    files {
+      basename
+      duration
+    }
+  }
+}
+
+# ------------------------------------------------------------ reads
+
+query EditFindScene($id: ID!) {
+  findScene(id: $id) {
+    ...SceneEdit
+  }
+}
+
+query EditFindPerformer($id: ID!) {
+  findPerformer(id: $id) {
+    ...PerformerEdit
+  }
+}
+
+query EditFindStudio($id: ID!) {
+  findStudio(id: $id) {
+    ...StudioEdit
+  }
+}
+
+query EditFindTag($id: ID!) {
+  findTag(id: $id) {
+    ...TagEdit
+  }
+}
+
+query EditFindGroup($id: ID!) {
+  findGroup(id: $id) {
+    ...GroupEdit
+  }
+}
+
+query EditFindGallery($id: ID!) {
+  findGallery(id: $id) {
+    ...GalleryEdit
+  }
+}
+
+query EditFindImage($id: ID!) {
+  findImage(id: $id) {
+    ...ImageEdit
+  }
+}
+
+# The schema has no single-marker query.
+query EditFindMarker($ids: [ID!]) {
+  findSceneMarkers(ids: $ids) {
+    scene_markers {
+      ...MarkerEdit
+    }
+  }
+}
+
+# A new marker's scene: its name and length (marker times are checked
+# against the length).
+query EditMarkerScene($id: ID!) {
+  findScene(id: $id) {
+    id
+    title
+    files {
+      basename
+      duration
+    }
+  }
+}
+
+# What the delete confirmation and the pickers need from the server's
+# settings: the trash folder (deleted files move there instead of being
+# removed), the default state of the two delete switches, and whether a
+# picker may create a missing item. Secrets are never selected.
+query EditServerSettings {
+  configuration {
+    general {
+      deleteTrashPath
+    }
+    defaults {
+      deleteFile
+      deleteGenerated
+    }
+    interface {
+      disableDropdownCreate {
+        performer
+        tag
+        studio
+        movie
+        gallery
+      }
+    }
+  }
+}
+
+# ------------------------------------------------------------ updates
+
+mutation EditUpdateScene($input: SceneUpdateInput!) {
+  sceneUpdate(input: $input) {
+    ...SceneEdit
+  }
+}
+
+mutation EditUpdatePerformer($input: PerformerUpdateInput!) {
+  performerUpdate(input: $input) {
+    ...PerformerEdit
+  }
+}
+
+mutation EditUpdateStudio($input: StudioUpdateInput!) {
+  studioUpdate(input: $input) {
+    ...StudioEdit
+  }
+}
+
+mutation EditUpdateTag($input: TagUpdateInput!) {
+  tagUpdate(input: $input) {
+    ...TagEdit
+  }
+}
+
+mutation EditUpdateGroup($input: GroupUpdateInput!) {
+  groupUpdate(input: $input) {
+    ...GroupEdit
+  }
+}
+
+mutation EditUpdateGallery($input: GalleryUpdateInput!) {
+  galleryUpdate(input: $input) {
+    ...GalleryEdit
+  }
+}
+
+mutation EditUpdateImage($input: ImageUpdateInput!) {
+  imageUpdate(input: $input) {
+    ...ImageEdit
+  }
+}
+
+mutation EditUpdateMarker($input: SceneMarkerUpdateInput!) {
+  sceneMarkerUpdate(input: $input) {
+    ...MarkerEdit
+  }
+}
+
+# ------------------------------------------------------------ creates
+
+mutation EditCreatePerformer($input: PerformerCreateInput!) {
+  performerCreate(input: $input) {
+    ...PerformerEdit
+  }
+}
+
+mutation EditCreateStudio($input: StudioCreateInput!) {
+  studioCreate(input: $input) {
+    ...StudioEdit
+  }
+}
+
+mutation EditCreateTag($input: TagCreateInput!) {
+  tagCreate(input: $input) {
+    ...TagEdit
+  }
+}
+
+mutation EditCreateGroup($input: GroupCreateInput!) {
+  groupCreate(input: $input) {
+    ...GroupEdit
+  }
+}
+
+mutation EditCreateGallery($input: GalleryCreateInput!) {
+  galleryCreate(input: $input) {
+    ...GalleryEdit
+  }
+}
+
+mutation EditCreateMarker($input: SceneMarkerCreateInput!) {
+  sceneMarkerCreate(input: $input) {
+    ...MarkerEdit
+  }
+}
+
+# ------------------------------------------------------------ deletes
+
+mutation EditDestroyScene($input: SceneDestroyInput!) {
+  sceneDestroy(input: $input)
+}
+
+mutation EditDestroyImage($input: ImageDestroyInput!) {
+  imageDestroy(input: $input)
+}
+
+mutation EditDestroyGallery($input: GalleryDestroyInput!) {
+  galleryDestroy(input: $input)
+}
+
+mutation EditDestroyPerformer($input: PerformerDestroyInput!) {
+  performerDestroy(input: $input)
+}
+
+mutation EditDestroyStudio($input: StudioDestroyInput!) {
+  studioDestroy(input: $input)
+}
+
+mutation EditDestroyTag($input: TagDestroyInput!) {
+  tagDestroy(input: $input)
+}
+
+mutation EditDestroyGroup($input: GroupDestroyInput!) {
+  groupDestroy(input: $input)
+}
+
+mutation EditDestroyMarker($id: ID!) {
+  sceneMarkerDestroy(id: $id)
+}

@@ -1,0 +1,24 @@
+# Merging items (P3.4, D5 / D14 / D17): the sources are folded into the
+# destination and deleted by the server in one transaction. `values`
+# (where the server has it) overrides destination fields with values the
+# user picked from a source. Studios, groups, galleries and images have no
+# merge in the schema. Each answer is only the destination's id; the app
+# re-reads what it needs afterwards.
+
+mutation MergeTags($input: TagsMergeInput!) {
+  tagsMerge(input: $input) {
+    id
+  }
+}
+
+mutation MergePerformers($input: PerformerMergeInput!) {
+  performerMerge(input: $input) {
+    id
+  }
+}
+
+mutation MergeScenes($input: SceneMergeInput!) {
+  sceneMerge(input: $input) {
+    id
+  }
+}

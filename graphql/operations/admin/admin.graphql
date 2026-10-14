@@ -1,0 +1,67 @@
+# Read-only server activity (P5.2, P5.3). Rows H2, H11, H1 changelog/about
+# (FEATURE-PARITY-MATRIX). No job start/stop/cancel operations: D3, H5.
+
+fragment AdminJob on Job {
+  id
+  status
+  subTasks
+  description
+  progress
+  startTime
+  endTime
+  addTime
+  error
+}
+
+fragment AdminLogEntry on LogEntry {
+  time
+  level
+  message
+}
+
+query AdminJobQueue {
+  jobQueue {
+    ...AdminJob
+  }
+}
+
+# A job that left the queue: finished, failed and cancelled jobs stay
+# findable for a while after they are removed (poll fallback).
+query AdminFindJob($id: ID!) {
+  findJob(input: { id: $id }) {
+    ...AdminJob
+  }
+}
+
+# The server's recent log lines, newest first.
+query AdminLogs {
+  logs {
+    ...AdminLogEntry
+  }
+}
+
+# Asks the server to look up the newest Stash release (the server makes
+# that request, not the app).
+query AdminLatestVersion {
+  latestversion {
+    version
+    shorthash
+    release_date
+    url
+  }
+}
+
+subscription AdminJobsSubscribe {
+  jobsSubscribe {
+    type
+    job {
+      ...AdminJob
+    }
+  }
+}
+
+subscription AdminLoggingSubscribe {
+  loggingSubscribe {
+    ...AdminLogEntry
+  }
+}

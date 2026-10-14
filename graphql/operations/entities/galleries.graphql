@@ -1,0 +1,178 @@
+# Gallery reads (C1, C2, D9-D11).
+
+fragment GalleryCard on Gallery {
+  id
+  title
+  code
+  date
+  rating100
+  organized
+  photographer
+  image_count
+  created_at
+  updated_at
+  paths {
+    cover
+    preview
+  }
+  # D97.1: the cover's own shape (the gallery card picks a portrait image
+  # when the cover is landscape, and the detail hero shows the cover at its
+  # real shape). Gallery.files itself has no width/height.
+  cover {
+    visual_files {
+      __typename
+      ... on ImageFile {
+        width
+        height
+      }
+      ... on VideoFile {
+        width
+        height
+      }
+    }
+  }
+  files {
+    id
+    basename
+  }
+  folder {
+    id
+    path
+  }
+  studio {
+    ...StudioRef
+  }
+  performers {
+    id
+    name
+    image_path
+  }
+  tags {
+    id
+    name
+  }
+  scenes {
+    id
+  }
+}
+
+fragment GalleryDetail on Gallery {
+  ...GalleryCard
+  details
+  urls
+  files {
+    id
+    path
+    basename
+    size
+    mod_time
+    fingerprints {
+      type
+      value
+    }
+    parent_folder {
+      ...FolderFields
+    }
+  }
+  folder {
+    ...FolderFields
+  }
+  chapters {
+    id
+    title
+    image_index
+  }
+  cover {
+    id
+    paths {
+      thumbnail
+      preview
+      image
+    }
+  }
+  scenes {
+    id
+    title
+    paths {
+      screenshot
+    }
+    files {
+      basename
+    }
+  }
+  performers {
+    ...PerformerRef
+  }
+  tags {
+    ...TagRef
+  }
+  custom_fields
+}
+
+query FindGalleriesCards(
+  $filter: FindFilterType
+  $gallery_filter: GalleryFilterType
+  $ids: [ID!]
+) {
+  findGalleries(filter: $filter, gallery_filter: $gallery_filter, ids: $ids) {
+    galleries {
+      ...GalleryCard
+    }
+  }
+}
+
+query CountGalleries(
+  $filter: FindFilterType
+  $gallery_filter: GalleryFilterType
+  $ids: [ID!]
+) {
+  findGalleries(filter: $filter, gallery_filter: $gallery_filter, ids: $ids) {
+    count
+  }
+}
+
+query FindGalleryDetail($id: ID!) {
+  findGallery(id: $id) {
+    ...GalleryDetail
+  }
+}
+
+# D97.1: a gallery cover that is landscape is replaced on cards by the
+# earliest portrait image of the gallery's first 8 images (Stash's own
+# order: path ascending, the gallery order). Read lazily for landscape
+# covers only; the smallest shape that can answer the question (id,
+# thumbnail, dimensions), one request per gallery, cached for the session.
+query GalleryCoverImages($gallery_id: ID!) {
+  findImages(
+    filter: { per_page: 8, sort: "path", direction: ASC }
+    image_filter: {
+      galleries: { value: [$gallery_id], modifier: INCLUDES }
+    }
+  ) {
+    images {
+      id
+      paths {
+        thumbnail
+      }
+      visual_files {
+        __typename
+        ... on ImageFile {
+          width
+          height
+        }
+        ... on VideoFile {
+          width
+          height
+        }
+      }
+    }
+  }
+}
+
+# Gallery rating only (D9; fork MutationEngine `updateGallery`).
+mutation GalleryUpdateRating($id: ID!, $rating100: Int) {
+  galleryUpdate(input: { id: $id, rating100: $rating100 }) {
+    id
+    rating100
+  }
+}

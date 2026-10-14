@@ -1,0 +1,245 @@
+# Scraping into the editors (P3.4, D7 / D8 / D15): the scrapers and
+# stash-box endpoints the server offers, single-item scrapes by name, by
+# the stored item, by fragment or by URL, and the stash-box query of the
+# tagger. Every call is a read; results only ever fill an editor's draft.
+# Images come back as URLs or data URLs and are handed to the server on
+# save, which downloads remote ones itself (the app never fetches them).
+# `stashBoxes.api_key` is never selected.
+
+fragment ScrapeSpecData on ScraperSpec {
+  urls
+  supported_scrapes
+}
+
+query ScrapeListScrapers($types: [ScrapeContentType!]!) {
+  listScrapers(types: $types) {
+    id
+    name
+    scene {
+      ...ScrapeSpecData
+    }
+    performer {
+      ...ScrapeSpecData
+    }
+    gallery {
+      ...ScrapeSpecData
+    }
+    image {
+      ...ScrapeSpecData
+    }
+    group {
+      ...ScrapeSpecData
+    }
+  }
+}
+
+query ScrapeStashBoxes {
+  configuration {
+    general {
+      stashBoxes {
+        endpoint
+        name
+      }
+    }
+  }
+}
+
+fragment ScrapedTagRef on ScrapedTag {
+  stored_id
+  name
+}
+
+fragment ScrapedStudioRef on ScrapedStudio {
+  stored_id
+  name
+  remote_site_id
+}
+
+fragment ScrapedPerformerRef on ScrapedPerformer {
+  stored_id
+  name
+  disambiguation
+  remote_site_id
+}
+
+fragment ScrapedGroupRef on ScrapedGroup {
+  stored_id
+  name
+}
+
+fragment ScrapedSceneData on ScrapedScene {
+  title
+  code
+  details
+  director
+  urls
+  date
+  image
+  duration
+  remote_site_id
+  studio {
+    ...ScrapedStudioRef
+  }
+  tags {
+    ...ScrapedTagRef
+  }
+  performers {
+    ...ScrapedPerformerRef
+  }
+  groups {
+    ...ScrapedGroupRef
+  }
+}
+
+fragment ScrapedPerformerData on ScrapedPerformer {
+  stored_id
+  name
+  disambiguation
+  gender
+  urls
+  birthdate
+  death_date
+  ethnicity
+  country
+  eye_color
+  hair_color
+  height
+  weight
+  measurements
+  fake_tits
+  penis_length
+  circumcised
+  career_length
+  career_start
+  career_end
+  tattoos
+  piercings
+  aliases
+  details
+  images
+  remote_site_id
+  tags {
+    ...ScrapedTagRef
+  }
+}
+
+fragment ScrapedGalleryData on ScrapedGallery {
+  title
+  code
+  details
+  photographer
+  urls
+  date
+  studio {
+    ...ScrapedStudioRef
+  }
+  tags {
+    ...ScrapedTagRef
+  }
+  performers {
+    ...ScrapedPerformerRef
+  }
+}
+
+fragment ScrapedImageData on ScrapedImage {
+  title
+  code
+  details
+  photographer
+  urls
+  date
+  studio {
+    ...ScrapedStudioRef
+  }
+  tags {
+    ...ScrapedTagRef
+  }
+  performers {
+    ...ScrapedPerformerRef
+  }
+}
+
+fragment ScrapedGroupData on ScrapedGroup {
+  stored_id
+  name
+  aliases
+  duration
+  date
+  director
+  urls
+  synopsis
+  front_image
+  back_image
+  studio {
+    ...ScrapedStudioRef
+  }
+  tags {
+    ...ScrapedTagRef
+  }
+}
+
+query ScrapeSingleScene(
+  $source: ScraperSourceInput!
+  $input: ScrapeSingleSceneInput!
+) {
+  scrapeSingleScene(source: $source, input: $input) {
+    ...ScrapedSceneData
+  }
+}
+
+query ScrapeSinglePerformer(
+  $source: ScraperSourceInput!
+  $input: ScrapeSinglePerformerInput!
+) {
+  scrapeSinglePerformer(source: $source, input: $input) {
+    ...ScrapedPerformerData
+  }
+}
+
+query ScrapeSingleGallery(
+  $source: ScraperSourceInput!
+  $input: ScrapeSingleGalleryInput!
+) {
+  scrapeSingleGallery(source: $source, input: $input) {
+    ...ScrapedGalleryData
+  }
+}
+
+query ScrapeSingleImage(
+  $source: ScraperSourceInput!
+  $input: ScrapeSingleImageInput!
+) {
+  scrapeSingleImage(source: $source, input: $input) {
+    ...ScrapedImageData
+  }
+}
+
+query ScrapeSceneFromUrl($url: String!) {
+  scrapeSceneURL(url: $url) {
+    ...ScrapedSceneData
+  }
+}
+
+query ScrapePerformerFromUrl($url: String!) {
+  scrapePerformerURL(url: $url) {
+    ...ScrapedPerformerData
+  }
+}
+
+query ScrapeGalleryFromUrl($url: String!) {
+  scrapeGalleryURL(url: $url) {
+    ...ScrapedGalleryData
+  }
+}
+
+query ScrapeImageFromUrl($url: String!) {
+  scrapeImageURL(url: $url) {
+    ...ScrapedImageData
+  }
+}
+
+query ScrapeGroupFromUrl($url: String!) {
+  scrapeGroupURL(url: $url) {
+    ...ScrapedGroupData
+  }
+}

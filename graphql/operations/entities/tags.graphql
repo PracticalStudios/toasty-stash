@@ -1,0 +1,83 @@
+# Tag reads (C1, C2, D11, D13). Counts with depth -1 include child tags.
+
+fragment TagCard on Tag {
+  id
+  name
+  sort_name
+  description
+  favorite
+  image_path
+  created_at
+  updated_at
+  scene_count
+  scene_marker_count
+  image_count
+  gallery_count
+  performer_count
+  studio_count
+  group_count
+  parent_count
+  child_count
+  parents {
+    ...TagRef
+  }
+}
+
+fragment TagDetail on Tag {
+  ...TagCard
+  aliases
+  ignore_auto_tag
+  scene_count_all: scene_count(depth: -1)
+  scene_marker_count_all: scene_marker_count(depth: -1)
+  image_count_all: image_count(depth: -1)
+  gallery_count_all: gallery_count(depth: -1)
+  performer_count_all: performer_count(depth: -1)
+  studio_count_all: studio_count(depth: -1)
+  group_count_all: group_count(depth: -1)
+  parents {
+    ...TagRef
+  }
+  children {
+    ...TagRef
+  }
+  stash_ids {
+    ...StashIdFields
+  }
+  custom_fields
+}
+
+query FindTagsCards(
+  $filter: FindFilterType
+  $tag_filter: TagFilterType
+  $ids: [ID!]
+) {
+  findTags(filter: $filter, tag_filter: $tag_filter, ids: $ids) {
+    tags {
+      ...TagCard
+    }
+  }
+}
+
+query CountTags(
+  $filter: FindFilterType
+  $tag_filter: TagFilterType
+  $ids: [ID!]
+) {
+  findTags(filter: $filter, tag_filter: $tag_filter, ids: $ids) {
+    count
+  }
+}
+
+query FindTagDetail($id: ID!) {
+  findTag(id: $id) {
+    ...TagDetail
+  }
+}
+
+# Favorite-only write (D18, E8): only id and favorite are sent.
+mutation TagUpdateFavorite($id: ID!, $favorite: Boolean!) {
+  tagUpdate(input: { id: $id, favorite: $favorite }) {
+    id
+    favorite
+  }
+}

@@ -1,0 +1,91 @@
+# Scene marker reads (C1-C3, D17). The schema has no single-marker query,
+# so detail uses findSceneMarkers(ids: [id]).
+
+fragment SceneMarkerCard on SceneMarker {
+  id
+  title
+  seconds
+  end_seconds
+  stream
+  preview
+  screenshot
+  created_at
+  updated_at
+  primary_tag {
+    id
+    name
+  }
+  tags {
+    id
+    name
+  }
+  scene {
+    id
+    title
+    files {
+      basename
+      duration
+    }
+    paths {
+      screenshot
+    }
+  }
+}
+
+fragment SceneMarkerDetail on SceneMarker {
+  ...SceneMarkerCard
+  primary_tag {
+    ...TagRef
+  }
+  tags {
+    ...TagRef
+  }
+  scene {
+    ...SceneCard
+  }
+}
+
+query FindSceneMarkersCards(
+  $filter: FindFilterType
+  $scene_marker_filter: SceneMarkerFilterType
+  $ids: [ID!]
+) {
+  findSceneMarkers(
+    filter: $filter
+    scene_marker_filter: $scene_marker_filter
+    ids: $ids
+  ) {
+    scene_markers {
+      ...SceneMarkerCard
+    }
+  }
+}
+
+query CountSceneMarkers(
+  $filter: FindFilterType
+  $scene_marker_filter: SceneMarkerFilterType
+  $ids: [ID!]
+) {
+  findSceneMarkers(
+    filter: $filter
+    scene_marker_filter: $scene_marker_filter
+    ids: $ids
+  ) {
+    count
+  }
+}
+
+query FindSceneMarkerDetail($ids: [ID!]) {
+  findSceneMarkers(ids: $ids) {
+    scene_markers {
+      ...SceneMarkerDetail
+    }
+  }
+}
+
+# Wall view (C3).
+query MarkerWall($q: String) {
+  markerWall(q: $q) {
+    ...SceneMarkerCard
+  }
+}

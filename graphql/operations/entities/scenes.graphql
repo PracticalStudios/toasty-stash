@@ -1,0 +1,236 @@
+# Scene reads (C1-C9, D1, D9, D11, D13, D16-D19, E1).
+
+fragment SceneCard on Scene {
+  id
+  title
+  code
+  date
+  rating100
+  organized
+  o_counter
+  interactive
+  resume_time
+  play_duration
+  play_count
+  last_played_at
+  created_at
+  updated_at
+  paths {
+    screenshot
+    preview
+    webp
+    vtt
+    sprite
+  }
+  files {
+    id
+    basename
+    duration
+    width
+    height
+    size
+    video_codec
+    frame_rate
+  }
+  studio {
+    ...StudioRef
+  }
+  performers {
+    ...PerformerRef
+  }
+  tags {
+    id
+    name
+  }
+  scene_markers {
+    id
+  }
+  galleries {
+    id
+  }
+  groups {
+    scene_index
+    group {
+      id
+      name
+    }
+  }
+}
+
+fragment SceneMarkerFields on SceneMarker {
+  id
+  title
+  seconds
+  end_seconds
+  stream
+  preview
+  screenshot
+  created_at
+  updated_at
+  primary_tag {
+    ...TagRef
+  }
+  tags {
+    ...TagRef
+  }
+}
+
+fragment SceneDetail on Scene {
+  ...SceneCard
+  details
+  director
+  urls
+  interactive_speed
+  play_history
+  o_history
+  captions {
+    language_code
+    caption_type
+  }
+  files {
+    ...VideoFileFields
+  }
+  paths {
+    screenshot
+    preview
+    stream
+    webp
+    vtt
+    sprite
+    funscript
+    interactive_heatmap
+    caption
+  }
+  sceneStreams {
+    url
+    mime_type
+    label
+  }
+  scene_markers {
+    ...SceneMarkerFields
+  }
+  galleries {
+    ...GalleryRef
+  }
+  groups {
+    scene_index
+    group {
+      ...GroupRef
+    }
+  }
+  tags {
+    ...TagRef
+  }
+  stash_ids {
+    ...StashIdFields
+  }
+  custom_fields
+}
+
+query FindScenesCards(
+  $filter: FindFilterType
+  $scene_filter: SceneFilterType
+  $ids: [ID!]
+) {
+  findScenes(filter: $filter, scene_filter: $scene_filter, ids: $ids) {
+    scenes {
+      ...SceneCard
+    }
+  }
+}
+
+query CountScenes(
+  $filter: FindFilterType
+  $scene_filter: SceneFilterType
+  $ids: [ID!]
+) {
+  findScenes(filter: $filter, scene_filter: $scene_filter, ids: $ids) {
+    count
+    duration
+    filesize
+  }
+}
+
+query FindSceneDetail($id: ID!) {
+  findScene(id: $id) {
+    ...SceneDetail
+  }
+}
+
+# Wall view (C3).
+query SceneWall($q: String) {
+  sceneWall(q: $q) {
+    ...SceneCard
+  }
+}
+
+# Rating-only write (D1 rating edit, E8): only id and rating100 are sent,
+# so nothing else about the scene can change; null clears the rating.
+mutation SceneUpdateRating($id: ID!, $rating100: Int) {
+  sceneUpdate(input: { id: $id, rating100: $rating100 }) {
+    id
+    rating100
+  }
+}
+
+# Play accounting (E4, D16): resume point plus added play duration.
+mutation SceneSaveActivity(
+  $id: ID!
+  $resume_time: Float
+  $playDuration: Float
+) {
+  sceneSaveActivity(
+    id: $id
+    resume_time: $resume_time
+    playDuration: $playDuration
+  )
+}
+
+# One play added to the scene's play count (E4).
+mutation SceneAddPlay($id: ID!) {
+  sceneAddPlay(id: $id) {
+    count
+  }
+}
+
+# The player's O-count button (fork `incrementOCount`).
+mutation SceneAddO($id: ID!) {
+  sceneAddO(id: $id) {
+    count
+  }
+}
+
+# The scene page's O-count menu (D21): take one O off (the newest), or
+# reset the count to 0.
+mutation SceneDeleteO($id: ID!) {
+  sceneDeleteO(id: $id) {
+    count
+  }
+}
+
+# Cover from a frame (R22, D3): the server queues a screenshot job for the
+# frame at `at` seconds (the web UI's "Generate thumbnail from current").
+mutation SceneGenerateScreenshot($id: ID!, $at: Float) {
+  sceneGenerateScreenshot(id: $id, at: $at)
+}
+
+mutation SceneResetO($id: ID!) {
+  sceneResetO(id: $id)
+}
+
+# Undo of a decrement or reset: the removed O times go back as they were.
+mutation SceneAddOAt($id: ID!, $times: [Timestamp!]) {
+  sceneAddO(id: $id, times: $times) {
+    count
+  }
+}
+
+# Queue rows (player playlist / Up next): card fields for a window of ids,
+# one request for all of them (no count query).
+query FindSceneCardsByIds($ids: [ID!], $per_page: Int!) {
+  findScenes(ids: $ids, filter: { per_page: $per_page }) {
+    scenes {
+      ...SceneCard
+    }
+  }
+}

@@ -1,0 +1,76 @@
+# Phase-1 system operations (P1.6). Rows A4, A6-A9 (FEATURE-PARITY-MATRIX).
+# Secret-bearing config fields (general.apiKey, username, password,
+# stashBoxes.api_key) are never selected here.
+
+query Version {
+  version {
+    version
+    hash
+    build_time
+  }
+}
+
+query SystemStatus {
+  systemStatus {
+    status
+    appSchema
+    databaseSchema
+    os
+  }
+}
+
+# Everything ServerCapabilities (ADR-10) needs, plus general/interface/ui
+# settings the shell reads.
+query Configuration {
+  configuration {
+    general {
+      deleteTrashPath
+      maxStreamingTranscodeSize
+      maxTranscodeSize
+      createGalleriesFromFolders
+      stashBoxes {
+        endpoint
+        name
+      }
+    }
+    interface {
+      sfwContentMode
+      menuItems
+      showStudioAsText
+      language
+      disableCustomizations
+      showScrubber
+      autostartVideo
+      continuePlaylistDefault
+    }
+    defaults {
+      deleteFile
+      deleteGenerated
+    }
+    ui
+  }
+  plugins {
+    id
+    name
+    enabled
+  }
+}
+
+query Stats {
+  stats {
+    scene_count
+    scenes_size
+    scenes_duration
+    image_count
+    images_size
+    gallery_count
+    performer_count
+    studio_count
+    group_count
+    tag_count
+    total_o_count
+    total_play_duration
+    total_play_count
+    scenes_played
+  }
+}

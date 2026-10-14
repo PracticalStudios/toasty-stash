@@ -1,0 +1,15 @@
+# A3 / A12: username+password login -> session cookie -> API key.
+# Only used by the login service inside lib/data; the key never leaves
+# the secure credential store once read.
+
+query Credentials {
+  configuration {
+    general {
+      apiKey
+    }
+  }
+}
+
+mutation GenerateApiKey($clear: Boolean) {
+  generateAPIKey(input: { clear: $clear })
+}

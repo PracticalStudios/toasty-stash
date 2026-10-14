@@ -1,0 +1,65 @@
+# Server setup and migration wizard (P5.6). Rows A6/A7
+# (FEATURE-PARITY-MATRIX; D12/O2). Mirrors the Stash web UI's Setup and
+# Migrate pages. No secret-bearing field is selected.
+
+# Everything the setup/migrate steps need: the status, the server's own
+# folders, and the paths already fixed by the server's environment (the web
+# UI shows these read-only).
+query ServerSetupStatus {
+  systemStatus {
+    status
+    appSchema
+    databaseSchema
+    databasePath
+    configPath
+    os
+    workingDir
+    homeDir
+    ffmpegPath
+    ffprobePath
+  }
+  configuration {
+    general {
+      databasePath
+      generatedPath
+      cachePath
+      blobsPath
+    }
+  }
+}
+
+# The server's folder browser (library/generated/cache/blobs pickers).
+# Folders only; an empty path lists the server's home folder.
+query ServerSetupDirectory($path: String) {
+  directory(path: $path) {
+    path
+    parent
+    directories
+  }
+}
+
+mutation ServerSetup($input: SetupInput!) {
+  setup(input: $input)
+}
+
+# Returns the job id; progress is read with ServerSetupFindJob.
+mutation ServerMigrate($input: MigrateInput!) {
+  migrate(input: $input)
+}
+
+# Downloads ffmpeg/ffprobe into the config folder (web UI offers this after
+# setup when they are missing). Returns the job id.
+mutation ServerDownloadFFMpeg {
+  downloadFFMpeg
+}
+
+query ServerSetupFindJob($id: ID!) {
+  findJob(input: { id: $id }) {
+    id
+    status
+    subTasks
+    description
+    progress
+    error
+  }
+}

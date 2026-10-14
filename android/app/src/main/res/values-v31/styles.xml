@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ launch splash (light system mode): D136 charcoal ground + D136/D137 Toasty Stash mark.
+         Same as values-night-v31; the app's default theme is dark (D40). -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/toasty_splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/toasty_splash_animated</item>
+        <!-- Required on API 31-32: the system runs the icon animation for this long (0 would show the static logo at once). Ignored on API 33+, which uses the animation's own 1000 ms. Flutter first-frame readiness still controls dismissal. -->
+        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">?android:colorBackground</item>
+    </style>
+</resources>

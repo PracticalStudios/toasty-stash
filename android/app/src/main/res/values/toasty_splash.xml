@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android animated-icon canvas is 288 dp (no icon background); the visible circle is the middle 192 dp (2/3).
+         The system sets the drawable's bounds, so this only sets its intrinsic size (Studio preview).
+         Artwork is kept inside the circle. The logo scale 0.60 (splash_size group in the mark) is owner-tuned
+         to match YouTube's splash logo size (D137 item 1); do not change it to match the old 38% preview. -->
+    <dimen name="toasty_splash_icon_canvas">288dp</dimen>
+    <color name="toasty_splash_background">#25211D</color>
+</resources>

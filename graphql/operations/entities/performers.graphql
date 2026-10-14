@@ -1,0 +1,109 @@
+# Performer reads (C1, C2, D11, D13).
+
+fragment PerformerCard on Performer {
+  id
+  name
+  disambiguation
+  gender
+  favorite
+  rating100
+  birthdate
+  death_date
+  country
+  image_path
+  o_counter
+  scene_count
+  image_count
+  gallery_count
+  group_count
+  performer_count
+  created_at
+  updated_at
+  tags {
+    id
+    name
+  }
+}
+
+fragment PerformerDetail on Performer {
+  ...PerformerCard
+  urls
+  alias_list
+  ethnicity
+  eye_color
+  hair_color
+  height_cm
+  weight
+  measurements
+  fake_tits
+  penis_length
+  circumcised
+  career_start
+  career_end
+  tattoos
+  piercings
+  details
+  ignore_auto_tag
+  tags {
+    ...TagRef
+  }
+  groups {
+    ...GroupRef
+  }
+  stash_ids {
+    ...StashIdFields
+  }
+  custom_fields
+}
+
+query FindPerformersCards(
+  $filter: FindFilterType
+  $performer_filter: PerformerFilterType
+  $ids: [ID!]
+) {
+  findPerformers(
+    filter: $filter
+    performer_filter: $performer_filter
+    ids: $ids
+  ) {
+    performers {
+      ...PerformerCard
+    }
+  }
+}
+
+query CountPerformers(
+  $filter: FindFilterType
+  $performer_filter: PerformerFilterType
+  $ids: [ID!]
+) {
+  findPerformers(
+    filter: $filter
+    performer_filter: $performer_filter
+    ids: $ids
+  ) {
+    count
+  }
+}
+
+query FindPerformerDetail($id: ID!) {
+  findPerformer(id: $id) {
+    ...PerformerDetail
+  }
+}
+
+# Favorite-only and rating-only writes (D13, E8): only id and the one field
+# are sent.
+mutation PerformerUpdateFavorite($id: ID!, $favorite: Boolean!) {
+  performerUpdate(input: { id: $id, favorite: $favorite }) {
+    id
+    favorite
+  }
+}
+
+mutation PerformerUpdateRating($id: ID!, $rating100: Int) {
+  performerUpdate(input: { id: $id, rating100: $rating100 }) {
+    id
+    rating100
+  }
+}

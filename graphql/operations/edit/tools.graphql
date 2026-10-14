@@ -1,0 +1,155 @@
+# Library tools (R24): the duplicate scene finder (D5, web UI Settings >
+# Tools > "Duplicate Scenes"), the stash-box tag tagger query (D17) and
+# the fingerprint match of many scenes (D8 batch tagger), and exporting
+# items to a download (C13). Every read goes to the Stash server only;
+# the server reaches the stash-boxes.
+
+fragment DuplicateSceneFile on VideoFile {
+  id
+  path
+  size
+  mod_time
+  width
+  height
+  duration
+  video_codec
+  bit_rate
+}
+
+fragment DuplicateSceneData on Scene {
+  id
+  title
+  organized
+  o_counter
+  paths {
+    screenshot
+  }
+  files {
+    ...DuplicateSceneFile
+  }
+  tags {
+    id
+  }
+  performers {
+    id
+  }
+  galleries {
+    id
+  }
+  scene_markers {
+    id
+  }
+  groups {
+    group {
+      id
+    }
+  }
+}
+
+# Groups of scenes whose perceptual hashes are at most `distance` apart
+# (0 = exact) and whose durations differ by at most `duration_diff`
+# seconds (-1 = any). Slow on large libraries at low accuracy.
+query FindDuplicateScenes($distance: Int, $duration_diff: Float) {
+  findDuplicateScenes(distance: $distance, duration_diff: $duration_diff) {
+    ...DuplicateSceneData
+  }
+}
+
+# Scenes with a file but no perceptual hash: the finder cannot see them
+# (the web UI's "Missing phashes for N scenes" warning).
+query CountScenesMissingPhash {
+  findScenes(
+    filter: { per_page: 0 }
+    scene_filter: {
+      is_missing: "phash"
+      file_count: { modifier: GREATER_THAN, value: 0 }
+    }
+  ) {
+    count
+  }
+}
+
+fragment ScrapedTagData on ScrapedTag {
+  stored_id
+  name
+  description
+  alias_list
+  remote_site_id
+  parent {
+    stored_id
+    name
+    remote_site_id
+  }
+}
+
+# Stash-box tags matching a name or a stash ID (tag tagger, v0.31.x).
+query ScrapeSingleTag(
+  $source: ScraperSourceInput!
+  $input: ScrapeSingleTagInput!
+) {
+  scrapeSingleTag(source: $source, input: $input) {
+    ...ScrapedTagData
+  }
+}
+
+# Stash-box candidates for many scenes at once, by their fingerprints
+# (one list per scene, in the order of `scene_ids`).
+query ScrapeMultiScenes(
+  $source: ScraperSourceInput!
+  $input: ScrapeMultiScenesInput!
+) {
+  scrapeMultiScenes(source: $source, input: $input) {
+    ...ScrapedSceneData
+  }
+}
+
+# Exports the chosen items (or all of a kind) to a zip the server keeps
+# for download; answers the download URL.
+mutation ExportObjects($input: ExportObjectsInput!) {
+  exportObjects(input: $input)
+}
+
+fragment TaggerStashId on StashID {
+  endpoint
+  stash_id
+}
+
+# The scenes of a batch tagger (D8): what each row shows and which
+# stash-boxes already know the scene.
+query FindTaggerScenes($ids: [ID!], $filter: FindFilterType) {
+  findScenes(filter: $filter, ids: $ids) {
+    scenes {
+      id
+      title
+      paths {
+        screenshot
+      }
+      files {
+        path
+      }
+      stash_ids {
+        ...TaggerStashId
+      }
+    }
+  }
+}
+
+# The tags of a tag tagger (D17): name, aliases, parents, image and the
+# stash-boxes that already know the tag.
+query FindTaggerTags($ids: [ID!], $filter: FindFilterType) {
+  findTags(filter: $filter, ids: $ids) {
+    tags {
+      id
+      name
+      description
+      aliases
+      image_path
+      parents {
+        id
+      }
+      stash_ids {
+        ...TaggerStashId
+      }
+    }
+  }
+}

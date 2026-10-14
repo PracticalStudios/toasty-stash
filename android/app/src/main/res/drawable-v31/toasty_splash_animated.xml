@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/toasty_splash_mark">
+  <target android:name="splash_back" android:animation="@animator/toasty_splash_back" />
+  <target android:name="splash_front" android:animation="@animator/toasty_splash_front" />
+  <target android:name="splash_warmth" android:animation="@animator/toasty_splash_warmth" />
+  <target android:name="splash_assembly" android:animation="@animator/toasty_splash_assembly" />
+  <target android:name="splash_lever" android:animation="@animator/toasty_splash_lever" />
+</animated-vector>

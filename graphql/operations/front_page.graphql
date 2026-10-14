@@ -1,0 +1,14 @@
+# Home front-page rows (P4.1, matrix B2). The rows live in the free-form
+# `configuration.ui` map under `frontPageContent`; the row editor writes the
+# whole map back with `configureUI(input:)`, exactly as the Stash web UI's
+# FrontPage editor does (`{...configuration.ui, frontPageContent}`).
+
+query FrontPageUi {
+  configuration {
+    ui
+  }
+}
+
+mutation FrontPageConfigureUi($input: Map) {
+  configureUI(input: $input)
+}

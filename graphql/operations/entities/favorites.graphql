@@ -1,0 +1,35 @@
+# Ids only, for For you's favorites (bandwidth review r1 #6): the same
+# filters as the card lists, without the card fields and their count
+# lookups on the server.
+query FindFavoritePerformerIds(
+  $filter: FindFilterType
+  $performer_filter: PerformerFilterType
+) {
+  findPerformers(filter: $filter, performer_filter: $performer_filter) {
+    performers {
+      id
+    }
+  }
+}
+
+query FindFavoriteStudioIds(
+  $filter: FindFilterType
+  $studio_filter: StudioFilterType
+) {
+  findStudios(filter: $filter, studio_filter: $studio_filter) {
+    studios {
+      id
+    }
+  }
+}
+
+query FindFavoriteTagIds(
+  $filter: FindFilterType
+  $tag_filter: TagFilterType
+) {
+  findTags(filter: $filter, tag_filter: $tag_filter) {
+    tags {
+      id
+    }
+  }
+}

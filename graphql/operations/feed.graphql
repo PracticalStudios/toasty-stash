@@ -1,0 +1,152 @@
+# Feed (P4.3, matrix F1-F5). The local per-server index is built and kept
+# current from these reads (FEED-PORT-SPEC §2-§5, §14); the ranked page's
+# display data comes from the existing scene cards read
+# (`FindSceneCardsByIds`) and the gallery cards read below.
+
+# Index rows for scenes: build (keyset by id) and incremental (updated_at
+# after the cursor) share one field list (`AO:feed-backend.py:188-202`);
+# `ids` fetches missing items during the deep verify (`:1666-1691`).
+query FeedIndexScenes(
+  $filter: FindFilterType
+  $scene_filter: SceneFilterType
+  $ids: [ID!]
+) {
+  findScenes(filter: $filter, scene_filter: $scene_filter, ids: $ids) {
+    scenes {
+      id
+      title
+      rating100
+      play_count
+      last_played_at
+      created_at
+      updated_at
+      organized
+      studio {
+        id
+        name
+      }
+      tags {
+        id
+      }
+      performers {
+        id
+      }
+      scene_markers {
+        id
+      }
+      files {
+        duration
+        path
+      }
+    }
+  }
+}
+
+# Index rows for galleries (`AO:feed-backend.py:204-217`).
+query FeedIndexGalleries(
+  $filter: FindFilterType
+  $gallery_filter: GalleryFilterType
+  $ids: [ID!]
+) {
+  findGalleries(filter: $filter, gallery_filter: $gallery_filter, ids: $ids) {
+    galleries {
+      id
+      title
+      rating100
+      created_at
+      updated_at
+      organized
+      image_count
+      studio {
+        id
+        name
+      }
+      tags {
+        id
+      }
+      performers {
+        id
+      }
+      folder {
+        path
+      }
+    }
+  }
+}
+
+# Newest change on the server before a build starts: the cursor anchor
+# (`AO:feed-backend.py:1160-1165`).
+query FeedMaxUpdated {
+  findScenes(filter: { per_page: 1, sort: "updated_at", direction: DESC }) {
+    scenes {
+      updated_at
+    }
+  }
+  findGalleries(filter: { per_page: 1, sort: "updated_at", direction: DESC }) {
+    galleries {
+      updated_at
+    }
+  }
+}
+
+# Id-only sweeps for the deep verify (`AO:feed-backend.py:1652-1662`),
+# and the absence check before a prune (`ids` set, `AO:feed-backend.py:1576-1600`).
+query FeedSceneIds(
+  $filter: FindFilterType
+  $scene_filter: SceneFilterType
+  $ids: [ID!]
+) {
+  findScenes(filter: $filter, scene_filter: $scene_filter, ids: $ids) {
+    scenes {
+      id
+    }
+  }
+}
+
+query FeedGalleryIds(
+  $filter: FindFilterType
+  $gallery_filter: GalleryFilterType
+  $ids: [ID!]
+) {
+  findGalleries(filter: $filter, gallery_filter: $gallery_filter, ids: $ids) {
+    galleries {
+      id
+    }
+  }
+}
+
+# Display data for ranked gallery ids, one request, no count query
+# (`AO:src/core/queries.ts:166-188`).
+query FeedGalleryCardsByIds($ids: [ID!], $per_page: Int!) {
+  findGalleries(ids: $ids, filter: { per_page: $per_page }) {
+    galleries {
+      ...GalleryCard
+    }
+  }
+}
+
+# Names for the ids the index rows carry (bandwidth review r1 #9): rows hold
+# tag and performer ids only (their names repeated in every row were about
+# half of a full build's download); the names come from these sweeps: all
+# of them by id at a build, the ones changed after the cursor at each
+# update.
+query FeedTagNames($filter: FindFilterType, $tag_filter: TagFilterType) {
+  findTags(filter: $filter, tag_filter: $tag_filter) {
+    tags {
+      id
+      name
+    }
+  }
+}
+
+query FeedPerformerNames(
+  $filter: FindFilterType
+  $performer_filter: PerformerFilterType
+) {
+  findPerformers(filter: $filter, performer_filter: $performer_filter) {
+    performers {
+      id
+      name
+    }
+  }
+}

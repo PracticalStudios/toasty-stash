@@ -1,0 +1,146 @@
+# Image reads (C1, C2, D9, D11).
+
+fragment ImageCard on Image {
+  id
+  title
+  code
+  date
+  rating100
+  o_counter
+  organized
+  created_at
+  updated_at
+  paths {
+    thumbnail
+    preview
+    image
+  }
+  visual_files {
+    __typename
+    ... on ImageFile {
+      id
+      basename
+      width
+      height
+    }
+    ... on VideoFile {
+      id
+      basename
+      width
+      height
+      duration
+    }
+  }
+  galleries {
+    id
+    title
+  }
+  studio {
+    ...StudioRef
+  }
+  performers {
+    id
+    name
+    image_path
+  }
+  tags {
+    id
+    name
+  }
+}
+
+fragment ImageDetail on Image {
+  ...ImageCard
+  details
+  photographer
+  urls
+  visual_files {
+    __typename
+    ... on ImageFile {
+      ...ImageFileFields
+    }
+    ... on VideoFile {
+      ...VideoFileFields
+    }
+  }
+  galleries {
+    ...GalleryRef
+  }
+  performers {
+    ...PerformerRef
+  }
+  tags {
+    ...TagRef
+  }
+  custom_fields
+}
+
+query FindImagesCards(
+  $filter: FindFilterType
+  $image_filter: ImageFilterType
+  $ids: [ID!]
+) {
+  findImages(filter: $filter, image_filter: $image_filter, ids: $ids) {
+    images {
+      ...ImageCard
+    }
+  }
+}
+
+query CountImages(
+  $filter: FindFilterType
+  $image_filter: ImageFilterType
+  $ids: [ID!]
+) {
+  findImages(filter: $filter, image_filter: $image_filter, ids: $ids) {
+    count
+  }
+}
+
+query FindImageDetail($id: ID!) {
+  findImage(id: $id) {
+    ...ImageDetail
+  }
+}
+
+# Image writes (D11; fork MutationEngine `updateImage` /
+# `incrementImageOCounter` / `decrementImageOCounter` /
+# `resetImageOCounter`). Each selects only what the viewer reads back.
+mutation ImageUpdateRating($id: ID!, $rating100: Int) {
+  imageUpdate(input: { id: $id, rating100: $rating100 }) {
+    id
+    rating100
+  }
+}
+
+mutation ImageUpdateTags($id: ID!, $tag_ids: [ID!]) {
+  imageUpdate(input: { id: $id, tag_ids: $tag_ids }) {
+    id
+    tags {
+      id
+      name
+    }
+  }
+}
+
+mutation ImageUpdatePerformers($id: ID!, $performer_ids: [ID!]) {
+  imageUpdate(input: { id: $id, performer_ids: $performer_ids }) {
+    id
+    performers {
+      id
+      name
+    }
+  }
+}
+
+mutation ImageIncrementO($id: ID!) {
+  imageIncrementO(id: $id)
+}
+
+mutation ImageDecrementO($id: ID!) {
+  imageDecrementO(id: $id)
+}
+
+mutation ImageResetO($id: ID!) {
+  imageResetO(id: $id)
+}

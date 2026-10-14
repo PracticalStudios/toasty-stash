@@ -1,0 +1,76 @@
+# Code generation (ADR-04; config adapted from the Phase-0 codegen spike,
+# .planning/flutter/evidence/spikes/codegen.md).
+#
+# graphql_codegen reads the pinned 30-file Stash v0.31.1 schema under
+# graphql/schema/** plus the app's operation documents under
+# graphql/operations/**, and writes typed Dart into
+# lib/data/graphql/__generated (data layer only — ARCHITECTURE §1).
+targets:
+  $default:
+    sources:
+      - lib/**
+      - graphql/**
+      - test/**
+      - pubspec.yaml
+      - $package$
+    builders:
+      graphql_codegen:
+        options:
+          assetsPath: graphql/**.graphql
+          outputDirectory: /lib/data/graphql/__generated
+          clients:
+            - graphql
+            - graphql_flutter
+          addTypenameExcludedPaths:
+            - subscription
+          scalars:
+            Time:
+              type: DateTime
+              fromJsonFunctionName: timeFromJson
+              toJsonFunctionName: timeToJson
+              import: package:champ/data/graphql/scalars.dart
+            Timestamp:
+              type: String
+            Int64:
+              type: int
+              fromJsonFunctionName: int64FromJson
+              toJsonFunctionName: int64ToJson
+              import: package:champ/data/graphql/scalars.dart
+            Map:
+              type: Map<String, dynamic>
+              fromJsonFunctionName: mapFromJson
+              toJsonFunctionName: mapToJson
+              import: package:champ/data/graphql/scalars.dart
+            Any:
+              type: Object
+              fromJsonFunctionName: anyFromJson
+              toJsonFunctionName: anyToJson
+              import: package:champ/data/graphql/scalars.dart
+            BoolMap:
+              type: Map<String, bool>
+              fromJsonFunctionName: boolMapFromJson
+              toJsonFunctionName: boolMapToJson
+              import: package:champ/data/graphql/scalars.dart
+            PluginConfigMap:
+              type: Map<String, Map<String, dynamic>>
+              fromJsonFunctionName: pluginConfigMapFromJson
+              toJsonFunctionName: pluginConfigMapToJson
+              import: package:champ/data/graphql/scalars.dart
+            Upload:
+              type: MultipartFile
+              fromJsonFunctionName: uploadFromJson
+              toJsonFunctionName: uploadToJson
+              import: package:champ/data/graphql/scalars.dart
+      # Keep freezed/json_serializable off the (large) GraphQL output.
+      freezed:
+        generate_for:
+          include:
+            - lib/**
+          exclude:
+            - lib/data/graphql/__generated/**
+      json_serializable:
+        generate_for:
+          include:
+            - lib/**
+          exclude:
+            - lib/data/graphql/__generated/**

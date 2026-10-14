@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ADR-08 Amendment 1: the native player only ever talks to the in-app
+     loopback media relay (http://127.0.0.1:<port>/<token>/...). Cleartext is
+     allowed for loopback only; every other host keeps the platform default
+     (no cleartext). Dart networking (GraphQL, the relay's own upstream
+     requests) is not governed by this file. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false"/>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

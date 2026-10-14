@@ -1,0 +1,312 @@
+# Many-item editing (P3.G: C10 selection, C11 bulk edit, C12 bulk delete)
+# and the content edits of gallery and group pages (D9 images, cover and
+# chapters; D18 scene order, sub-group order). Entity images (D15, group
+# front/back) go through the single-item updates in edit.graphql.
+
+# ------------------------------------------------------------ ids of a list
+# "Select all matching": only ids, one bounded page at a time.
+
+query BulkSceneIds($filter: FindFilterType, $scene_filter: SceneFilterType) {
+  findScenes(filter: $filter, scene_filter: $scene_filter) {
+    count
+    scenes {
+      id
+    }
+  }
+}
+
+query BulkImageIds($filter: FindFilterType, $image_filter: ImageFilterType) {
+  findImages(filter: $filter, image_filter: $image_filter) {
+    count
+    images {
+      id
+    }
+  }
+}
+
+query BulkGalleryIds(
+  $filter: FindFilterType
+  $gallery_filter: GalleryFilterType
+) {
+  findGalleries(filter: $filter, gallery_filter: $gallery_filter) {
+    count
+    galleries {
+      id
+    }
+  }
+}
+
+query BulkPerformerIds(
+  $filter: FindFilterType
+  $performer_filter: PerformerFilterType
+) {
+  findPerformers(filter: $filter, performer_filter: $performer_filter) {
+    count
+    performers {
+      id
+    }
+  }
+}
+
+query BulkStudioIds($filter: FindFilterType, $studio_filter: StudioFilterType) {
+  findStudios(filter: $filter, studio_filter: $studio_filter) {
+    count
+    studios {
+      id
+    }
+  }
+}
+
+query BulkTagIds($filter: FindFilterType, $tag_filter: TagFilterType) {
+  findTags(filter: $filter, tag_filter: $tag_filter) {
+    count
+    tags {
+      id
+    }
+  }
+}
+
+query BulkGroupIds($filter: FindFilterType, $group_filter: GroupFilterType) {
+  findGroups(filter: $filter, group_filter: $group_filter) {
+    count
+    groups {
+      id
+    }
+  }
+}
+
+query BulkMarkerIds(
+  $filter: FindFilterType
+  $scene_marker_filter: SceneMarkerFilterType
+) {
+  findSceneMarkers(filter: $filter, scene_marker_filter: $scene_marker_filter) {
+    count
+    scene_markers {
+      id
+    }
+  }
+}
+
+# ------------------------------------------------------------ undo reads
+# The edit fields of several items at once (what a bulk edit changes, so
+# one undo can put it back).
+
+query BulkEditScenes($filter: FindFilterType, $ids: [ID!]) {
+  findScenes(filter: $filter, ids: $ids) {
+    scenes {
+      ...SceneEdit
+    }
+  }
+}
+
+query BulkEditImages($filter: FindFilterType, $ids: [ID!]) {
+  findImages(filter: $filter, ids: $ids) {
+    images {
+      ...ImageEdit
+    }
+  }
+}
+
+query BulkEditGalleries($filter: FindFilterType, $ids: [ID!]) {
+  findGalleries(filter: $filter, ids: $ids) {
+    galleries {
+      ...GalleryEdit
+    }
+  }
+}
+
+query BulkEditPerformers($filter: FindFilterType, $ids: [ID!]) {
+  findPerformers(filter: $filter, ids: $ids) {
+    performers {
+      ...PerformerEdit
+    }
+  }
+}
+
+query BulkEditStudios($filter: FindFilterType, $ids: [ID!]) {
+  findStudios(filter: $filter, ids: $ids) {
+    studios {
+      ...StudioEdit
+    }
+  }
+}
+
+query BulkEditTags($filter: FindFilterType, $ids: [ID!]) {
+  findTags(filter: $filter, ids: $ids) {
+    tags {
+      ...TagEdit
+    }
+  }
+}
+
+query BulkEditGroups($filter: FindFilterType, $ids: [ID!]) {
+  findGroups(filter: $filter, ids: $ids) {
+    groups {
+      ...GroupEdit
+    }
+  }
+}
+
+# ------------------------------------------------------------ bulk updates
+
+mutation BulkUpdateScenes($input: BulkSceneUpdateInput!) {
+  bulkSceneUpdate(input: $input) {
+    id
+  }
+}
+
+mutation BulkUpdateImages($input: BulkImageUpdateInput!) {
+  bulkImageUpdate(input: $input) {
+    id
+  }
+}
+
+mutation BulkUpdateGalleries($input: BulkGalleryUpdateInput!) {
+  bulkGalleryUpdate(input: $input) {
+    id
+  }
+}
+
+mutation BulkUpdatePerformers($input: BulkPerformerUpdateInput!) {
+  bulkPerformerUpdate(input: $input) {
+    id
+  }
+}
+
+mutation BulkUpdateStudios($input: BulkStudioUpdateInput!) {
+  bulkStudioUpdate(input: $input) {
+    id
+  }
+}
+
+mutation BulkUpdateTags($input: BulkTagUpdateInput!) {
+  bulkTagUpdate(input: $input) {
+    id
+  }
+}
+
+mutation BulkUpdateGroups($input: BulkGroupUpdateInput!) {
+  bulkGroupUpdate(input: $input) {
+    id
+  }
+}
+
+# ------------------------------------------------------------ bulk deletes
+
+mutation BulkDestroyScenes($input: ScenesDestroyInput!) {
+  scenesDestroy(input: $input)
+}
+
+mutation BulkDestroyImages($input: ImagesDestroyInput!) {
+  imagesDestroy(input: $input)
+}
+
+mutation BulkDestroyGalleries($input: GalleryDestroyInput!) {
+  galleryDestroy(input: $input)
+}
+
+mutation BulkDestroyPerformers($ids: [ID!]!) {
+  performersDestroy(ids: $ids)
+}
+
+mutation BulkDestroyStudios($ids: [ID!]!) {
+  studiosDestroy(ids: $ids)
+}
+
+mutation BulkDestroyTags($ids: [ID!]!) {
+  tagsDestroy(ids: $ids)
+}
+
+mutation BulkDestroyGroups($ids: [ID!]!) {
+  groupsDestroy(ids: $ids)
+}
+
+mutation BulkDestroyMarkers($ids: [ID!]!) {
+  sceneMarkersDestroy(ids: $ids)
+}
+
+# ------------------------------------------------------------ gallery (D9)
+
+mutation GalleryAddImages($input: GalleryAddInput!) {
+  addGalleryImages(input: $input)
+}
+
+mutation GalleryRemoveImages($input: GalleryRemoveInput!) {
+  removeGalleryImages(input: $input)
+}
+
+mutation GallerySetCover($input: GallerySetCoverInput!) {
+  setGalleryCover(input: $input)
+}
+
+mutation GalleryResetCover($input: GalleryResetCoverInput!) {
+  resetGalleryCover(input: $input)
+}
+
+fragment ChapterEdit on GalleryChapter {
+  id
+  title
+  image_index
+}
+
+mutation GalleryChapterCreate($input: GalleryChapterCreateInput!) {
+  galleryChapterCreate(input: $input) {
+    ...ChapterEdit
+  }
+}
+
+mutation GalleryChapterUpdate($input: GalleryChapterUpdateInput!) {
+  galleryChapterUpdate(input: $input) {
+    ...ChapterEdit
+  }
+}
+
+mutation GalleryChapterDestroy($id: ID!) {
+  galleryChapterDestroy(id: $id)
+}
+
+# ------------------------------------------------------------ group (D18)
+
+# A group's scenes with every group each scene is in (a scene's order in
+# this group is written with its full group list), and its sub-groups in
+# their order.
+query GroupOrder($id: ID!) {
+  findGroup(id: $id) {
+    id
+    name
+    scenes {
+      id
+      title
+      date
+      files {
+        basename
+      }
+      paths {
+        screenshot
+      }
+      groups {
+        scene_index
+        group {
+          id
+        }
+      }
+    }
+    sub_groups {
+      description
+      group {
+        id
+        name
+      }
+    }
+  }
+}
+
+mutation GroupScenesUpdate($input: [SceneUpdateInput!]!) {
+  scenesUpdate(input: $input) {
+    id
+  }
+}
+
+mutation GroupReorderSubGroups($input: ReorderSubGroupsInput!) {
+  reorderSubGroups(input: $input)
+}

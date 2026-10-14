@@ -1,0 +1,32 @@
+# Folder browsing for the Browse folders sidebar (C8). Only fields that
+# exist on every supported server (v0.30.0+) are selected: `basename`,
+# `sub_folders` and `parent_folders` arrived in v0.31.0, so the app derives
+# the name from `path` instead. Gated on the `folderSidebar` capability
+# (`Query.findFolders`).
+
+fragment FolderRow on Folder {
+  id
+  path
+  parent_folder {
+    id
+  }
+}
+
+# One level of the folder tree: the library roots (`parent_folder`
+# IS_NULL) or the direct children of a folder (`parent_folder` INCLUDES
+# its id, depth 0). Paged; never `per_page: -1`.
+query FindFolders($folder_filter: FolderFilterType, $filter: FindFilterType) {
+  findFolders(folder_filter: $folder_filter, filter: $filter) {
+    count
+    folders {
+      ...FolderRow
+    }
+  }
+}
+
+# One folder by id (restoring a selected folder's place in the tree).
+query FindFolder($id: ID!) {
+  findFolder(id: $id) {
+    ...FolderRow
+  }
+}

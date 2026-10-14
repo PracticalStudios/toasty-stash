@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pre-Android 12 launch splash: charcoal #25211D ground (D137 item 2) with the
+     Toasty Stash toaster (D136) centered: splash_icon, a 288 dp bitmap. Android 12+
+     draws the animated vector drawable/toasty_splash_mark instead. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_background" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_icon" />
+    </item>
+</layer-list>

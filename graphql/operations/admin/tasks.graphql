@@ -1,0 +1,178 @@
+# Server tasks (D94, D105; mockups/decisions/server-tasks-ui.html): Scan,
+# Generate, Auto tag and Clean as the Stash web UI runs them, plus Stop.
+# Every mutation here is sent only by the app's TaskRunner
+# (lib/features/admin/state/task_runner.dart) with an explicit scope.
+# Folder browsing reuses ServerSetupDirectory (server_setup.graphql).
+
+# What the task pages need: the library folders (the folder browser's
+# first level and "Whole library"), the preview settings Generate sends,
+# the log level (the Clean check reads Info lines), and the saved task
+# defaults in the web UI's read order (ui.taskDefaults, then defaults).
+query TasksConfiguration {
+  configuration {
+    general {
+      stashes {
+        path
+        excludeVideo
+        excludeImage
+      }
+      previewSegments
+      previewSegmentDuration
+      previewExcludeStart
+      previewExcludeEnd
+      previewPreset
+      logLevel
+    }
+    defaults {
+      scan {
+        rescan
+        scanGenerateCovers
+        scanGeneratePreviews
+        scanGenerateImagePreviews
+        scanGenerateSprites
+        scanGeneratePhashes
+        scanGenerateImagePhashes
+        scanGenerateThumbnails
+        scanGenerateClipPreviews
+      }
+      autoTag {
+        performers
+        studios
+        tags
+      }
+      generate {
+        covers
+        sprites
+        previews
+        imagePreviews
+        markers
+        markerImagePreviews
+        markerScreenshots
+        transcodes
+        phashes
+        interactiveHeatmapsSpeeds
+        imageThumbnails
+        clipPreviews
+      }
+    }
+    ui
+  }
+}
+
+mutation TasksScan($input: ScanMetadataInput!) {
+  metadataScan(input: $input)
+}
+
+mutation TasksGenerate($input: GenerateMetadataInput!) {
+  metadataGenerate(input: $input)
+}
+
+mutation TasksAutoTag($input: AutoTagMetadataInput!) {
+  metadataAutoTag(input: $input)
+}
+
+mutation TasksClean($input: CleanMetadataInput!) {
+  metadataClean(input: $input)
+}
+
+mutation TasksStopJob($id: ID!) {
+  stopJob(job_id: $id)
+}
+
+# Saves changed switches the way the web UI does: a partial UI
+# configuration the server deep-merges ({taskDefaults: {scan: {...}}}).
+mutation TasksSaveDefaults($partial: Map!) {
+  configureUI(partial: $partial)
+}
+
+# How many files Stash tracks under one folder (not inside zip files).
+# The Clean guard compares it with what the check would remove: a folder
+# where every tracked file would go is treated as a disconnected drive
+# (review r2). The filter is built by ServerTasksRepository.countFiles.
+query TasksCountFiles($filter: FileFilterType) {
+  findFiles(file_filter: $filter, filter: { per_page: 0 }) {
+    count
+  }
+}
+
+# D105 r4 B1: what Stash's own path filter reaches (`like`) against how much
+# of that lies inside the chosen folder (`inside` = like AND the exact regex).
+# Scenes, images and galleries are what Auto tag (and Generate) select with
+# `path EQUALS "<folder><sep>%"`, a SQL LIKE where `_`/`%` are wildcards.
+query TasksReachMedia(
+  $scenes: SceneFilterType
+  $scenesInside: SceneFilterType
+  $images: ImageFilterType
+  $imagesInside: ImageFilterType
+  $galleries: GalleryFilterType
+  $galleriesInside: GalleryFilterType
+) {
+  scenes: findScenes(scene_filter: $scenes, filter: { per_page: 0 }) {
+    count
+  }
+  scenesInside: findScenes(
+    scene_filter: $scenesInside
+    filter: { per_page: 0 }
+  ) {
+    count
+  }
+  images: findImages(image_filter: $images, filter: { per_page: 0 }) {
+    count
+  }
+  imagesInside: findImages(
+    image_filter: $imagesInside
+    filter: { per_page: 0 }
+  ) {
+    count
+  }
+  galleries: findGalleries(
+    gallery_filter: $galleries
+    filter: { per_page: 0 }
+  ) {
+    count
+  }
+  galleriesInside: findGalleries(
+    gallery_filter: $galleriesInside
+    filter: { per_page: 0 }
+  ) {
+    count
+  }
+}
+
+# D105 r4 P3-2 / r5 P1-B: files inside the chosen folder (`exact`, the
+# regex), those of them Stash's Clean filter also reaches (`reached`), and
+# everything that filter reaches (`like`, look-alike folders included).
+query TasksReachFiles(
+  $exact: FileFilterType
+  $reached: FileFilterType
+  $like: FileFilterType
+) {
+  exact: findFiles(file_filter: $exact, filter: { per_page: 0 }) {
+    count
+  }
+  reached: findFiles(file_filter: $reached, filter: { per_page: 0 }) {
+    count
+  }
+  like: findFiles(file_filter: $like, filter: { per_page: 0 }) {
+    count
+  }
+}
+
+# r6 P3-3 / r7 P2-A: Clean's folder pass (folder rows, and folder-based
+# galleries tied to them) under Stash's LIKE, against the exact regex. A
+# separate operation: `findFolders` exists only from Stash v0.29.0, so it is
+# sent only when the server's schema has it.
+query TasksReachFolders(
+  $foldersExact: FolderFilterType
+  $foldersLike: FolderFilterType
+) {
+  foldersExact: findFolders(
+    folder_filter: $foldersExact
+    filter: { per_page: 0 }
+  ) {
+    count
+  }
+  foldersLike: findFolders(folder_filter: $foldersLike, filter: { per_page: 0 }) {
+    count
+  }
+}

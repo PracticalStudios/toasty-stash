@@ -1,0 +1,95 @@
+# Group reads (C1, C2, D11, D13). Groups nest through containing_groups /
+# sub_groups; counts with depth -1 include sub-groups.
+
+fragment GroupCard on Group {
+  id
+  name
+  aliases
+  duration
+  date
+  rating100
+  director
+  front_image_path
+  back_image_path
+  o_counter
+  scene_count
+  performer_count
+  sub_group_count
+  created_at
+  updated_at
+  studio {
+    ...StudioRef
+  }
+  tags {
+    id
+    name
+  }
+  containing_groups {
+    description
+    group {
+      id
+      name
+    }
+  }
+}
+
+fragment GroupDetail on Group {
+  ...GroupCard
+  synopsis
+  urls
+  scene_count_all: scene_count(depth: -1)
+  performer_count_all: performer_count(depth: -1)
+  sub_group_count_all: sub_group_count(depth: -1)
+  containing_groups {
+    description
+    group {
+      ...GroupRef
+    }
+  }
+  sub_groups {
+    description
+    group {
+      ...GroupRef
+    }
+  }
+  tags {
+    ...TagRef
+  }
+  custom_fields
+}
+
+query FindGroupsCards(
+  $filter: FindFilterType
+  $group_filter: GroupFilterType
+  $ids: [ID!]
+) {
+  findGroups(filter: $filter, group_filter: $group_filter, ids: $ids) {
+    groups {
+      ...GroupCard
+    }
+  }
+}
+
+query CountGroups(
+  $filter: FindFilterType
+  $group_filter: GroupFilterType
+  $ids: [ID!]
+) {
+  findGroups(filter: $filter, group_filter: $group_filter, ids: $ids) {
+    count
+  }
+}
+
+query FindGroupDetail($id: ID!) {
+  findGroup(id: $id) {
+    ...GroupDetail
+  }
+}
+
+# Rating-only write (D19, E8): only id and rating100 are sent.
+mutation GroupUpdateRating($id: ID!, $rating100: Int) {
+  groupUpdate(input: { id: $id, rating100: $rating100 }) {
+    id
+    rating100
+  }
+}

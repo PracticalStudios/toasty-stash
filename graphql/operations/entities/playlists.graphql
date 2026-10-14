@@ -1,0 +1,155 @@
+# Playlists on Stash Groups (D104; research groups-as-playlists.md).
+# A playlist is a sub-group of the "Playlists" root group; the "Playlist"
+# tag marks the root and every playlist. Scene order is each link's
+# scene_index, written from the scene side only (scenesUpdate). Every read
+# here touches one playlist's rows, never the library.
+
+fragment PlaylistGroupRow on Group {
+  id
+  name
+  synopsis
+  scene_count
+  tags {
+    id
+  }
+  containing_groups {
+    description
+    group {
+      id
+    }
+  }
+}
+
+fragment PlaylistSceneLinks on Scene {
+  id
+  groups {
+    scene_index
+    group {
+      id
+    }
+  }
+}
+
+# The playlist tag: by ids (the cached one) or by a name filter. The
+# description is the app's marker, so an owner's own "Playlist" tag is never
+# adopted.
+query PlaylistFindTags($tag_filter: TagFilterType, $ids: [ID!]) {
+  findTags(
+    tag_filter: $tag_filter
+    ids: $ids
+    filter: { per_page: 20, sort: "id", direction: ASC }
+  ) {
+    tags {
+      id
+      name
+      description
+    }
+  }
+}
+
+# Groups by filter or ids, lowest id first (root and playlist discovery).
+query PlaylistFindGroups(
+  $group_filter: GroupFilterType
+  $ids: [ID!]
+  $per_page: Int
+) {
+  findGroups(
+    group_filter: $group_filter
+    ids: $ids
+    filter: { per_page: $per_page, sort: "id", direction: ASC }
+  ) {
+    groups {
+      ...PlaylistGroupRow
+    }
+  }
+}
+
+# The root with its playlists in the root's own order.
+query PlaylistRoot($id: ID!) {
+  findGroup(id: $id) {
+    ...PlaylistGroupRow
+    sub_groups {
+      description
+      group {
+        ...PlaylistGroupRow
+      }
+    }
+  }
+}
+
+# The current group links of some scenes (a save writes the scene's whole
+# group list, so it starts from what the server has now).
+query PlaylistSceneGroups($ids: [ID!], $per_page: Int) {
+  findScenes(ids: $ids, filter: { per_page: $per_page }) {
+    scenes {
+      ...PlaylistSceneLinks
+    }
+  }
+}
+
+# The scene with the highest number in a playlist (NULL numbers sort last
+# in DESC), and how many the playlist holds.
+query PlaylistLastIndex($scene_filter: SceneFilterType) {
+  findScenes(
+    scene_filter: $scene_filter
+    filter: { per_page: 1, sort: "group_scene_number", direction: DESC }
+  ) {
+    count
+    scenes {
+      ...PlaylistSceneLinks
+    }
+  }
+}
+
+# Watch later scenes that were played (play count above 0), with their
+# resume point, for "Remove watched videos".
+query PlaylistWatched($scene_filter: SceneFilterType, $page: Int, $per_page: Int) {
+  findScenes(
+    scene_filter: $scene_filter
+    filter: {
+      page: $page
+      per_page: $per_page
+      sort: "group_scene_number"
+      direction: ASC
+    }
+  ) {
+    count
+    scenes {
+      ...PlaylistSceneLinks
+      play_count
+      resume_time
+    }
+  }
+}
+
+mutation PlaylistTagCreate($input: TagCreateInput!) {
+  tagCreate(input: $input) {
+    id
+    name
+  }
+}
+
+mutation PlaylistGroupCreate($input: GroupCreateInput!) {
+  groupCreate(input: $input) {
+    ...PlaylistGroupRow
+  }
+}
+
+# Puts the Playlist tag back on a playlist that lost it.
+mutation PlaylistGroupUpdate($input: GroupUpdateInput!) {
+  groupUpdate(input: $input) {
+    id
+  }
+}
+
+# One transaction for any number of scenes (add, remove, reorder).
+mutation PlaylistScenesUpdate($input: [SceneUpdateInput!]!) {
+  scenesUpdate(input: $input) {
+    id
+  }
+}
+
+# Watch later is the first sub-group of the root.
+mutation PlaylistReorderSubGroups($input: ReorderSubGroupsInput!) {
+  reorderSubGroups(input: $input)
+}
