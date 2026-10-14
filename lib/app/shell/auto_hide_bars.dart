@@ -528,10 +528,10 @@ class ShellBarsSlide extends StatelessWidget {
       child: child,
       builder: (BuildContext context, Widget? child) {
         final double p = on ? bars.controller.hidden.value : 0;
-        return Opacity(
-          opacity: fade ? AutoHideBarsSpec.opacityAt(p) : 1,
-          child: Transform.translate(
-            offset: Offset(0, distance * p),
+        return Transform.translate(
+          offset: Offset(0, distance * p),
+          child: Opacity(
+            opacity: fade ? AutoHideBarsSpec.opacityAt(p) : 1,
             child: RepaintBoundary(child: child), // P3-16: a layer moves
           ),
         );

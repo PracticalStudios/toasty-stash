@@ -115,6 +115,15 @@ abstract interface class AbortableCountSource implements BrowseSource {
   });
 }
 
+/// An [IdLabel] of a picker page with the entity's picture URL as the
+/// server named it (it may be Stash's generated default). The URL is for
+/// the row only: it is not saved with a filter and not part of equality.
+class PickerIdLabel extends IdLabel {
+  const PickerIdLabel(super.id, super.label, this.imageUrl);
+
+  final String? imageUrl;
+}
+
 /// One page of an id picker's name search.
 class LookupPage {
   const LookupPage(this.items, {required this.hasMore, this.total});
@@ -594,7 +603,10 @@ class SessionBrowseSource
           )
         : await session.run(read);
     LookupPage toPage(EntityNames n) => LookupPage(
-      <IdLabel>[for (final EntityRef e in n.rows) IdLabel(e.id, e.name)],
+      <IdLabel>[
+        for (final EntityRef e in n.rows)
+          PickerIdLabel(e.id, e.name, e.imageUrl),
+      ],
       hasMore: n.rows.length >= perPage,
       total: n.count,
     );

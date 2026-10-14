@@ -16,12 +16,17 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Consumer, WidgetRef;
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, RenderProxyBox;
 
+import '../../../app/session/image_providers.dart'
+    show sessionImageLoaderProvider;
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import '../../browse/data/browse_source.dart' show PickerIdLabel;
 import '../../browse/domain/criterion.dart' show IdLabel;
 import '../../browse/domain/filter_entity.dart';
 import '../../browse/domain/saved_filter.dart';
@@ -323,10 +328,18 @@ class _ReelsPicksPageState extends State<ReelsPicksPage> {
             IdLabel item,
             bool picked,
             VoidCallback onToggle,
-          ) => ReelsPickRow(
-            name: item.label ?? item.id,
-            picked: picked,
-            onTap: onToggle,
+          ) => Consumer(
+            // The row reads the picture the server named for it: null for
+            // no URL and for Stash's generated default (the initial stays).
+            builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                ReelsPickRow(
+                  name: item.label ?? item.id,
+                  image: ref
+                      .watch(sessionImageLoaderProvider)
+                      ?.provider(item is PickerIdLabel ? item.imageUrl : null),
+                  picked: picked,
+                  onTap: onToggle,
+                ),
           ),
     );
   }

@@ -9,6 +9,10 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ### Changed
 - For you learns from your likes sooner: a like counts toward the next cards right away, a second taste is no longer crowded out, and "Less like this" takes a like back cleanly.
+- The Reels filter's Add or search list shows the real picture for performers, studios, tags and groups when one exists.
+
+### Fixed
+- The Reels seek bar responds to touch again when the tab bar hides and in landscape.
 
 ## [1.0.0] - TBD
 

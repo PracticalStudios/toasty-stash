@@ -111,9 +111,11 @@ class EntityOperations<C, D> {
   final EntityNamesOperation? names;
 }
 
-/// The list query of one entity type with `id` and `name` alone (an id
-/// picker's page) and the `count` of the whole answer: the arguments of
-/// the card list query, none of its other fields. Written by hand, so it
+/// The list query of one entity type with `id`, `name` and the one image
+/// path field (an id picker's page) and the `count` of the whole answer:
+/// the arguments of the card list query, none of its other fields.
+/// The image path is a plain string (the server builds it, no file is read
+/// for it), and it comes in the same answer: no request per row. Written by hand, so it
 /// needs no generated code; `id`, `name`, `count` (the field the Count
 /// queries read) and the two arguments exist on every supported server.
 class EntityNamesOperation {
@@ -123,11 +125,12 @@ class EntityNamesOperation {
     required this.list,
     required String filterVariable,
     required String filterType,
+    required this.imageField,
   }) : document = parseString(
          'query $operationName(\$filter: FindFilterType, '
          '\$$filterVariable: $filterType) { '
          '$root(filter: \$filter, $filterVariable: \$$filterVariable) '
-         '{ count $list { id name } } }',
+         '{ count $list { id name $imageField } } }',
        );
 
   final String operationName;
@@ -135,11 +138,15 @@ class EntityNamesOperation {
   /// The root field (`findPerformers`) and its list (`performers`).
   final String root;
   final String list;
+
+  /// The entity's picture field: `image_path`, or `front_image_path` for a
+  /// group.
+  final String imageField;
   final DocumentNode document;
 
   /// The rows of an answer, in server order. A row without an id or a
   /// name is left out; an answer without the list is a shape mismatch.
-  List<EntityRef> read(Map<String, dynamic> data) {
+  List<EntityRef> read(Map<String, dynamic> data, MediaUrlResolver media) {
     final Object? rows = (data[root] as Map<String, dynamic>?)?[list];
     if (rows is! List<Object?>) {
       throw FormatException('$root.$list is missing');
@@ -147,7 +154,14 @@ class EntityNamesOperation {
     return <EntityRef>[
       for (final Object? row in rows)
         if (row case {'id': final String id, 'name': final String name})
-          EntityRef(id: id, name: name),
+          EntityRef(
+            id: id,
+            name: name,
+            imageUrl: media.resolve(switch (row[imageField]) {
+              final String path => path,
+              _ => null,
+            }),
+          ),
     ];
   }
 
@@ -258,7 +272,7 @@ class EntityRepository<C, D> {
       },
       cancel: cancel,
       map: (Map<String, dynamic> d) =>
-          EntityNames(op.read(d), count: op.readCount(d)),
+          EntityNames(op.read(d, media), count: op.readCount(d)),
     );
   }
 

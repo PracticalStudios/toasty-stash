@@ -69,7 +69,13 @@ extension _ReelsChrome on _ReelsViewState {
           left: 0,
           right: 0,
           bottom: safe.bottom,
-          child: ShellBarsSlide(child: _bottom(context, l, rt)),
+          child: ShellBarsSlide(
+            // Stops above the system bottom inset: hidden, the scrub strip
+            // would sit in the gesture-navigation zone and the system
+            // would take every drag on it.
+            travel: _bottomTravel(context),
+            child: _bottom(context, l, rt),
+          ),
         ),
         Positioned.fill(child: ReelsSeekFeedbackLayer(feedback: _seekFeedback)),
         ReelsPinchNoteLayer(
@@ -319,6 +325,33 @@ extension _ReelsChrome on _ReelsViewState {
         ),
   );
 
+  /// Left and right room the scrub strip leaves for the display cutout,
+  /// the side navigation bar and the system back-swipe zones, in portrait
+  /// as well as landscape (under gesture navigation the bar is a little
+  /// shorter on each side).
+  EdgeInsets _sideInset(BuildContext context) {
+    final EdgeInsets pad = MediaQuery.paddingOf(context);
+    final EdgeInsets gesture = MediaQuery.systemGestureInsetsOf(context);
+    return EdgeInsets.only(
+      left: math.max(pad.left, gesture.left),
+      right: math.max(pad.right, gesture.right),
+    );
+  }
+
+  /// How far the bottom block slides with the tab bar: the bar's extent
+  /// less the system bottom inset or the system gesture zone, whichever is
+  /// taller (null when the bars do not auto-hide).
+  double? _bottomTravel(BuildContext context) {
+    final ShellBars? bars = ShellBars.maybeOf(context);
+    if (bars == null) return null;
+    final double inset = math.max(
+      MediaQueryData.fromView(View.of(context)).padding.bottom,
+      MediaQuery.systemGestureInsetsOf(context).bottom,
+    );
+    final double travel = bars.barExtent - inset;
+    return travel < 0 ? 0 : travel;
+  }
+
   /// The info row over the scrim, then the scrub bar.
   Widget _bottom(BuildContext context, AppLocalizations l, ReelsRuntime rt) =>
       _ReelsSelect<bool>(
@@ -356,7 +389,9 @@ extension _ReelsChrome on _ReelsViewState {
                     child: _infoRow(l, rt),
                   ),
                 ),
-                _progress(rt),
+                // The strip stays out of the display cutout, the side
+                // navigation bar and the system back-swipe zones.
+                Padding(padding: _sideInset(context), child: _progress(rt)),
               ],
             ),
           ],
