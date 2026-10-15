@@ -5,8 +5,8 @@
 /// * `ToastyStash-<version>-arm64-v8a.apk`
 /// * `ToastyStash-<version>-armeabi-v7a.apk`
 /// * `ToastyStash-<version>-universal.apk` (all ABIs; the fallback)
-/// * `<asset name>.sha256` next to each (optional; the API's own `digest`
-///   is used when present)
+/// * no `.sha256` files: the checksums are in the release notes, and the
+///   updater checks the API's own `digest` for each asset when present
 /// Tags are `vX.Y.Z`, or `vX.Y.Z-beta.N` for a pre-release (what Obtainium and F-Droid tooling expect).
 library;
 

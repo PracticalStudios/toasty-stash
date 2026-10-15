@@ -1,9 +1,9 @@
 /// The style editor (D83.6, option A of `mockups/decisions/d82-batch.html`
-/// §6): Discover ↔ Familiar and the six sliders of one style — any
-/// style, active or not. On a built-in a note says changes are kept
-/// until reset, each changed slider says "Changed · default …", the rest
-/// "<Style> default.", and "Reset to default" shows how many changes;
-/// an own style keeps the Auto hints and "Reset to auto".
+/// §6): Discover and the six sliders of one style, active or not. On a
+/// built-in each changed slider says "Default: …" (an unchanged one says
+/// nothing) and "Reset to default" shows how many changes; an own style
+/// keeps the Auto hints and "Reset to auto". No note bubble (owner,
+/// 2026-10-15).
 ///
 /// A page on phones, a side panel on tablets. Values apply when a slider
 /// is let go, through [forYouSettingsProvider].
@@ -40,7 +40,6 @@ class ForYouStyleEditor extends ConsumerWidget {
   final String styleId;
 
   static const Key editorKey = ValueKey<String>('foryou-style-editor');
-  static const Key noteKey = ValueKey<String>('foryou-style-builtin-note');
   static const Key resetKey = ValueKey<String>('foryou-style-reset-default');
   static const Key changesKey = ValueKey<String>('foryou-style-changes');
 
@@ -80,8 +79,9 @@ class ForYouStyleEditor extends ConsumerWidget {
           def == null ? l.forYouAuto : ForYouStrings.stop(l, def),
         );
       }
-      // Still the style's own value; on Auto the Auto reason says more.
-      return now == null ? null : l.forYouStyleDefaultHint(name);
+      // Still the style's own value: nothing to say; on Auto the Auto
+      // reason shows instead.
+      return null;
     }
 
     return Column(
@@ -96,38 +96,11 @@ class ForYouStyleEditor extends ConsumerWidget {
             StashTokens.space2,
           ),
           child: Text(
-            builtIn == null ? name : l.forYouStyleBuiltInTitle(name),
+            name,
             key: const ValueKey<String>('foryou-style-editor-name'),
             style: t.bodyMedium?.copyWith(color: p.textMuted),
           ),
         ),
-        if (builtIn != null)
-          Container(
-            key: noteKey,
-            margin: const EdgeInsets.fromLTRB(
-              StashTokens.space4,
-              0,
-              StashTokens.space4,
-              StashTokens.space2,
-            ),
-            padding: const EdgeInsets.all(StashTokens.space3),
-            decoration: BoxDecoration(
-              color: p.card,
-              borderRadius: BorderRadius.circular(StashTokens.radiusMd),
-            ),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  Icons.info_outline_rounded,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: StashTokens.space3),
-                Expanded(
-                  child: Text(l.forYouStyleBuiltInNote, style: t.bodyMedium),
-                ),
-              ],
-            ),
-          ),
         ForYouSmoothSlider(
           sliderKey: const ValueKey<String>('feed-slider-discover'),
           label: l.forYouDiscoverFamiliar,
@@ -135,15 +108,23 @@ class ForYouStyleEditor extends ConsumerWidget {
           step: 5,
           start: l.feedMoreFamiliar,
           end: l.feedMoreSurprises,
-          hint: base == null
+          hint: base == null || values.discover == base.discover
               ? null
-              : values.discover == base.discover
-              ? l.forYouStyleDefaultHint(name)
               : l.forYouStyleChangedHint('${base.discover.round()}'),
           onChanged: (double x) => ctl.setDiscover(x, id: styleId),
         ),
         for (final ForYouSlider s in ForYouSlider.values)
-          _weight(context, l, ctl, v, s, values, auto, hintOf(s)),
+          _weight(
+            context,
+            l,
+            ctl,
+            v,
+            s,
+            values,
+            auto,
+            hintOf(s),
+            builtIn != null,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             StashTokens.space2,
@@ -197,6 +178,7 @@ class ForYouStyleEditor extends ConsumerWidget {
     ForYouPreset values,
     ForYouAutoInputs auto,
     String? styleHint,
+    bool builtIn,
   ) {
     final int? set = values.sliders[s];
     final int autoStop = auto.stopOf(s);
@@ -217,7 +199,9 @@ class ForYouStyleEditor extends ConsumerWidget {
           styleHint ??
           (set == null
               ? l.forYouAutoHint(ForYouStrings.stop(l, autoStop), reason)
-              : l.forYouOwnHint(ForYouStrings.stop(l, autoStop))),
+              : (builtIn
+                    ? null
+                    : l.forYouOwnHint(ForYouStrings.stop(l, autoStop)))),
       onAuto: set == null
           ? () => showStashToast(context, message: l.forYouOnAuto(reason))
           : () => ctl.setSlider(s, null, id: styleId),

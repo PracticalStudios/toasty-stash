@@ -25,14 +25,14 @@ abstract final class ForYouStrings {
   }
 
   /// The line under style [id]'s card: a built-in's description, or
-  /// "Edited · Rating Most, Unwatched Off"; an own style's changes from
+  /// "Edited: Rating Most, Unwatched Off"; an own style's changes from
   /// all-Auto ("Favorites More · Similar Most").
   static String styleLine(AppLocalizations l, ForYouKnobs k, String id) {
     final ForYouStyle? b = ForYouStyle.builtInOf(id);
     final ForYouPreset v = k.valuesOf(id);
     if (b == null) {
       final List<String> p = parts(l, v, forYouPresets[ForYouStyle.balanced]!);
-      return p.isEmpty ? l.forYouStyleOwnAllAuto : p.join(' · ');
+      return p.isEmpty ? l.forYouStyleOwnAllAuto : p.join(', ');
     }
     if (k.isEdited(b)) {
       return l.forYouStyleEditedLine(parts(l, v, forYouPresets[b]!).join(', '));
@@ -60,6 +60,31 @@ abstract final class ForYouStrings {
           v.sliders[s] == null ? l.forYouAuto : stop(l, v.sliders[s]!),
         ),
   ];
+
+  /// The Customize row's line for the active style: a built-in counts its
+  /// changes from its own preset (the editor's count; none is just the
+  /// name), an own style counts from all Auto.
+  static String customizeLine(
+    AppLocalizations l,
+    ForYouKnobs k,
+    double discover,
+  ) {
+    final String name = styleName(l, k, k.activeId);
+    final ForYouStyle? b = ForYouStyle.builtInOf(k.activeId);
+    if (b != null) {
+      final int n = parts(l, k.valuesOf(k.activeId), forYouPresets[b]!).length;
+      return n == 0
+          ? name
+          : l.forYouCustomizeStyle(name, l.forYouCustomizeChanged(n));
+    }
+    final int changed = changedCount(k, discover);
+    return l.forYouCustomizeStyle(
+      name,
+      changed == 0
+          ? l.forYouCustomizeAllAuto
+          : l.forYouCustomizeChanged(changed),
+    );
+  }
 
   /// Sliders off Auto, plus Discover when it is not the middle.
   static int changedCount(ForYouKnobs k, double discover) =>

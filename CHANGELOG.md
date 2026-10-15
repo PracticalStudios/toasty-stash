@@ -7,6 +7,9 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Changed
+- The For you Customize panel is tidier: shorter labels, no extra hint boxes, and the change count matches the editor.
+
 ## [1.0.0-beta.4] - 2026-10-15
 
 Pre-release for testing. Same app as 1.0.0-beta.1; only the release build's signing check changed.

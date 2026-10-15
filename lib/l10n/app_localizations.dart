@@ -15175,7 +15175,7 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'How For you picks for you on Home, Reels and the Feed.'**
+  /// **'Used on Home, Reels and the Feed.'**
   String get forYouStyleSub;
 
   /// For you settings (D77)
@@ -15187,7 +15187,7 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'A bit of everything. All sliders on Auto.'**
+  /// **'A bit of everything.'**
   String get forYouStyleBalancedDesc;
 
   /// For you settings (D77)
@@ -15211,7 +15211,7 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'Your stars, your top-rated, close matches.'**
+  /// **'Favorite performers and tags, top rated, close matches.'**
   String get forYouStyleFavoritesDesc;
 
   /// For you settings (D77)
@@ -15259,19 +15259,19 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'All on Auto · Discover and 6 sliders'**
+  /// **'all on Auto'**
   String get forYouCustomizeAllAuto;
 
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'{count} changed · Discover and 6 sliders'**
+  /// **'{count} changed'**
   String forYouCustomizeChanged(int count);
 
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'Familiar ↔ Discover'**
+  /// **'Discover'**
   String get forYouDiscoverFamiliar;
 
   /// For you settings (D77)
@@ -15355,13 +15355,13 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'Auto: {stop} — {reason}'**
+  /// **'Auto is {stop}: {reason}'**
   String forYouAutoHint(String stop, String reason);
 
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'Your setting. Auto would be {stop}.'**
+  /// **'Auto would be {stop}.'**
   String forYouOwnHint(String stop);
 
   /// For you settings (D77)
@@ -15391,7 +15391,7 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'new to the library ranks a little higher'**
+  /// **'newer items rank a little higher'**
   String get forYouWhyRecent;
 
   /// For you settings (D77)
@@ -15421,7 +15421,7 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'it knows {count} likes and plays'**
+  /// **'based on {count} likes and plays'**
   String forYouWhySimilar(int count);
 
   /// For you settings (D77)
@@ -15505,7 +15505,7 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'How fast For you learns'**
+  /// **'Speed'**
   String get forYouLearningLabel;
 
   /// For you settings (D77)
@@ -15541,13 +15541,13 @@ abstract class AppLocalizations {
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'How much each like, skip or watch changes your picks.'**
+  /// **'How strongly likes, skips and watches change picks.'**
   String get forYouLearningSub;
 
   /// For you settings (D77)
   ///
   /// In en, this message translates to:
-  /// **'Learning is paused. Your picks stop changing; likes, mehs and More / Less still count when you resume.'**
+  /// **'Nothing is learned while paused. Likes, mehs, More / Less and watches count when you resume.'**
   String get forYouPausedNote;
 
   /// For you settings (D77)
@@ -15847,7 +15847,7 @@ abstract class AppLocalizations {
   /// Card menu and For you feedback (D72.2, D77)
   ///
   /// In en, this message translates to:
-  /// **'Saved — learning is paused'**
+  /// **'Saved. Learning is paused.'**
   String get forYouSavedPaused;
 
   /// Card menu and For you feedback (D72.2, D77)
@@ -16135,7 +16135,7 @@ abstract class AppLocalizations {
   /// For you (D83.6): line under an edited built-in style.
   ///
   /// In en, this message translates to:
-  /// **'Edited · {changes}'**
+  /// **'Edited: {changes}'**
   String forYouStyleEditedLine(String changes);
 
   /// For you (D83.6): one change, e.g. 'Rating Most'.
@@ -16167,12 +16167,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New style'**
   String get forYouNewStyle;
-
-  /// For you (D83.6): title of a built-in style's menu and editor.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} · built-in'**
-  String forYouStyleBuiltInTitle(String name);
 
   /// For you (D83.6): style menu item.
   ///
@@ -16264,22 +16258,10 @@ abstract class AppLocalizations {
   /// **'Edit style'**
   String get forYouEditStyleTitle;
 
-  /// For you (D83.6): note at the top of a built-in's editor.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in style. Your changes are kept until you reset it.'**
-  String get forYouStyleBuiltInNote;
-
-  /// For you (D83.6): hint under a slider still on the built-in's value.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} default.'**
-  String forYouStyleDefaultHint(String name);
-
   /// For you (D83.6): hint under a slider changed from the built-in's value.
   ///
   /// In en, this message translates to:
-  /// **'Changed · default {value}'**
+  /// **'Default: {value}'**
   String forYouStyleChangedHint(String value);
 
   /// For you (D83.6): changes from a built-in's default.
@@ -16291,7 +16273,7 @@ abstract class AppLocalizations {
   /// For you (D83.6): line under Customize, e.g. 'Fresh · 2 changed'.
   ///
   /// In en, this message translates to:
-  /// **'{name} · {state}'**
+  /// **'{name}, {state}'**
   String forYouCustomizeStyle(String name, String state);
 
   /// Reels (D85.2): section over the quick-filter chips in the Filter window.

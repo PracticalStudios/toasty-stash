@@ -8855,15 +8855,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forYouStyleHeading => 'Style';
 
   @override
-  String get forYouStyleSub =>
-      'How For you picks for you on Home, Reels and the Feed.';
+  String get forYouStyleSub => 'Used on Home, Reels and the Feed.';
 
   @override
   String get forYouStyleBalanced => 'Balanced';
 
   @override
-  String get forYouStyleBalancedDesc =>
-      'A bit of everything. All sliders on Auto.';
+  String get forYouStyleBalancedDesc => 'A bit of everything.';
 
   @override
   String get forYouStyleFresh => 'Fresh';
@@ -8876,7 +8874,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forYouStyleFavoritesDesc =>
-      'Your stars, your top-rated, close matches.';
+      'Favorite performers and tags, top rated, close matches.';
 
   @override
   String get forYouStyleDeepCuts => 'Deep cuts';
@@ -8909,15 +8907,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forYouCustomize => 'Customize';
 
   @override
-  String get forYouCustomizeAllAuto => 'All on Auto · Discover and 6 sliders';
+  String get forYouCustomizeAllAuto => 'all on Auto';
 
   @override
   String forYouCustomizeChanged(int count) {
-    return '$count changed · Discover and 6 sliders';
+    return '$count changed';
   }
 
   @override
-  String get forYouDiscoverFamiliar => 'Familiar ↔ Discover';
+  String get forYouDiscoverFamiliar => 'Discover';
 
   @override
   String get forYouSliderFavorites => 'Favorites';
@@ -8960,12 +8958,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String forYouAutoHint(String stop, String reason) {
-    return 'Auto: $stop — $reason';
+    return 'Auto is $stop: $reason';
   }
 
   @override
   String forYouOwnHint(String stop) {
-    return 'Your setting. Auto would be $stop.';
+    return 'Auto would be $stop.';
   }
 
   @override
@@ -8993,7 +8991,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get forYouWhyRecent => 'new to the library ranks a little higher';
+  String get forYouWhyRecent => 'newer items rank a little higher';
 
   @override
   String forYouWhyRatingFew(int percent) {
@@ -9015,7 +9013,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String forYouWhySimilar(int count) {
-    return 'it knows $count likes and plays';
+    return 'based on $count likes and plays';
   }
 
   @override
@@ -9061,7 +9059,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forYouLearningHeading => 'Learning';
 
   @override
-  String get forYouLearningLabel => 'How fast For you learns';
+  String get forYouLearningLabel => 'Speed';
 
   @override
   String get forYouLearnPaused => 'Paused';
@@ -9080,11 +9078,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forYouLearningSub =>
-      'How much each like, skip or watch changes your picks.';
+      'How strongly likes, skips and watches change picks.';
 
   @override
   String get forYouPausedNote =>
-      'Learning is paused. Your picks stop changing; likes, mehs and More / Less still count when you resume.';
+      'Nothing is learned while paused. Likes, mehs, More / Less and watches count when you resume.';
 
   @override
   String get forYouNeverShow => 'Never show';
@@ -9283,7 +9281,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get forYouSavedPaused => 'Saved — learning is paused';
+  String get forYouSavedPaused => 'Saved. Learning is paused.';
 
   @override
   String get forYouNeverWindowTitle => 'Never show in For you';
@@ -9435,7 +9433,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String forYouStyleEditedLine(String changes) {
-    return 'Edited · $changes';
+    return 'Edited: $changes';
   }
 
   @override
@@ -9456,11 +9454,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forYouNewStyle => 'New style';
-
-  @override
-  String forYouStyleBuiltInTitle(String name) {
-    return '$name · built-in';
-  }
 
   @override
   String get forYouStyleMenuEdit => 'Edit';
@@ -9520,17 +9513,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forYouEditStyleTitle => 'Edit style';
 
   @override
-  String get forYouStyleBuiltInNote =>
-      'Built-in style. Your changes are kept until you reset it.';
-
-  @override
-  String forYouStyleDefaultHint(String name) {
-    return '$name default.';
-  }
-
-  @override
   String forYouStyleChangedHint(String value) {
-    return 'Changed · default $value';
+    return 'Default: $value';
   }
 
   @override
@@ -9547,7 +9531,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String forYouCustomizeStyle(String name, String state) {
-    return '$name · $state';
+    return '$name, $state';
   }
 
   @override

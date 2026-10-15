@@ -3,14 +3,14 @@
 # CHANGELOG.md). Runs when a tag vX.Y.Z (or vX.Y.Z-beta.N, a pre-release) is pushed.
 # Assets (fixed names, the in-app updater and Obtainium rely on them):
 #   ToastyStash-<version>-arm64-v8a.apk / -armeabi-v7a.apk / -universal.apk
-#   each with a .sha256 file. Tags are vX.Y.Z or vX.Y.Z-beta.N; Obtainium's APK filter: ToastyStash-.*-arm64-v8a\.apk
+#   The SHA-256 of each APK is in the release notes (no .sha256 files). Tags are vX.Y.Z or vX.Y.Z-beta.N; Obtainium's APK filter: ToastyStash-.*-arm64-v8a\.apk
 # Secrets (repo Settings > Secrets and variables > Actions):
 #   ANDROID_KEYSTORE_B64   base64 of the release .jks (keep an offline backup!)
 #   ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   EXPECTED_CERT_SHA256   release certificate SHA-256 (hex; colons, spaces and case are ignored)
 # Three jobs (least privilege): `build` (one runner per APK, so each runner
 # holds one Gradle build in its 7 GB) holds the signing secrets and can only
-# read the repo; `package` makes checksums and notes without a secret;
+# read the repo; `package` makes the notes with checksums without a secret;
 # `publish` can write releases and never sees a secret.
 name: release
 on:
@@ -168,7 +168,6 @@ jobs:
       - name: Package (checksums and notes)
         run: |
           V=${GITHUB_REF_NAME#v}
-          (cd dist && for f in ToastyStash-*.apk; do sha256sum "$f" > "$f.sha256"; done)
           # Literal match of the heading (dots and hyphens in a pre-release version are not regex).
           awk -v h="## [$V]" 'index($0,h)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
           # Release-notes gate: no empty notes, no placeholder date.
@@ -180,6 +179,13 @@ jobs:
             echo "CHANGELOG.md heading for $V still says TBD"
             exit 1
           fi
+          # The checksums go in the notes, after the changelog section.
+          {
+            printf '\n\n### Checksums (SHA-256)\n| File | SHA-256 |\n|---|---|\n'
+            (cd dist && for f in ToastyStash-*.apk; do
+              printf '| %s | %s |\n' "$f" "$(sha256sum "$f" | cut -d' ' -f1)"
+            done)
+          } >> notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: release-files
@@ -205,9 +211,8 @@ jobs:
           V=${GITHUB_REF_NAME#v}
           [ -s notes.md ] || { echo "notes.md is missing or empty"; exit 1; }
           for A in arm64-v8a armeabi-v7a universal; do
-            for F in "dist/ToastyStash-$V-$A.apk" "dist/ToastyStash-$V-$A.apk.sha256"; do
-              [ -f "$F" ] || { echo "missing $F"; exit 1; }
-            done
+            F="dist/ToastyStash-$V-$A.apk"
+            [ -f "$F" ] || { echo "missing $F"; exit 1; }
           done
           # Releases are created as drafts (D228): only the owner sees the draft and publishes it.
           # A tag with a hyphen (v1.0.0-beta.1) is also marked pre-release.
@@ -217,6 +222,6 @@ jobs:
             --verify-tag \
             --draft \
             "${PRE[@]}" \
-            dist/ToastyStash-*.apk dist/*.sha256 \
+            dist/ToastyStash-*.apk \
             --title "Toasty Stash $GITHUB_REF_NAME" \
             --notes-file notes.md

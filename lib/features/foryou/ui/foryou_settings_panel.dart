@@ -87,7 +87,6 @@ class ForYouSettingsPanel extends ConsumerWidget {
     );
     final FeedSettings s = v.settings;
     final ForYouKnobs k = v.knobs;
-    final int changed = ForYouStrings.changedCount(k, s.discoverVsFamiliar);
     final TextStyle? muted = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: StashPalette.of(context).textMuted);
     return Column(
@@ -106,12 +105,7 @@ class ForYouSettingsPanel extends ConsumerWidget {
           leading: const Icon(Icons.tune_rounded),
           title: Text(l.forYouCustomize),
           subtitle: Text(
-            l.forYouCustomizeStyle(
-              ForYouStrings.styleName(l, k, k.activeId),
-              changed == 0
-                  ? l.forYouCustomizeAllAuto
-                  : l.forYouCustomizeChanged(changed),
-            ),
+            ForYouStrings.customizeLine(l, k, s.discoverVsFamiliar),
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => showForYouStyleEditor(context, k.activeId),

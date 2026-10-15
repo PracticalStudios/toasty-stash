@@ -184,7 +184,7 @@ class ForYouStyleList extends ConsumerWidget {
           ),
         );
         return StashWindowFrame(
-          title: b == null ? name : l.forYouStyleBuiltInTitle(name),
+          title: name,
           body: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
