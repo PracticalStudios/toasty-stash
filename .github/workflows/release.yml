@@ -139,7 +139,9 @@ jobs:
             echo "== $APK"
             OUT=$("$BT/apksigner" verify --print-certs "$APK" 2>&1) || true
             echo "$OUT" | grep -v "certificate DN:" | sed '/digest/s/./& /g'
-            GOT=$(echo "$OUT" | awk -F': ' '/SHA-256 digest/{print $2; exit}')
+            # Any apksigner format ("Signer #1 certificate SHA-256 digest: <hex>" or
+            # "V2 Signer: certificate SHA-256 digest: <hex>"): take the 64 hex run.
+            GOT=$(echo "$OUT" | grep 'SHA-256 digest' | head -1 | grep -oE '[0-9a-fA-F]{64}' | head -1)
             echo "GOT:  $(printf '%s' "$(norm "$GOT")" | sed 's/./& /g')"
             [ -n "$GOT" ] && [ "$(norm "$GOT")" = "$WANT" ] || { echo "signer mismatch: $APK"; exit 1; }
           done

@@ -7,6 +7,10 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.0.0-beta.4] - 2026-10-15
+
+Pre-release for testing. Same app as 1.0.0-beta.1; only the release build's signing check changed.
+
 ## [1.0.0-beta.3] - 2026-10-15
 
 Pre-release for testing. Same app as 1.0.0-beta.1; only the release build's settings changed.
@@ -65,6 +69,7 @@ First public release.
 - The end-of-video countdown popup.
 
 [1.0.0]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0
+[1.0.0-beta.4]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.1
