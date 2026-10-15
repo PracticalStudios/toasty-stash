@@ -8,8 +8,10 @@
 #   ANDROID_KEYSTORE_B64   base64 of the release .jks (keep an offline backup!)
 #   ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   EXPECTED_CERT_SHA256   release certificate SHA-256 (hex; colons, spaces and case are ignored)
-# Two jobs (least privilege): `build` holds the signing secrets and can only
-# read the repo; `publish` can write releases and never sees a secret.
+# Three jobs (least privilege): `build` (one runner per APK, so each runner
+# holds one Gradle build in its 7 GB) holds the signing secrets and can only
+# read the repo; `package` makes checksums and notes without a secret;
+# `publish` can write releases and never sees a secret.
 name: release
 on:
   push:
@@ -21,6 +23,13 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: universal, target: "android-arm,android-arm64" }
+          - { abi: arm64-v8a, target: "android-arm64" }
+          - { abi: armeabi-v7a, target: "android-arm" }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -36,7 +45,7 @@ jobs:
             exit 1
           fi
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
+        with: { distribution: temurin, java-version: "17", cache: gradle }
       # Pinned to a full commit SHA (v2.23.0). flutter-version is the SDK used locally.
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { channel: stable, flutter-version: "3.47.5", cache: true }
@@ -79,24 +88,38 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$PWD/release.jks" "$(esc "$SP")" "$(esc "$KA")" "$(esc "$KP")" > key.properties
       # D103: the in-app updater and Obtainium pick the APK by name.
-      # Three single-purpose builds (NOT --split-per-abi, which adds
-      # 1000*abi to the version code and would make the universal APK look
-      # like a downgrade): every APK has the same version code.
-      - name: Build signed release APKs (arm64-v8a, armeabi-v7a, universal)
-        env: { CHAMP_REQUIRE_RELEASE_SIGNING: "1" }
+      # Three single-purpose builds, one per runner (NOT --split-per-abi,
+      # which adds 1000*abi to the version code and would make the universal
+      # APK look like a downgrade): every APK has the same version code.
+      # Attempt 2 of v1.0.0-beta.2 ran all three on one runner (about 7 GB of
+      # RAM) and was killed (exit 143) in the third; attempt 1 in the first.
+      # So: one Gradle build per runner, no daemon, and CI-only memory limits
+      # in the Gradle user home, which overrides android/gradle.properties
+      # (8 GB heap, kept for local builds). Kotlin compiles inside the Gradle
+      # process, so there is no separate Kotlin daemon.
+      - name: Cap Gradle memory (CI only)
+        run: |
+          mkdir -p "$HOME/.gradle"
+          cat >> "$HOME/.gradle/gradle.properties" <<'PROPS'
+          org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:ReservedCodeCacheSize=256m -XX:+HeapDumpOnOutOfMemoryError
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          org.gradle.daemon=false
+          kotlin.compiler.execution.strategy=in-process
+          kotlin.daemon.jvmargs=-Xmx1g
+          PROPS
+          free -m
+      - name: Build signed release APK (${{ matrix.abi }})
+        env: { CHAMP_REQUIRE_RELEASE_SIGNING: "1", ABI: "${{ matrix.abi }}", TARGET: "${{ matrix.target }}" }
         run: |
           V=${GITHUB_REF_NAME#v}
           OUT=$GITHUB_WORKSPACE/dist
           mkdir -p "$OUT"
           flutter pub get
-          build() { # <target-platform> <abi label>
-            flutter build apk --release --target-platform "$1"
-            cp build/app/outputs/flutter-apk/app-release.apk "$OUT/ToastyStash-$V-$2.apk"
-          }
-          build android-arm64 arm64-v8a
-          build android-arm armeabi-v7a
-          build android-arm,android-arm64 universal
-      - name: Verify signer (every APK)
+          flutter build apk --release --target-platform "$TARGET"
+          cp build/app/outputs/flutter-apk/app-release.apk "$OUT/ToastyStash-$V-$ABI.apk"
+          free -m
+      - name: Verify signer (this APK)
         env: { EXPECTED: "${{ secrets.EXPECTED_CERT_SHA256 }}" }
         run: |
           [ -n "$EXPECTED" ] || { echo "EXPECTED_CERT_SHA256 is not set"; exit 1; }
@@ -120,6 +143,26 @@ jobs:
             echo "GOT:  $(printf '%s' "$(norm "$GOT")" | sed 's/./& /g')"
             [ -n "$GOT" ] && [ "$(norm "$GOT")" = "$WANT" ] || { echo "signer mismatch: $APK"; exit 1; }
           done
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/release.jks android/key.properties
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.abi }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+  package:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "apk-*", path: dist, merge-multiple: true }
       - name: Package (checksums and notes)
         run: |
           V=${GITHUB_REF_NAME#v}
@@ -135,9 +178,6 @@ jobs:
             echo "CHANGELOG.md heading for $V still says TBD"
             exit 1
           fi
-      - name: Remove signing files
-        if: always()
-        run: rm -f android/release.jks android/key.properties
       - uses: actions/upload-artifact@v4
         with:
           name: release-files
@@ -147,7 +187,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   publish:
-    needs: build
+    needs: package
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
