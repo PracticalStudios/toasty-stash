@@ -1,9 +1,9 @@
 # Goes to .github/workflows/release.yml in the Unstable-Enjoyer/Toasty-Stash
 # repo, where the app sits at the repo root (pubspec.yaml, android/, lib/,
-# CHANGELOG.md). Runs when a tag vX.Y.Z is pushed.
+# CHANGELOG.md). Runs when a tag vX.Y.Z (or vX.Y.Z-beta.N, a pre-release) is pushed.
 # Assets (fixed names, the in-app updater and Obtainium rely on them):
 #   ToastyStash-<version>-arm64-v8a.apk / -armeabi-v7a.apk / -universal.apk
-#   each with a .sha256 file. Tags are vX.Y.Z; Obtainium's APK filter: ToastyStash-.*-arm64-v8a\.apk
+#   each with a .sha256 file. Tags are vX.Y.Z or vX.Y.Z-beta.N; Obtainium's APK filter: ToastyStash-.*-arm64-v8a\.apk
 # Secrets (repo Settings > Secrets and variables > Actions):
 #   ANDROID_KEYSTORE_B64   base64 of the release .jks (keep an offline backup!)
 #   ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -109,7 +109,8 @@ jobs:
         run: |
           V=${GITHUB_REF_NAME#v}
           (cd dist && for f in ToastyStash-*.apk; do sha256sum "$f" > "$f.sha256"; done)
-          awk -v v="$V" '$0 ~ "^## \\["v"\\]"{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
+          # Literal match of the heading (dots and hyphens in a pre-release version are not regex).
+          awk -v h="## [$V]" 'index($0,h)==1{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
           # Release-notes gate: no empty notes, no placeholder date.
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "CHANGELOG.md has no notes for $V"
@@ -152,9 +153,13 @@ jobs:
             done
           done
           # Releases are created as drafts (D228): only the owner sees the draft and publishes it.
+          # A tag with a hyphen (v1.0.0-beta.1) is also marked pre-release.
+          PRE=()
+          case "$GITHUB_REF_NAME" in *-*) PRE=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" \
             --verify-tag \
             --draft \
+            "${PRE[@]}" \
             dist/ToastyStash-*.apk dist/*.sha256 \
             --title "Toasty Stash $GITHUB_REF_NAME" \
             --notes-file notes.md

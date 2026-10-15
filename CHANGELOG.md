@@ -7,6 +7,10 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.0.0-beta.1] - 2026-10-15
+
+This is a pre-release for testing ahead of 1.0.0. It is not the final release.
+
 ### Changed
 - For you learns from your likes sooner: a like counts toward the next cards right away, a second taste is no longer crowded out, and "Less like this" takes a like back cleanly.
 - The Reels filter's Add or search list shows the real picture for performers, studios, tags and groups when one exists.
@@ -53,3 +57,4 @@ First public release.
 - The end-of-video countdown popup.
 
 [1.0.0]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0
+[1.0.0-beta.1]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.1

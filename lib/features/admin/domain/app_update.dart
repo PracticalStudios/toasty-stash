@@ -7,7 +7,7 @@
 /// * `ToastyStash-<version>-universal.apk` (all ABIs; the fallback)
 /// * `<asset name>.sha256` next to each (optional; the API's own `digest`
 ///   is used when present)
-/// Tags are `vX.Y.Z` (what Obtainium and F-Droid tooling expect).
+/// Tags are `vX.Y.Z`, or `vX.Y.Z-beta.N` for a pre-release (what Obtainium and F-Droid tooling expect).
 library;
 
 /// ABIs the release tooling builds APKs for, plus the fallback name.
@@ -24,8 +24,9 @@ const List<String> knownAbis = <String>[
 /// release-docs/.github/workflows/release.yml.
 const List<String> universalAbis = <String>['arm64-v8a', 'armeabi-v7a'];
 
-/// `major.minor.patch`, optionally with a `-pre` suffix (ignored for
-/// ordering; [isPrerelease] marks it) and `+build` (dropped).
+/// `major.minor.patch`, optionally with a `-pre` suffix ([isPrerelease]
+/// marks it; it sorts before the same stable version, and two pre-releases
+/// of one version are equal) and `+build` (dropped).
 class AppVersion implements Comparable<AppVersion> {
   const AppVersion(
     this.major,
@@ -60,7 +61,12 @@ class AppVersion implements Comparable<AppVersion> {
   int compareTo(AppVersion other) {
     if (major != other.major) return major.compareTo(other.major);
     if (minor != other.minor) return minor.compareTo(other.minor);
-    return patch.compareTo(other.patch);
+    if (patch != other.patch) return patch.compareTo(other.patch);
+    // Same numbers: a pre-release (1.0.0-beta.1) comes before the stable
+    // release (1.0.0), so a beta tester is offered the final release.
+    // Two pre-releases of one version count as equal.
+    if (isPrerelease == other.isPrerelease) return 0;
+    return isPrerelease ? -1 : 1;
   }
 
   bool isNewerThan(AppVersion other) => compareTo(other) > 0;
@@ -70,7 +76,7 @@ class AppVersion implements Comparable<AppVersion> {
       other is AppVersion && compareTo(other) == 0;
 
   @override
-  int get hashCode => Object.hash(major, minor, patch);
+  int get hashCode => Object.hash(major, minor, patch, isPrerelease);
 
   /// `1.2.3`.
   @override
