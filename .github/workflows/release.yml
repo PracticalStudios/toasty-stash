@@ -72,6 +72,10 @@ jobs:
             printf '%s' "$v"
           }
           printf '%s' "$KS" | base64 -d > release.jks
+          # Diagnostic: which key the keystore secret holds. A certificate
+          # fingerprint is public (the DN is left out: it can hold the alias or a name); spaced out so masking cannot hide them.
+          # Never add set -x here: the store password is on this command line.
+          keytool -list -v -keystore release.jks -storepass "$SP" -alias "$KA" 2>&1 | grep -E 'SHA256:' | sed 's/./& /g' || true
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$PWD/release.jks" "$(esc "$SP")" "$(esc "$KA")" "$(esc "$KP")" > key.properties
       # D103: the in-app updater and Obtainium pick the APK by name.
@@ -96,13 +100,24 @@ jobs:
         env: { EXPECTED: "${{ secrets.EXPECTED_CERT_SHA256 }}" }
         run: |
           [ -n "$EXPECTED" ] || { echo "EXPECTED_CERT_SHA256 is not set"; exit 1; }
-          # Colons, spaces and case do not matter (keytool prints AA:BB:..).
-          norm() { printf '%s' "$1" | tr -d ':[:space:]' | tr 'A-F' 'a-f'; }
+          # Colons, spaces, case and a SHA256: / SHA-256 prefix do not matter.
+          norm() { printf '%s' "$1" | sed -E 's/^[[:space:]]*SHA-?256[[:space:]]*[:=]?//I' | tr -d ':[:space:]' | tr 'A-F' 'a-f'; }
           WANT=$(norm "$EXPECTED")
-          [ -n "$WANT" ] || { echo "EXPECTED_CERT_SHA256 is empty after cleanup"; exit 1; }
+          if ! printf '%s' "$WANT" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "EXPECTED_CERT_SHA256 is not 64 hex chars (length ${#WANT})"
+            exit 1
+          fi
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          # Fingerprints are public. They are printed one character at a time so
+          # GitHub's secret masking cannot hide them.
+          echo "WANT: $(printf '%s' "$WANT" | sed 's/./& /g')"
           for APK in dist/ToastyStash-*.apk; do
-            GOT=$("$BT/apksigner" verify --print-certs "$APK" | awk -F': ' '/SHA-256 digest/{print $2; exit}')
+            echo "== $APK"
+            OUT=$("$BT/apksigner" verify --print-certs "$APK" 2>&1) || true
+            echo "$OUT" | grep -v "certificate DN:" | sed '/digest/s/./& /g'
+            GOT=$(echo "$OUT" | awk -F': ' '/SHA-256 digest/{print $2; exit}')
+            echo "GOT:  $(printf '%s' "$(norm "$GOT")" | sed 's/./& /g')"
             [ -n "$GOT" ] && [ "$(norm "$GOT")" = "$WANT" ] || { echo "signer mismatch: $APK"; exit 1; }
           done
       - name: Package (checksums and notes)
