@@ -271,7 +271,11 @@ class ImageOverlay extends StatelessWidget {
     final double? seconds = f?.durationSeconds;
     final List<Widget> file = <Widget>[
       if (f != null && f.width > 0 && f.height > 0)
-        _Fact(label: l.sceneFileResolution, value: '${f.width} × ${f.height}'),
+        _Fact(
+          label: l.sceneFileResolution,
+          value: '${f.width} × ${f.height}',
+          spoken: SpokenForms.dimensions(l, f.width, f.height),
+        ),
       if (seconds != null && seconds > 0)
         _Fact(label: l.sceneFileDuration, value: SceneFormat.duration(seconds)),
       if (df != null) ...<Widget>[

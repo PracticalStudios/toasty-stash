@@ -21,8 +21,8 @@ String scanHitDetail(AppLocalizations l, ScanHit h) {
   return v == null ? l.scanOpenPlain : l.scanOpen(v);
 }
 
-/// "Find on my network" (D51.1, D85.4): runs the /24 scan on ports 9999,
-/// 9998 and 7777 (plus [extraPort] from "Try another port") and lists
+/// "Find on my network" (D51.1, D85.4): runs the /24 scan on ports 9999
+/// and 9998 (plus [extraPort] from "Try another port") and lists
 /// each Stash as a tappable card the moment it is found. The scan stops
 /// when the panel closes. The scan is keyless (D106.3): no saved key is
 /// ever handed to it.

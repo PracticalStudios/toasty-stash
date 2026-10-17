@@ -28,6 +28,7 @@ class ReelsSavedList {
     this.filters = const <SavedFilter>[],
     this.loading = false,
     this.failure,
+    this.reads = 0,
   });
 
   final List<SavedFilter> filters;
@@ -37,6 +38,10 @@ class ReelsSavedList {
 
   /// The last read failed; [filters] may still hold an earlier answer.
   final Failure? failure;
+
+  /// Reads that have ended so far; a change tells the waiting page a read
+  /// ended even when loading and failure look the same as before.
+  final int reads;
 
   /// Nothing to show and the read failed: the list shows the error.
   bool get failed => failure != null && filters.isEmpty;
@@ -90,8 +95,14 @@ class ReelsSavedPages {
   }) async {
     if (_retry && _list.failed && onReload != null) {
       _retry = false;
-      onReload!();
-      await _nextChange();
+      // The picker may be mounting (IdPicker.initState loads at once), so
+      // the reload leaves the build: it runs right after the frame.
+      final VoidCallback reload = onReload!;
+      final Future<void> changed = _nextChange();
+      scheduleMicrotask(() {
+        if (!_closed) reload();
+      });
+      await changed;
     }
     while (!_closed && _list.loading) {
       await _nextChange();

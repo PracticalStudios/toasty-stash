@@ -37,8 +37,11 @@ final class ConnectionAuthRequired extends ConnectionResult {
 }
 
 /// An `http://` address reached a server that only speaks HTTPS.
+/// [redirectTo] is set when the server redirected to `https://` on the
+/// same host (D246 Q2): the address to switch to, with the typed folder.
 final class ConnectionSslRequired extends ConnectionResult {
-  const ConnectionSslRequired();
+  const ConnectionSslRequired({this.redirectTo});
+  final ServerAddress? redirectTo;
 }
 
 /// HTTPS server whose certificate the system does not trust; the user may
@@ -155,7 +158,9 @@ class ConnectionTester {
         timeout: timeout ?? this.timeout,
       );
       return _classify(address, response, sentCredentials,
-          proxySent: proxy.isNotEmpty);
+          proxySent: proxy.isNotEmpty,
+          proxySignInSent: proxy.keys
+              .any((String k) => k.toLowerCase() == 'authorization'));
     } on HandshakeException catch (e) {
       return _tlsResult(rejected, trustedCertSha256, e);
     } on TlsException catch (e) {
@@ -175,19 +180,54 @@ class ConnectionTester {
 
   ConnectionResult _tlsResult(
       CertificateInfo? rejected, String? pinned, Object error) {
-    if (rejected != null) {
+    if (rejected != null && !_matchesPin(rejected, pinned)) {
       // A pinned certificate that no longer matches is reported the same
       // way: the user must look at the new fingerprint explicitly.
       return ConnectionSelfSignedCertRequired(rejected);
     }
+    // The pinned certificate was accepted, so a handshake that still fails
+    // is something else (for example a proxy that demands a client
+    // certificate, which the app cannot offer). Asking to trust the same
+    // certificate again would only loop.
     return ConnectionError(TlsFailure('TLS/certificate error', error));
   }
 
+  static bool _isRoot(ServerAddress a) =>
+      a.base.path.isEmpty || a.base.path == '/';
+
+  /// The `https://` address a plain-http [address] redirects to, when the
+  /// redirect stays on the same host (another host is a login page and
+  /// was classified before). Keeps the typed folder; only the scheme and
+  /// port follow the redirect. Null for anything else.
+  static ServerAddress? _httpsRedirect(
+      ServerAddress address, RawGraphQLResponse r) {
+    if (address.isHttps) return null;
+    final String location = (r.headers['location'] ?? '').trim();
+    if (location.isEmpty) return null;
+    final Uri? next = Uri.tryParse(location);
+    if (next == null) return null;
+    final Uri target = address.graphqlEndpoint.resolveUri(next);
+    if (target.scheme.toLowerCase() != 'https' ||
+        target.host.toLowerCase() != address.base.host.toLowerCase()) {
+      return null;
+    }
+    return ServerAddress.tryParse(Uri(
+      scheme: 'https',
+      host: address.base.host,
+      port: target.port,
+      path: address.base.path,
+    ).toString());
+  }
+
+  static bool _matchesPin(CertificateInfo c, String? pinned) =>
+      pinned != null &&
+      c.sha256Fingerprint.toUpperCase() == pinned.toUpperCase();
+
   ConnectionResult _classify(
       ServerAddress address, RawGraphQLResponse r, bool sentCredentials,
-      {bool proxySent = false}) {
+      {bool proxySent = false, bool proxySignInSent = false}) {
     // A reverse proxy's refusal names the proxy, never Stash's sign-in.
-    final ProxyFailure? proxy = proxyRefusalOf(
+    final ProxyFailure? refusal = proxyRefusalOf(
       status: r.statusCode,
       headers: r.headers,
       requestUrl: address.graphqlEndpoint,
@@ -195,6 +235,13 @@ class ConnectionTester {
       graphQLBody: r.isJson,
       stashChallenges: true,
     );
+    // D246 Q3: a sign-in that was sent and still gets the challenge was
+    // not accepted (wrong, not missing).
+    final ProxyFailure? proxy =
+        refusal != null && refusal.kind == ProxyRefusal.signIn && proxySignInSent
+        ? ProxyFailure(ProxyRefusal.signIn,
+            status: refusal.status, signInRejected: true)
+        : refusal;
     if (proxy != null) {
       logger.warn('Connection test to ${address.display}: proxy refused '
           '(${proxy.kind.name}, ${r.statusCode})');
@@ -209,9 +256,16 @@ class ConnectionTester {
       return const ConnectionSslRequired();
     }
     if (r.statusCode >= 300 && r.statusCode < 400) {
+      final ServerAddress? https = _httpsRedirect(address, r);
+      if (https != null) return ConnectionSslRequired(redirectTo: https);
       return ConnectionError(UnknownFailure(
           'The server redirected (HTTP ${r.statusCode}); '
           'use the address it redirects to'));
+    }
+    // D246 Q2: Stash never answers 404 for its GraphQL endpoint, so a 404
+    // at an address without a folder means no Stash at that root.
+    if (r.statusCode == 404 && _isRoot(address)) {
+      return const ConnectionError(StashNotFoundAtRootFailure());
     }
     if (r.statusCode < 200 || r.statusCode >= 300) {
       return ConnectionError(UnknownFailure('Server answered HTTP ${r.statusCode}'));

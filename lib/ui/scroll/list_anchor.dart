@@ -19,7 +19,10 @@
 ///   are the items (followed by their key, else by their index).
 /// * When the reflow moved the item out of the built window, its place is
 ///   estimated (from the built children, or from the content's length),
-///   and the next layout pass of the same frame puts it exactly.
+///   and the next layout pass of the same frame puts it exactly. When the
+///   item's place is known ([AnchoredScrollController.itemPlace]), the item
+///   itself is looked for before a built neighbor stands in: in columns of
+///   mixed heights a neighbor can sit in another column, far from it.
 /// * The anchor is kept across several reflows in a row (phone, tablet,
 ///   phone) until the user or the app scrolls the list or its content
 ///   changes.
@@ -31,6 +34,10 @@ import 'package:flutter/gestures.dart' show Drag, DragStartDetails;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
+/// Where an item sits in a list's layout: the [lane] (column) it is in
+/// and its [index] in that lane. See [AnchoredScrollController.itemPlace].
+typedef ItemPlace = ({int lane, int index});
 
 /// A [ScrollController] that keeps its list's top item on a reflow.
 ///
@@ -44,11 +51,22 @@ class AnchoredScrollController extends ScrollController
     super.keepScrollOffset,
     super.debugLabel,
     this.isItemKey,
+    this.itemPlace,
   });
 
   /// Which widget keys name the list's items (cards). Null: the children
   /// of the list's lazy slivers are the items.
   final bool Function(Key key)? isItemKey;
+
+  /// Where the item named by an item key sits in the list's layout now:
+  /// its [ItemPlace.lane] (a column, for a list laid out in columns that
+  /// flow on their own) and its index in that lane; null when the list no
+  /// longer holds it. Lets a reflow find the kept item itself when the new
+  /// layout did not build it: its place is estimated from the built items
+  /// of the same lane. Without it (or for an item it does not know), a
+  /// built neighbor stands in, which in columns of mixed heights can sit
+  /// in another column, far from the item (rotation drift).
+  final ItemPlace? Function(Key key)? itemPlace;
 
   /// The anchor and its stand-ins, kept until the list is scrolled or its
   /// content changes.
@@ -79,6 +97,81 @@ class AnchoredScrollController extends ScrollController
     final Object? before = _signature;
     _signature = signature;
     if (before != null && before != signature) _arm();
+  }
+
+  /// The box of the item a reflow keeps at the top (the held anchor
+  /// itself, not a stand-in) when [context] sits inside it, while that
+  /// reflow holds; else null.
+  RenderBox? heldAnchorBox(BuildContext context) {
+    final List<_Anchor>? held = _held;
+    final Key? key = held == null || held.isEmpty ? null : held.first.key;
+    if (!_reflowing || key == null) return null;
+    RenderBox? box;
+    context.visitAncestorElements((Element e) {
+      if (e.widget.key != key) return true;
+      final RenderObject? ro = e.renderObject;
+      if (ro is RenderBox) box = ro;
+      return false;
+    });
+    return box;
+  }
+
+  /// The list changes its own extent in the next layout (a card's frame
+  /// height landing late, see FeedGalleryCard), not its content: the held
+  /// anchor stays, so the next reflow keeps the same item on top. Without
+  /// this, the late height dropped the anchor and the next rotation took
+  /// whatever card sat highest then, in two mixed-height columns maybe a
+  /// card of the other column (rotation drift, test writer's late-layout
+  /// case). Lasts until the end of the frame that lays the change out.
+  void noteOwnResize() {
+    if (_ownResize) return;
+    _ownResize = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) => _ownResize = false);
+  }
+
+  bool _ownResize = false;
+
+  /// Whether a size change of [box] (an item's box or one inside it) can
+  /// move the item a reflow holds at the top: false only when that item
+  /// is built in another lazy sliver (another column of a list whose
+  /// columns flow on their own), so a change of [box] leaves it in place.
+  /// True when nothing is held or the held item is not built. The cost is
+  /// per element under the scroll view (it visits every one, not only the
+  /// built items); called on a late layout, not per frame.
+  bool canMoveHeldAnchor(RenderBox box) {
+    final List<_Anchor>? held = _held;
+    if (!_reflowing || held == null || held.isEmpty) return true;
+    final _Anchor a = held.first;
+    for (final ScrollPosition p in positions) {
+      if (p is! _AnchoredScrollPosition) continue;
+      final RenderViewportBase? vp = p._viewport();
+      if (vp == null) continue;
+      for (final _Found f in p._items(vp)) {
+        final bool same = a.key != null
+            ? f.key == a.key
+            : f.ordinal == a.ordinal && f.index == a.index;
+        if (!same) continue;
+        final RenderSliverMultiBoxAdaptor? mine = _laneOf(box, vp);
+        final RenderSliverMultiBoxAdaptor? theirs = _laneOf(f.box, vp);
+        return mine == null || theirs == null || identical(mine, theirs);
+      }
+    }
+    return true;
+  }
+
+  /// The lazy sliver on [vp]'s axis that holds [o], or null.
+  static RenderSliverMultiBoxAdaptor? _laneOf(
+    RenderObject o,
+    RenderViewportBase vp,
+  ) {
+    RenderObject? n = o.parent;
+    while (n != null && !identical(n, vp)) {
+      if (n is RenderSliverMultiBoxAdaptor && n.constraints.axis == vp.axis) {
+        return n;
+      }
+      n = n.parent;
+    }
+    return null;
   }
 
   /// A correction the list makes itself (a card's frame height landing
@@ -275,8 +368,9 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
     ScrollMetrics newPosition,
   ) {
     // The content changed outside a reflow (a new page, new results): the
-    // kept anchor may name an item that is no longer the one on top.
-    if (!owner._armed) owner._held = null;
+    // kept anchor may name an item that is no longer the one on top. A
+    // card's own late height is not such a change (noteOwnResize).
+    if (!owner._armed && !owner._ownResize) owner._held = null;
     return super.correctForNewDimensions(oldPosition, newPosition);
   }
 
@@ -364,7 +458,7 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
     final RenderViewportBase? vp = _viewport();
     if (vp == null) return null;
     final List<_Found> items = _items(vp);
-    for (final _Anchor a in anchors) {
+    double? place(_Anchor a) {
       for (final _Found f in items) {
         final bool same = a.key != null
             ? f.key == a.key
@@ -374,15 +468,80 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
         if (at == null) continue;
         return at + _within(a, _newExtent(a, f.box, vp));
       }
+      return null;
+    }
+
+    // The anchor itself comes first.
+    final _Anchor first = anchors.first;
+    final double? exact = place(first);
+    if (exact != null) return exact;
+    // The reflow left it outside the built window. When its place in the
+    // layout is known, a built neighbor must not stand in: in columns of
+    // mixed heights the neighbor can sit in another column, hundreds of
+    // pixels from the anchor (rotation drift). An estimate from the built
+    // items of its own lane builds it, and the next pass puts it exactly;
+    // a further estimate from that window closes a wide miss.
+    final ItemPlace? at = _placeOf(first);
+    if (at != null && owner._estimates < _frameEstimates) {
+      final double? near = _byPlace(at, items, vp);
+      if (near != null) {
+        owner._estimates++;
+        return near;
+      }
+    }
+    for (final _Anchor a in anchors.skip(1)) {
+      final double? target = place(a);
+      if (target != null) return target;
     }
     // Not laid out now: estimate, and let the next pass put it exactly.
-    if (owner._estimates >= 3) return null;
+    if (owner._estimates >= _frameEstimates) return null;
     owner._estimates++;
-    final _Anchor a = anchors.first;
-    final double? ramp = a.ordinal >= 0 ? _byIndex(a, vp) : null;
+    final double? ramp = first.ordinal >= 0 ? _byIndex(first, vp) : null;
     if (ramp != null) return ramp;
     final double total = maxScrollExtent - minScrollExtent + viewportDimension;
-    return minScrollExtent + a.fraction * total;
+    return minScrollExtent + first.fraction * total;
+  }
+
+  /// How many estimates one frame may make for its anchors. Each of them,
+  /// up to the cap, looks for the anchor itself first (when its place is
+  /// known); then a built neighbor stands in. Past the cap, a reflow holds
+  /// no estimate and the next pass places the anchor.
+  static const int _frameEstimates = 3;
+
+  /// The anchor's place in the layout ([AnchoredScrollController.
+  /// itemPlace]), or null when the list does not tell or no longer holds
+  /// it.
+  ItemPlace? _placeOf(_Anchor a) {
+    final Key? key = a.key;
+    final ItemPlace? Function(Key key)? place = owner.itemPlace;
+    if (key == null || place == null) return null;
+    return place(key);
+  }
+
+  /// The scroll offset of the item at [at], from the built items of the
+  /// same lane (one column flows on its own, in index order): past the
+  /// built ones on their mean pitch. Null when fewer than two built items
+  /// of that lane are known.
+  double? _byPlace(ItemPlace at, List<_Found> items, RenderViewportBase vp) {
+    final ItemPlace? Function(Key key) placeOf = owner.itemPlace!;
+    final int order = at.index;
+    int? minO, maxO;
+    double minY = 0, maxY = 0;
+    for (final _Found f in items) {
+      final Key? key = f.key;
+      if (key == null) continue;
+      final ItemPlace? p = placeOf(key);
+      if (p == null || p.lane != at.lane || p.index == order) continue;
+      final int o = p.index;
+      final double? y = _offsetOf(f.box, vp);
+      if (y == null) continue;
+      if (minO == null || o < minO) (minO, minY) = (o, y);
+      if (maxO == null || o > maxO) (maxO, maxY) = (o, y);
+    }
+    if (minO == null || maxO == null || maxO <= minO) return null;
+    final double pitch = (maxY - minY) / (maxO - minO);
+    if (pitch < 1) return null;
+    return minY + (order - minO) * pitch;
   }
 
   /// How far the item is scrolled past the top edge in the new layout.

@@ -151,7 +151,8 @@ class SceneHero extends ConsumerWidget {
                 variant: StashIconButtonVariant.filled,
                 loading: actions.playLoading,
                 loadingSemanticLabel: l.scenePlayLoadingList,
-                onPressed: () => actions.play(canResume ? resume : null),
+                onPressed: () =>
+                    actions.playOrResume(canResume ? resume : null),
               ),
             ),
             if (!ribbon.isEmpty)

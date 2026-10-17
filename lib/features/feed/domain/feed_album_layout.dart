@@ -87,13 +87,16 @@ class AlbumImageSize {
 
 /// Images per INLINE batch (the Feed card's collage only): the grid size,
 /// capped by the card width (below 400 → 4, below 500 → 6, else 12)
-/// (TV-208..210). A grid size left on "by device" (0) counts as 9 here,
-/// as before. The viewer's grid pages are never capped by width (D99.6A):
-/// see [resolvedGridSize].
-int effectiveBatchSize(int gridSize, double width) => math.min(
-  gridSize > 0 ? gridSize : feedGridSizeTablet,
-  width < 400 ? 4 : (width < 500 ? 6 : 12),
-);
+/// (TV-208..210). With [window] the size in use is [resolvedGridSize] (a
+/// size never picked follows the device: 6 on phones, 9 on tablets);
+/// without it a size not offered counts as 9. The viewer's grid pages are
+/// never capped by width (D99.6A).
+int effectiveBatchSize(int gridSize, double width, {Size? window}) {
+  final int size = window != null
+      ? resolvedGridSize(gridSize, window)
+      : (gridSize > 0 ? gridSize : feedGridSizeTablet);
+  return math.min(size, width < 400 ? 4 : (width < 500 ? 6 : 12));
+}
 
 /// Photos per page of the viewer's grid (D99.6A): the user's grid size on
 /// every screen (9 and 12 are never blocked on phones); left on "by
@@ -372,7 +375,10 @@ double feedGalleryPlaceholderHeight(
   double width,
 ) {
   final double aspect =
-      coverWidth != null && coverHeight != null && coverWidth > 0 && coverHeight > 0
+      coverWidth != null &&
+          coverHeight != null &&
+          coverWidth > 0 &&
+          coverHeight > 0
       ? coverWidth / coverHeight
       : 16 / 9;
   return (width / aspect).clamp(width * 0.5, width * 1.25);

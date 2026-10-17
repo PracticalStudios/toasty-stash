@@ -52,6 +52,23 @@ class EditPick {
   ];
 }
 
+/// One page of picker names, and whether the server holds more.
+class PickPage {
+  const PickPage(this.items, {required this.hasMore});
+  final List<EditPick> items;
+  final bool hasMore;
+}
+
+/// A source that can read the picker search page by page. The pickers use
+/// it when the [EditSource] has it, and show a single page otherwise.
+abstract interface class PagedPickSearch {
+  Future<Result<PickPage>> searchPage(
+    EditEntity kind,
+    String query, {
+    required int page,
+  });
+}
+
 /// Everything the editors, pickers and delete confirmations read and
 /// write for one server. The real implementation is [SessionEditSource];
 /// tests pass fakes.
@@ -191,7 +208,8 @@ FilterEntity filterEntityOf(EditEntity kind) => switch (kind) {
 /// `session.run` (editors start from the server's current values), writes
 /// through `session.mutate` (blocked offline, late answers dropped).
 /// Every successful write drops the memoized list counts.
-class SessionEditSource implements EditSource, ItemUsageReader {
+class SessionEditSource
+    implements EditSource, PagedPickSearch, ItemUsageReader {
   SessionEditSource(this.session, {BrowseSource? browse})
     : _browse = browse ?? SessionBrowseSource(session);
 
@@ -239,11 +257,25 @@ class SessionEditSource implements EditSource, ItemUsageReader {
   /// disambiguation comes along so the create confirm can show it (D101).
   @override
   Future<Result<List<EditPick>>> search(EditEntity kind, String query) async {
+    final Result<PickPage> r = await searchPage(kind, query, page: 1);
+    return r.map((PickPage p) => p.items);
+  }
+
+  /// One page of the same search; the pickers ask for page 2, 3, ... as the
+  /// list is scrolled, so any number of names stays reachable.
+  @override
+  Future<Result<PickPage>> searchPage(
+    EditEntity kind,
+    String query, {
+    required int page,
+  }) async {
     final BrowseKind? browse = BrowseKind.fromEntity(filterEntityOf(kind));
-    if (browse == null) return const Ok<List<EditPick>>(<EditPick>[]);
+    if (browse == null) {
+      return const Ok<PickPage>(PickPage(<EditPick>[], hasMore: false));
+    }
     final Result<BrowsePage> r = await _browse.list(
       browse,
-      page: 1,
+      page: page,
       perPage: SessionBrowseSource.lookupPageSize,
       sort:
           browse == BrowseKind.scene ||
@@ -256,10 +288,13 @@ class SessionEditSource implements EditSource, ItemUsageReader {
       q: query.trim().isEmpty ? null : query.trim(),
     );
     return r.map(
-      (BrowsePage p) => <EditPick>[
-        for (final BrowseItem i in p.items)
-          EditPick(i.id, i.title, disambiguation: i.subtitle),
-      ],
+      (BrowsePage p) => PickPage(
+        <EditPick>[
+          for (final BrowseItem i in p.items)
+            EditPick(i.id, i.title, disambiguation: i.subtitle),
+        ],
+        hasMore: p.items.isNotEmpty && p.page * p.perPage < p.count,
+      ),
     );
   }
 

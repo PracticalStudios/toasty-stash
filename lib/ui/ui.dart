@@ -19,6 +19,7 @@ export 'foundation/pane_crossfade.dart';
 export 'foundation/state_swap.dart';
 export 'foundation/haptics.dart';
 export 'foundation/pressable.dart';
+export 'foundation/spoken.dart';
 export 'foundation/surface.dart';
 export 'icons/champ_nav_icons.dart';
 export 'icons/saved_navigation_icon.dart';

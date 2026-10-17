@@ -19,9 +19,27 @@ abstract final class ConnectionRoutes {
   static const String servers = '/servers';
 
   /// Edit flow for [serverId]; [signIn] opens it on the credentials step
-  /// (the server rejected the saved sign-in, E13).
-  static String editServer(String serverId, {bool signIn = false}) =>
-      '/servers/edit/$serverId${signIn ? '?step=signin' : ''}';
+  /// (the server rejected the saved sign-in, E13); [proxy] on the address
+  /// step with Advanced open (a proxy refused the app, D246 Q1 A).
+  static String editServer(
+    String serverId, {
+    bool signIn = false,
+    bool proxy = false,
+  }) {
+    final String step = signIn
+        ? '?step=signin'
+        : proxy
+        ? '?step=proxy'
+        : '';
+    return '/servers/edit/$serverId$step';
+  }
+
+  /// Edit flow for [serverId] that checks the saved server straight away,
+  /// so a changed certificate opens the certificate step with the new
+  /// fingerprint (D246 Q5 A). Nothing is trusted until the user taps
+  /// Trust.
+  static String reviewCertificate(String serverId) =>
+      '/servers/edit/$serverId?step=certificate';
 
   /// Edit flow for [serverId] that checks the saved server straight away,
   /// so a server whose database needs an update opens the migration
@@ -92,7 +110,11 @@ List<RouteBase> connectionRoutes() => <RouteBase>[
               child: AddServerScreen(
                 editServerId: state.pathParameters['id'],
                 signIn: state.uri.queryParameters['step'] == 'signin',
-                checkNow: state.uri.queryParameters['step'] == 'migrate',
+                checkNow: const <String>{
+                  'migrate',
+                  'certificate',
+                }.contains(state.uri.queryParameters['step']),
+                openAdvanced: state.uri.queryParameters['step'] == 'proxy',
               ),
             ),
       ),

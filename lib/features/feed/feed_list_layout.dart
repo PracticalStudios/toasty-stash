@@ -5,6 +5,7 @@ extension _FeedListLayout on _FeedViewState {
   /// the bottom bar at the end, in [columns] columns (D100.1).
   Widget _list(FeedViewState st, double cardWidth, int columns, double top) {
     _pruneReparentKeys(st.items);
+    _columnPlaces = null;
     // D172: the skeleton is the reveal's placeholder; the list fades in over
     // it as a unit (at most 0.5 s). The build banner has its own sliver.
     final Widget skeleton = SliverFillRemaining(
@@ -172,6 +173,7 @@ extension _FeedListLayout on _FeedViewState {
       items[c].add(item);
       indexes[c].add(i);
     }
+    _columnPlaces = position;
     return SliverMainAxisGroup(
       slivers: <Widget>[
         SliverCrossAxisGroup(

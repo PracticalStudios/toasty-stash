@@ -152,8 +152,34 @@ class _FeedViewState extends ConsumerState<FeedView>
   late final AnchoredScrollController _scroll = AnchoredScrollController(
     isItemKey: (Key key) =>
         key is ValueKey<String> && key.value.startsWith('feed-card-'),
+    itemPlace: _placeOfCard,
   );
   final GlobalKey _viewport = GlobalKey();
+
+  /// Card key -> index in each column of the two-column layout last built
+  /// (the two-column builder sets it); null while one list is shown.
+  List<Map<String, int>>? _columnPlaces;
+
+  /// Where a card sits in the layout last built: its column and index in
+  /// it, or index 0.. in the one list. A rotation between two columns of
+  /// mixed heights and one list finds the card on top by it, not by a
+  /// neighbor in the other column (rotation drift). O(1) after the
+  /// once-per-list maps.
+  ItemPlace? _placeOfCard(Key key) {
+    final String? name = _FeedListLayout._cardName(key);
+    if (name == null) return null;
+    final List<Map<String, int>>? columns = _columnPlaces;
+    if (columns != null) {
+      for (int c = 0; c < columns.length; c++) {
+        final int? i = columns[c][name];
+        if (i != null) return (lane: c, index: i);
+      }
+      return null;
+    }
+    final List<FeedItem>? items = _prunedFor;
+    final int? i = items == null ? null : _positionsOf(items)[name];
+    return i == null ? null : (lane: 0, index: i);
+  }
 
   /// D177: thumbnail read-ahead, as in Browse and Home.
   late final FeedThumbBand _thumbs = FeedThumbBand(ref);

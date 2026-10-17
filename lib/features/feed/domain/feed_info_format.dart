@@ -6,8 +6,10 @@ library;
 
 import 'dart:math' as math;
 
+import '../../../core/empty_value.dart';
+
 /// Shown for a missing value.
-const String feedInfoMissing = '—';
+const String feedInfoMissing = emptyValueText;
 
 double? _num(Object? v) {
   if (v is num) return v.isFinite ? v.toDouble() : null;

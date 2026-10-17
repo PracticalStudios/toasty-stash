@@ -20,8 +20,12 @@ import '../../image/ui/image_sheets.dart';
 
 /// Plain word of what [key]'s [ascending] direction means ("Newest",
 /// "A–Z", "Largest"); the random sort reads "Random".
-String gallerySortOrderLabel(AppLocalizations l, String key, bool ascending) =>
-    switch (key) {
+String gallerySortOrderLabel(
+  AppLocalizations l,
+  String key,
+  bool ascending, {
+  bool spoken = false,
+}) => switch (key) {
       'date' ||
       'file_mod_time' ||
       'updated_at' => ascending ? l.gallerySortOldest : l.gallerySortNewest,
@@ -29,7 +33,10 @@ String gallerySortOrderLabel(AppLocalizations l, String key, bool ascending) =>
         ascending ? l.gallerySortFirstAdded : l.gallerySortRecentlyAdded,
       'title' ||
       'path' ||
-      'name' => ascending ? l.gallerySortAz : l.gallerySortZa,
+      'name' =>
+        spoken
+            ? (ascending ? l.gallerySortAzSpoken : l.gallerySortZaSpoken)
+            : (ascending ? l.gallerySortAz : l.gallerySortZa),
       'filesize' ||
       'file_count' => ascending ? l.gallerySortSmallest : l.gallerySortLargest,
       'random' => l.gallerySortRandom,
@@ -50,7 +57,7 @@ String gallerySortBubbleText(AppLocalizations l, SortSpec sort) {
 String gallerySortBubbleSemantics(AppLocalizations l, SortSpec sort) {
   final bool ascending = sort.direction == SortDirection.asc;
   return l.gallerySortSemantics(
-    gallerySortOrderLabel(l, sort.key, ascending),
+    gallerySortOrderLabel(l, sort.key, ascending, spoken: true),
     ascending ? l.gallerySortDirectionAsc : l.gallerySortDirectionDesc,
   );
 }

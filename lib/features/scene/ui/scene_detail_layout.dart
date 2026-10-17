@@ -45,6 +45,7 @@ abstract final class SceneDetailLayout {
 class SceneDetailActions {
   const SceneDetailActions({
     required this.play,
+    this.resume,
     required this.open,
     required this.rate,
     required this.ratingEnabled,
@@ -54,6 +55,14 @@ class SceneDetailActions {
 
   /// Opens the player; [startSeconds] null = from the start.
   final void Function(double? startSeconds) play;
+
+  /// Play, hero play and "Resume from": like [play], but the scene docked
+  /// in the mini player grows back instead (D241). Null: same as [play].
+  /// Marker rows and "Start from beginning" use [play].
+  final void Function(double? resumeSeconds)? resume;
+
+  /// Runs [resume] (or [play] when none is set).
+  void playOrResume(double? resumeSeconds) => (resume ?? play)(resumeSeconds);
 
   /// Opens an entity's detail page in the current destination stack.
   final void Function(BrowseKind kind, String id, String name) open;

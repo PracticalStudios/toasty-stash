@@ -39,14 +39,14 @@ import 'reels_picks_saved.dart';
 import 'reels_sheets.dart';
 import 'reels_windows.dart' show ReelsTapGuard, ReelsTapGuardState;
 
-/// The kinds of the picker, in chip order: the four pick kinds, then the
-/// saved filters.
+/// The kinds of the picker, in chip order (D244): the saved filters first,
+/// then the four pick kinds.
 enum ReelsPickerTab {
+  saved(null),
   performer(ReelsPickKind.performer),
   studio(ReelsPickKind.studio),
-  group(ReelsPickKind.group),
   tag(ReelsPickKind.tag),
-  saved(null);
+  group(ReelsPickKind.group);
 
   const ReelsPickerTab(this.kind);
 
@@ -54,7 +54,8 @@ enum ReelsPickerTab {
   final ReelsPickKind? kind;
 
   static ReelsPickerTab of(ReelsPickKind? kind) => switch (kind) {
-    null || ReelsPickKind.performer => performer,
+    null => saved,
+    ReelsPickKind.performer => performer,
     ReelsPickKind.studio => studio,
     ReelsPickKind.group => group,
     ReelsPickKind.tag => tag,
@@ -68,7 +69,7 @@ class ReelsPicksPage extends StatefulWidget {
     required this.onChanged,
     required this.onClose,
     this.side = false,
-    this.initialTab = ReelsPickerTab.performer,
+    this.initialTab = ReelsPickerTab.saved,
     this.saved = const ReelsSavedList(),
     this.isSavedActive,
     this.savedActive = false,
@@ -200,7 +201,8 @@ class _ReelsPicksPageState extends State<ReelsPicksPage> {
     final ReelsSavedList now = widget.saved;
     if (identical(was.filters, now.filters) &&
         was.loading == now.loading &&
-        was.failure == now.failure) {
+        was.failure == now.failure &&
+        was.reads == now.reads) {
       return;
     }
     _savedPages.update(now);

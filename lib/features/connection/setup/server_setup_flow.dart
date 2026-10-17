@@ -82,21 +82,19 @@ mixin _ServerSetupFlow on Notifier<SetupState> {
         state = state.copyWith(wizard: ServerWizardState.start(s!));
         _goTo(SetupStep.migrate);
       case ServerSystemStatus.ok || ServerSystemStatus.unknown || null:
-        // Through a proxy (D115): a thumbnail and the live socket too, so
-        // a proxy that passes only queries shows up here.
-        final ProxyHeaders proxy = _checkProxy;
-        if (proxy.isNotEmpty) {
-          final ProxyReach reach = await checkProxyReach(
-            address: access.address,
-            proxyHeaders: proxy,
-            httpClientFactory: ref.read(serverHttpClientFactoryProvider),
-            apiKey: access.apiKey,
-            trustedCertSha256: access.trustedCertSha256,
-            probe: ref.read(subscriptionProbeProvider),
-          );
-          if (!ref.mounted || token != _currentCheck) return;
-          state = state.copyWith(proxyReach: reach);
-        }
+        // A thumbnail and the live socket too (D115), on every setup with
+        // or without proxy settings (D246 Q4): a proxy the app has no
+        // settings for may still pass only queries.
+        final ProxyReach reach = await checkProxyReach(
+          address: access.address,
+          proxyHeaders: _checkProxy,
+          httpClientFactory: ref.read(serverHttpClientFactoryProvider),
+          apiKey: access.apiKey,
+          trustedCertSha256: access.trustedCertSha256,
+          probe: ref.read(subscriptionProbeProvider),
+        );
+        if (!ref.mounted || token != _currentCheck) return;
+        state = state.copyWith(proxyReach: reach);
         // A status the app can't read never blocks adding a working
         // server; the session reports real problems later.
         _goTo(SetupStep.name);

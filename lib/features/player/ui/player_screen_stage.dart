@@ -71,6 +71,7 @@ extension _PlayerScreenStage on _PlayerScreenState {
         oSaving: _oSaving,
         scale: _scale,
         debugLines: _debugLines(l),
+        debugLinesSpoken: _debugLines(l, spoken: true),
         skipIndicatorSeconds: _skipSeconds,
         skipIndicatorSerial: _skipSerial,
         fullscreen: fullscreen,

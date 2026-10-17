@@ -125,14 +125,24 @@ final class NothingAnsweredProblem extends SetupProblem {
 
 /// Something answered, but not like Stash (D51.1).
 final class NotStashProblem extends SetupProblem {
-  const NotStashProblem(this.host, {this.router = false});
+  const NotStashProblem(
+    this.host, {
+    this.router = false,
+    this.noStashAtRoot = false,
+  });
   final String host;
   final bool router;
+
+  /// The server answered 404 at an address without a folder (D246 Q2):
+  /// Stash may run in a folder of it.
+  final bool noStashAtRoot;
 }
 
-/// The server answered with "use https".
+/// The server answered with "use https". [redirectTo] is the https
+/// address it redirected to (D246 Q2), when it did.
 final class SslRequiredProblem extends SetupProblem {
-  const SslRequiredProblem();
+  const SslRequiredProblem({this.redirectTo});
+  final ServerAddress? redirectTo;
 }
 
 /// A Stash version outside the supported range (D31).
@@ -153,8 +163,13 @@ final class ConnectionProblem extends SetupProblem {
 /// A reverse proxy in front of the server refused the check (D115): the
 /// fix is the proxy settings under Advanced on the address step.
 final class ProxyProblem extends SetupProblem {
-  const ProxyProblem(this.failure);
+  const ProxyProblem(this.failure, {this.movedSignIn});
   final ProxyFailure failure;
+
+  /// D246 Q3: the `user:pass@` typed in the address, moved to Proxy
+  /// sign-in because the proxy asks for one (the screen fills the
+  /// Advanced fields from it). Memory only, never stored or logged.
+  final ({String username, String password})? movedSignIn;
 }
 
 /// The user declined the self-signed certificate.
@@ -237,8 +252,8 @@ class SetupState {
     this.proxyReach,
   });
 
-  /// What the proxy let through besides queries (D115), when the check
-  /// went through proxy settings; shown on the Connected screen.
+  /// What the proxy let through besides queries (D115), checked on every
+  /// setup (D246 Q4); shown on the Connected screen.
   final ProxyReach? proxyReach;
 
   /// The step on screen.

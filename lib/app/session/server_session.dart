@@ -49,10 +49,18 @@ class ServerSession {
     RedactingLogger? log,
     SchemaSnapshotStore? schemaSnapshotStore,
     this.credentialsUnread = false,
-  }) : _httpClient = (httpClientFactory ?? createServerHttpClient)(
-            trust: trustFor(server.address.base, server.trustedCertSha256)),
-       connectivity = ConnectivityTracker(),
+  }) : connectivity = ConnectivityTracker(),
        log = log ?? logger {
+    final CertificateTrustHook trust =
+        trustFor(server.address.base, server.trustedCertSha256);
+    _httpClient = (httpClientFactory ?? createServerHttpClient)(
+      trust: trust,
+      // D246 Q5: remembers a certificate the session refused, so a TLS
+      // failure can name the change. Never widens trust.
+      onRejectedCertificate: (CertificateInfo c) {
+        if (!trust.trustsRejectedCertificate(c)) _refusedCertificate = true;
+      },
+    );
     final String key = apiKey ?? '';
     schemaProbe = SchemaProbe(
       serverId: server.id,
@@ -111,8 +119,12 @@ class ServerSession {
   /// with an older id are stale.
   final String sessionId;
 
-  final http.Client _httpClient;
+  late final http.Client _httpClient;
   final ConnectivityTracker connectivity;
+
+  /// The server showed a certificate this session does not trust (a
+  /// pinned one that no longer matches, or one the system refuses).
+  bool _refusedCertificate = false;
 
   /// Logger for this session; the app-wide default unless injected.
   final RedactingLogger log;
@@ -153,6 +165,14 @@ class ServerSession {
     if (_disposed) {
       log.debug('Dropped a response from closed session $sessionId');
       return Err<T>(const CancelledFailure());
+    }
+    // D246 Q5: a TLS failure after a refused certificate is a changed
+    // certificate; screens offer Review certificate for it.
+    if (result case Err<T>(failure: final TlsFailure failure)
+        when _refusedCertificate && failure is! CertificateChangedFailure) {
+      return Err<T>(
+        CertificateChangedFailure('The server certificate changed', failure),
+      );
     }
     return result;
   }

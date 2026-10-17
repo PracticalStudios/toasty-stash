@@ -156,7 +156,7 @@ class _ReelsViewState extends ConsumerState<ReelsView>
 
   /// The kind the picker page opens on (D229: "+N more" opens on the
   /// kind of the first pick that did not fit).
-  ReelsPickerTab _picksTab = ReelsPickerTab.performer;
+  ReelsPickerTab _picksTab = ReelsPickerTab.saved;
   final GlobalKey _sortAnchor = GlobalKey(debugLabel: 'reels-sort-anchor');
   final GlobalKey _filterAnchor = GlobalKey(debugLabel: 'reels-filter-anchor');
 

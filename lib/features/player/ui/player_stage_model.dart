@@ -120,6 +120,7 @@ class PlayerStageModel {
     this.oSaving = false,
     this.scale = VideoScale.fit,
     this.debugLines = const <String>[],
+    this.debugLinesSpoken = const <String>[],
     this.skipIndicatorSeconds = 0,
     this.skipIndicatorSerial = 0,
     this.fullscreen = false,
@@ -187,6 +188,9 @@ class PlayerStageModel {
 
   /// "Stats for nerds" lines (empty = hidden).
   final List<String> debugLines;
+
+  /// [debugLines] as a screen reader says them (same length, or empty).
+  final List<String> debugLinesSpoken;
 
   /// Keyboard / D-pad skip feedback while the controls are hidden
   /// (0 = none); a new serial restarts it.

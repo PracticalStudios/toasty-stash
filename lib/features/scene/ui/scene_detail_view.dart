@@ -16,6 +16,7 @@ import '../../home/ui/item_open.dart' show entityLocation;
 import '../../browse/model/browse_kind.dart';
 import '../../connection/auth_recovery.dart';
 import '../../edit/ui/edit_entry.dart';
+import '../../player/mini/mini_player.dart' show miniPlayerProvider;
 import '../../player/queue/play_list_handoff.dart';
 import '../../playlists/domain/playlist_labels.dart';
 import '../../playlists/state/playlist_state.dart'
@@ -201,6 +202,7 @@ class _SceneDetailViewState extends ConsumerState<SceneDetailView>
     final SceneDetail d = st.detail!;
     final SceneDetailActions actions = SceneDetailActions(
       play: _play,
+      resume: _resume,
       open: _open,
       rate: _rate,
       ratingEnabled: !st.writing,

@@ -13,6 +13,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import 'home_chip_enter.dart';
 
 /// One chip of the row.
 @immutable
@@ -180,17 +181,26 @@ class HomeChipBar extends StatefulWidget {
 class _HomeChipBarState extends State<HomeChipBar> {
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
 
+  /// Chip ids shown so far, and those that joined after the first build
+  /// (they come in with a fade and a width change, D245 Q2).
+  final Set<String> _seen = <String>{};
+  final Set<String> _joined = <String>{};
+
   GlobalKey _keyOf(String id) => _keys.putIfAbsent(id, GlobalKey.new);
 
   @override
   void didUpdateWidget(HomeChipBar old) {
     super.didUpdateWidget(old);
+    for (final HomeChipSpec c in widget.chips) {
+      if (_seen.add(c.id)) _joined.add(c.id);
+    }
     if (old.selected != widget.selected) _reveal(widget.selected);
   }
 
   @override
   void initState() {
     super.initState();
+    _seen.addAll(widget.chips.map((HomeChipSpec c) => c.id));
     _reveal(widget.selected);
   }
 
@@ -226,9 +236,17 @@ class _HomeChipBarState extends State<HomeChipBar> {
     final StashPalette p = StashPalette.of(context);
     final double height = HomeChipBar.heightOf(context);
     final List<Widget> chips = <Widget>[];
+    // Per row child: the id of a section chip that joined after the first
+    // build, else null.
+    final List<String?> ids = <String?>[];
+    void add(Widget w, [String? joinedId]) {
+      chips.add(w);
+      ids.add(joinedId);
+    }
+
     for (int i = 0; i < widget.chips.length; i++) {
       final HomeChipSpec c = widget.chips[i];
-      chips.add(
+      add(
         _Chip(
           key: _keyOf(c.id),
           chipKey: (widget.chipKeyOf ?? HomeChipBar.chipKey)(c.id),
@@ -244,12 +262,13 @@ class _HomeChipBarState extends State<HomeChipBar> {
             widget.onSelect(c.id);
           },
         ),
+        _joined.contains(c.id) ? c.id : null,
       );
       // The saved rows follow "For you" after a thin divider.
       if (widget.dividerAfterFirst &&
           i == 0 &&
           (widget.chips.length > 1 || widget.rowsLoading)) {
-        chips.add(
+        add(
           Container(
             width: 1,
             height: HomeChipBar.chipHeightOf(context) * 0.7,
@@ -260,7 +279,7 @@ class _HomeChipBarState extends State<HomeChipBar> {
     }
     if (widget.rowsLoading) {
       for (int i = 0; i < 3; i++) {
-        chips.add(
+        add(
           SkeletonBox(
             key: ValueKey<String>('home-chip-skeleton-$i'),
             width: 88,
@@ -271,7 +290,7 @@ class _HomeChipBarState extends State<HomeChipBar> {
       }
     }
     if (widget.onRetryRows != null) {
-      chips.add(
+      add(
         _Chip(
           chipKey: const ValueKey<String>('home-chip-retry'),
           label: l.browseRetry,
@@ -282,7 +301,7 @@ class _HomeChipBarState extends State<HomeChipBar> {
       );
     }
     if (widget.onReshuffle != null) {
-      chips.add(
+      add(
         _Chip(
           chipKey: HomeChipBar.reshuffleButtonKey,
           icon: Icons.shuffle_rounded,
@@ -293,7 +312,7 @@ class _HomeChipBarState extends State<HomeChipBar> {
       );
     }
     if (widget.showCustomize) {
-      chips.add(
+      add(
         _Chip(
           chipKey: HomeChipBar.customizeButtonKey,
           icon: Icons.tune_rounded,
@@ -314,10 +333,26 @@ class _HomeChipBarState extends State<HomeChipBar> {
         padding: const EdgeInsets.symmetric(horizontal: StashTokens.space2),
         child: Row(
           children: <Widget>[
-            for (int i = 0; i < chips.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: StashTokens.space2),
-              chips[i],
-            ],
+            for (int i = 0; i < chips.length; i++)
+              if (ids[i] != null)
+                // The gap travels with the joining chip, so the row
+                // makes room without a jump.
+                HomeChipEnter(
+                  key: ValueKey<String>('home-chip-enter-${ids[i]}'),
+                  gap: i > 0 ? StashTokens.space2 : 0,
+                  // A chip selected while it joined was revealed at width
+                  // 0: reveal it again at its full width.
+                  onJoined: () {
+                    if (mounted && widget.selected == ids[i]) {
+                      _reveal(ids[i]!);
+                    }
+                  },
+                  child: chips[i],
+                )
+              else ...<Widget>[
+                if (i > 0) const SizedBox(width: StashTokens.space2),
+                chips[i],
+              ],
           ],
         ),
       ),

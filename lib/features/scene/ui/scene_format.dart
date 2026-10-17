@@ -103,6 +103,14 @@ abstract final class SceneFormat {
         : l.browseRange(duration(m.seconds), duration(end));
   }
 
+  /// Screen-reader text of [markerTime]: "0:05 to 0:15" (D240 Q5 B).
+  static String markerTimeSpoken(AppLocalizations l, SceneMarkerCard m) {
+    final double? end = m.endSeconds;
+    return end == null || end <= m.seconds
+        ? duration(m.seconds)
+        : l.spokenRange(duration(m.seconds), duration(end));
+  }
+
   /// Custom field value as text (lists and maps as JSON).
   static String customValue(Object? v) {
     if (v == null) return '';

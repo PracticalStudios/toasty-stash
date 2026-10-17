@@ -193,13 +193,15 @@ class _SceneRow extends StatelessWidget {
   final VoidCallback? onMerge;
   final VoidCallback onDelete;
 
-  String _meta(AppLocalizations l) {
+  String _meta(AppLocalizations l, {bool spoken = false}) {
     final DuplicateFile? f = scene.primary;
     final List<String> parts = <String>[
       if (f != null) ...<String>[
         BrowseStrings.duration(f.durationSeconds),
         BrowseStrings.bytes(l, f.sizeBytes.toDouble()),
-        '${f.width}×${f.height}',
+        spoken
+            ? SpokenForms.dimensions(l, f.width, f.height)
+            : '${f.width}×${f.height}',
         l.dupesBitrate((f.bitRate / 1e6).toStringAsFixed(2)),
         if (f.videoCodec.isNotEmpty) f.videoCodec,
       ],
@@ -219,6 +221,7 @@ class _SceneRow extends StatelessWidget {
       title: name,
       subtitle: scene.primary?.path,
       meta: _meta(l),
+      metaSpoken: _meta(l, spoken: true),
       placeholderSeed: scene.id,
       image: image,
       selectionMode: true,

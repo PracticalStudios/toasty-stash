@@ -292,6 +292,31 @@ StatusLineData statusForLive(
     title: cleanWarningText(l, clean.warning!),
   ),
   final LiveFound f => _found(l, f),
+  // D246 Q2: a redirect to https, or no Stash at the root, named before
+  // Connect too; Connect then offers the fix.
+  LiveNotStash(
+    outcome: ProbeNotStash(
+      result: ConnectionSslRequired(redirectTo: final ServerAddress target),
+    ),
+  ) =>
+    StatusLineData(
+      tone: StatusTone.warn,
+      icon: Icons.https_outlined,
+      title: l.setupRedirectsHttpsTitle,
+      body: l.setupRedirectsHttpsBody(target.display),
+    ),
+  LiveNotStash(
+    outcome: ProbeNotStash(
+      result: ConnectionError(failure: StashNotFoundAtRootFailure()),
+    ),
+    router: false,
+  ) =>
+    StatusLineData(
+      tone: StatusTone.warn,
+      icon: Icons.warning_amber_rounded,
+      title: l.connectionErrorNotStash,
+      body: l.setupStashNotFoundFolder,
+    ),
   LiveNotStash(:final clean, :final router) => StatusLineData(
     tone: StatusTone.warn,
     icon: Icons.warning_amber_rounded,
@@ -389,12 +414,25 @@ StatusLineData statusForProblem(
     extra: _subnetLine(l, suggestion),
     fixes: _nothingFixes(l, a, suggestion),
   ),
-  NotStashProblem() => StatusLineData(
+  NotStashProblem(:final router, :final noStashAtRoot) => StatusLineData(
     tone: StatusTone.warn,
     icon: Icons.warning_amber_rounded,
-    title: l.landingStatusNotStashLine,
+    // D246 Q2 A: the folder case (404 at a root address, not a router)
+    // uses the approved headline; the router text keeps the old one.
+    title: noStashAtRoot && !router
+        ? l.connectionErrorNotStash
+        : l.landingStatusNotStashLine,
     body: setupProblemText(l, p),
-    fixes: _notStashFixes(l, a),
+    // D246 Q2: the fix is the folder in the address; Try again only.
+    fixes: noStashAtRoot && !router
+        ? const <StatusFix>[]
+        : _notStashFixes(l, a),
+  ),
+  ConnectionProblem(failure: StashNotFoundAtRootFailure()) => StatusLineData(
+    tone: StatusTone.error,
+    icon: Icons.error_outline_rounded,
+    title: l.connectionErrorNotStash,
+    body: l.setupStashNotFoundFolder,
   ),
   CleanAddressProblem() => StatusLineData(
     tone: StatusTone.warn,
@@ -418,10 +456,13 @@ StatusLineData statusForProblem(
         ),
     ],
   ),
-  SslRequiredProblem() => StatusLineData(
+  SslRequiredProblem(:final redirectTo) => StatusLineData(
     tone: StatusTone.error,
     icon: Icons.https_outlined,
     title: setupProblemText(l, p),
+    body: redirectTo == null
+        ? null
+        : l.setupRedirectsHttpsBody(redirectTo.display),
     fixes: <StatusFix>[
       if (a.onUseHttps != null)
         StatusFix(
@@ -501,7 +542,7 @@ StatusLineData minimalStatusForProblem(
   StatusActions actions,
 ) {
   final StatusLineData full = statusForProblem(l, problem, actions);
-  return _calm(
+  final StatusLineData calm = _calm(
     l,
     full,
     actions,
@@ -511,6 +552,20 @@ StatusLineData minimalStatusForProblem(
     // A malformed or empty address needs typing, not another try.
     retry: problem is! CleanAddressProblem,
   );
+  // D246 Q3 A: the one line saying where the address's sign-in went
+  // (owner approved under D157 Q2).
+  if (problem case ProxyProblem(movedSignIn: _?)) {
+    return StatusLineData(
+      tone: calm.tone,
+      icon: calm.icon,
+      title: calm.title,
+      body: calm.body,
+      extra: l.proxySignInMovedFromAddress,
+      fixes: calm.fixes,
+      announce: calm.announce,
+    );
+  }
+  return calm;
 }
 
 StatusLineData _calm(

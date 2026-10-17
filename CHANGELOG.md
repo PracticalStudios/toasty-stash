@@ -7,8 +7,30 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.0.0-beta.5] - 2026-10-17
+
+Pre-release for testing ahead of 1.0.0.
+
 ### Changed
 - The For you Customize panel is tidier: shorter labels, no extra hint boxes, and the change count matches the editor.
+- Cleaner text: no long dashes, arrows or check symbols in labels and messages.
+- The seek buttons read "Back 10 s" and "Forward 10 s", menu items that open a dialog lose the trailing dots, and screen readers say "by", "times" and "to" instead of reading symbols.
+
+### Fixed
+- On first launch, the app no longer flashes a black or white screen before it opens, and the server search no longer checks a port used only for testing.
+- Switching servers no longer waits for the old server when it is slow to answer, and likes made on one server never show up or get saved on another.
+- A like or a For you change made right after switching servers and back is no longer lost when an earlier save finishes late.
+- The performer, tag and link pickers in the edit screens load more names as you scroll, so libraries with more than 40 can pick any of them.
+- A server certificate's validity dates now show the year.
+- Reopening a video that is playing in the mini window continues the same player instead of starting a second one, and Back or Next on a page stacked over the same video no longer leaves two videos playing.
+- Rotating the phone in the Feed's two-column layout keeps the card at the top in place instead of jumping or losing it.
+- Tapping a video that is already playing in the mini window, from a list or its own page, grows the mini window back instead of asking where to resume. Marker times and "Start from beginning" still jump to their time.
+- On performer, studio, tag and group pages, switching between Videos, Galleries and the other chips fades the new list in and returns to where you were in it. A chip that joins the Home chip row fades in and grows to its width. A next page that fails to load is no longer requested over and over.
+- The Reels picker lists Saved filters first, then Performers, Studios, Tags and Groups, and opens on Saved filters. When saved filters cannot be read, Retry and switching tabs no longer fail or leave the list loading.
+- Likes, hides and For you changes made while the saved Feed state could not be read are kept on the device, so they survive closing the app and are applied once when the state can be read again.
+- A proxy that asks for a client certificate no longer sends the setup back to the certificate screen over and over after the certificate was trusted; it now shows a connection error, since client certificates are not supported. Three connection messages are reworded.
+- Gallery grid size: the cropped "By device" option is gone; the viewer Options sheet and Settings > Feed & Reels offer only 4, 6, 9 and 12, with the size in use selected when none was picked (6 on phones, 9 on tablets), and gallery images load in batches that follow that size.
+- Reverse proxy setup: the first-run page points to More options, then Advanced, for servers behind a proxy; an address that redirects to HTTPS offers Switch to HTTPS; a 404 at a root address suggests adding the folder Stash runs in; a refused proxy sign-in says so and points to Advanced; a changed server certificate shows a Review certificate step and nothing is trusted until Trust is tapped; the image and live-update check runs on every setup.
 
 ## [1.0.0-beta.4] - 2026-10-15
 
@@ -72,6 +94,7 @@ First public release.
 - The end-of-video countdown popup.
 
 [1.0.0]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0
+[1.0.0-beta.5]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.2

@@ -7,6 +7,19 @@ extension _SceneDetailViewActions on _SceneDetailViewState {
   /// (D27.1) — in the background: the player has no queue since D45.5, so
   /// Play never waits for the list's ids (1–3 page reads) and a failed
   /// read is ignored (R4-1, R27).
+  ///
+  /// D241: Play, the hero play and "Resume from mm:ss" on the page of the
+  /// scene docked in the mini player grow the mini player back at its live
+  /// position (the saved point is older than the running video). A scene
+  /// not docked keeps D41.1a. [_play] is the explicit-time path.
+  void _resume(double? resumeSeconds) {
+    if (ref.read(miniPlayerProvider).expandIfShowing(widget.sceneId)) return;
+    _play(resumeSeconds);
+  }
+
+  /// Opens the player at [startSeconds] (null = from the start). Never
+  /// grows a docked player: "Start from beginning" (0) starts over and a
+  /// marker row jumps to its own time (D241 leaves those alone).
   void _play(double? startSeconds) {
     final PlayListHandoff? handoff = listHandoffToPlay(
       ref,

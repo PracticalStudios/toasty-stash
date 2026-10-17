@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
+import '../../core/empty_value.dart';
 import '../foundation/haptics.dart';
 
 /// Rating step for [RatingStars] editing (Stash rating precision, the
@@ -91,10 +92,10 @@ class RatingStars extends StatefulWidget {
 
   /// The number on the star scale, exact for every stored value: "4.3"
   /// for 86, "4.25" for 85, "4.35" for 87; a whole-star control shows "4";
-  /// "–" for no rating. Finer precisions keep one decimal ("4.0") so the
+  /// "None" for no rating. Finer precisions keep one decimal ("4.0") so the
   /// number keeps its width while sliding.
   static String text(int rating100, RatingPrecision precision) {
-    if (rating100 <= 0) return '–';
+    if (rating100 <= 0) return emptyValueText;
     String s = (rating100.clamp(0, 100) / perStar).toStringAsFixed(2);
     final int keep = precision == RatingPrecision.full ? 0 : 1;
     final int dot = s.indexOf('.');
@@ -253,7 +254,8 @@ class _RatingStarsState extends State<RatingStars> {
   }
 
   /// The number, in a slot as wide as the widest value of this precision
-  /// (and the stored value), so sliding never shifts a centred row.
+  /// (and the stored value, and the word for no rating), so sliding or
+  /// setting the first rating never shifts a centred row.
   Widget _number(BuildContext context, StashPalette p, int value) {
     final TextStyle? style = Theme.of(context).textTheme.titleSmall
         ?.copyWith(color: widget.numberColor ?? p.textPrimary);
@@ -279,6 +281,7 @@ class _RatingStarsState extends State<RatingStars> {
     final String shown = RatingStars.text(value, widget.precision);
     final double slot = <double>[
       widthOf(widest),
+      widthOf(emptyValueText),
       widthOf(RatingStars.text(_stored, widget.precision)),
       widthOf(shown),
     ].reduce((double a, double b) => a > b ? a : b);

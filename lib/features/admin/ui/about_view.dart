@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/router/push_transition.dart';
 import '../../../app/app_links.dart';
 import '../../../app/theme/tokens.dart';
+import '../../../core/empty_value.dart';
 import '../../../core/result.dart';
 import '../../../data/connection/server_address.dart';
 import '../../../data/models/server_info.dart';
@@ -89,7 +90,7 @@ class AboutView extends ConsumerWidget {
           AdminFact(label: l.adminAboutOs, value: sys.os),
           AdminFact(
             label: l.adminAboutDbSchema,
-            value: '${sys.databaseSchema ?? '—'} / ${sys.appSchema}',
+            value: '${sys.databaseSchema ?? emptyValueText} / ${sys.appSchema}',
           ),
         ],
         AdminFact(

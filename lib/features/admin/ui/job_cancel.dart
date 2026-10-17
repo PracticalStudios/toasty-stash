@@ -149,7 +149,7 @@ Future<void> confirmStopJob(
 /// reason, or without the reason when no request could be made.
 String stopFailedText(AppLocalizations l, Failure? failure) => failure == null
     ? l.tasksStopFailed
-    : '${l.tasksStopFailed} · ${taskFailureText(l, failure)}';
+    : '${l.tasksStopFailed}. ${taskFailureText(l, failure)}';
 
 /// What this phone started as [job] ("Scan + Auto tag" for a scan with
 /// the Auto tag queued behind it), or null for a job started elsewhere.

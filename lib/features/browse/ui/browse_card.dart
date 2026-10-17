@@ -349,7 +349,7 @@ class BrowseItemCard extends ConsumerWidget {
           ? null
           : MetadataRibbon(
               progress: progress,
-              semanticLabel: l.browseRange(
+              semanticLabel: l.spokenRange(
                 BrowseStrings.duration(i.resumeSeconds!),
                 BrowseStrings.duration(i.durationSeconds!),
               ),
@@ -460,7 +460,7 @@ class BrowseItemRow extends ConsumerWidget {
           ? null
           : MetadataRibbon(
               progress: progress,
-              semanticLabel: l.browseRange(
+              semanticLabel: l.spokenRange(
                 BrowseStrings.duration(i.resumeSeconds!),
                 BrowseStrings.duration(i.durationSeconds!),
               ),

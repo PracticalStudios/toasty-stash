@@ -107,7 +107,10 @@ class _ChangelogViewState extends ConsumerState<ChangelogView> {
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                Text('•  ', style: t.bodyMedium),
+                                // The bullet is only a mark (D240 Q1 A): speech skips it.
+                                ExcludeSemantics(
+                                  child: Text('•  ', style: t.bodyMedium),
+                                ),
                                 Expanded(
                                   child: Text(n(l), style: t.bodyMedium),
                                 ),

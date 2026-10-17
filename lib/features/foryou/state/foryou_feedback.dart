@@ -44,6 +44,7 @@ import '../../feed/state/feed_pending_queues.dart';
 import '../../feed/state/feed_providers.dart';
 import '../../feed/state/feed_settings_sink.dart';
 import '../../feed/state/feed_view_state.dart' show FeedViewState;
+import 'foryou_state_edits.dart';
 
 /// A saved-state edit.
 typedef ForYouStateEdit = FeedAlgorithmState Function(FeedAlgorithmState);
@@ -56,6 +57,10 @@ abstract interface class ForYouStateSink {
 
   /// Applies [edit] to the live state and saves it.
   void editFromElsewhere(ForYouStateEdit edit);
+
+  /// Applies [edits] in order and saves them in one save (D242 r2: a take
+  /// of a queue leaves the device only with a save that has all of it).
+  void editsFromElsewhere(List<ForYouStateEdit> edits);
 }
 
 /// Where the running Feed controller registers as the [ForYouStateSink].
@@ -91,18 +96,17 @@ class ForYouStateWriter {
   /// The server this writer serves; its failed edits are kept under it.
   final String serverId;
   final FeedPendingQueues _pending;
-  Future<void> _chain = Future<void>.value();
 
-  /// Completes once every edit queued so far is saved (or failed).
-  Future<void> get idle => _chain;
+  /// Completes once every edit queued so far for this server is saved (or
+  /// failed), by this writer or an earlier one of the same server.
+  Future<void> get idle => _pending.writesIdle(serverId);
 
-  /// Edits whose read of the saved state failed are kept per server in the
-  /// app-wide [FeedPendingQueues] (it outlives this writer, which is
-  /// re-created on a server switch; memory only: lost if the process dies
-  /// before a good read): replayed, in order, before the next edit, or taken
-  /// by a Feed that opens ([takeQueued]). Bounded; never written over an
-  /// unread state.
-  List<ForYouStateEdit> takeQueued() => _pending.takeEdits(serverId);
+  // Edits whose read of the saved state failed are kept per server in the
+  // app-wide FeedPendingQueues (it outlives this writer, which is
+  // re-created on a server switch, and holds the server's write order
+  // too; kept on the device, D242): replayed, in order, before the next
+  // edit, or taken by a Feed that opens (it holds them until its save).
+  // Bounded; never written over an unread state.
 
   /// Queues [edit] on [store]'s saved state. A failed read leaves the saved
   /// state as it was; the edit shows for this session and is replayed with
@@ -114,8 +118,12 @@ class ForYouStateWriter {
   /// R1: one more try of this server's queued edits (no new edit).
   Future<void> retryQueued(Future<FeedIndexStore?> store) => _run(store, null);
 
+  /// Each step runs in the server's one write order for the app run
+  /// ([FeedPendingQueues.serialWrite]), not this writer's: a writer left
+  /// from before a switch away and back never saves beside this one. The
+  /// step reads the saved state again, so edits of both merge.
   Future<void> _run(Future<FeedIndexStore?> store, ForYouStateEdit? edit) =>
-      _chain = _chain.then((_) async {
+      _pending.serialWrite<void>(serverId, () async {
         FeedIndexStore? s;
         try {
           s = await store;
@@ -128,7 +136,12 @@ class ForYouStateWriter {
           }
           return;
         }
-        final List<ForYouStateEdit> queued = _pending.takeEdits(serverId);
+        // D242: off the device once saved, back in the queue if not.
+        final Object hold = Object();
+        final List<ForYouStateEdit> queued = _pending.takeEdits(
+          serverId,
+          holder: hold,
+        );
         final List<ForYouStateEdit> edits = <ForYouStateEdit>[
           ...queued,
           ?edit,
@@ -140,6 +153,8 @@ class ForYouStateWriter {
           for (final ForYouStateEdit e in edits) {
             next = e(next);
           }
+          // D242: the applied ids go in the same save (bounded).
+          next = _pending.pruneApplied(serverId, next);
           await s.saveState(encodeState(next));
           st = next;
         } catch (_) {
@@ -147,6 +162,7 @@ class ForYouStateWriter {
           _pending.putBackEdits(serverId, <ForYouStateEdit>[...queued, ?edit]);
           return;
         }
+        _pending.settle(serverId, holder: hold);
         final Map<String, bool> liked = <String, bool>{
           for (final ForYouStateEdit e in edits)
             if (likedItemOf(e) case final String k)
@@ -156,14 +172,12 @@ class ForYouStateWriter {
       });
 
   /// Runs [read] after the queued edits.
-  Future<T> after<T>(Future<T> Function() read) {
-    final Future<T> out = _chain.then((_) => read());
-    _chain = out.then((_) {}, onError: (Object _) {});
-    return out;
-  }
+  Future<T> after<T>(Future<T> Function() read) =>
+      _pending.serialWrite<T>(serverId, read);
 }
 
-/// One writer per server.
+/// The active server's writer (re-created on a switch; the write order is
+/// kept per server in [FeedPendingQueues], so it is one per server).
 final Provider<ForYouStateWriter> forYouStateWriterProvider =
     Provider<ForYouStateWriter>((Ref ref) {
       final StashServer? server = ref.watch(activeServerProvider);
@@ -184,6 +198,10 @@ final Provider<ForYouStateWriter> forYouStateWriterProvider =
           }
           if (!ref.exists(feedLikesProvider)) return;
           if (ref.read(feedLikeSinkProvider).sink != null) return;
+          // A save finishing after a switch is another server's: never shown.
+          if ((ref.read(activeServerProvider)?.id ?? '') != (server?.id ?? '')) {
+            return;
+          }
           ref.read(feedLikesProvider.notifier).showStored(liked);
         },
       );
@@ -417,12 +435,7 @@ class ForYouFeedbackController extends Notifier<ForYouFeedbackView> {
   /// also hides the card.
   ForYouFeedbackToken feedback(FeedPost post, ForYouFeedbackKind kind) {
     final ForYouFeedbackToken token = ForYouFeedbackToken._(post, kind);
-    editForYouState(ref, (FeedAlgorithmState s) {
-      final ({FeedAlgorithmState state, ForYouFeedbackUndo undo}) r =
-          applyForYouFeedback(s, post, kind);
-      token._undo = r.undo;
-      return r.state;
-    });
+    editForYouState(ref, forYouFeedbackEdit(post, kind, token._slot));
     _changed();
     return token;
   }
@@ -432,47 +445,25 @@ class ForYouFeedbackController extends Notifier<ForYouFeedbackView> {
   void undo(ForYouFeedbackToken token) {
     if (token._undone) return;
     token._undone = true;
-    editForYouState(ref, (FeedAlgorithmState s) {
-      final ForYouFeedbackUndo? u = token._undo;
-      return u == null ? s : undoForYouFeedback(s, u);
-    });
+    editForYouState(ref, forYouUndoEdit(token._slot));
     _changed();
   }
 
   /// Adds [refs] to the Never show list.
   void neverShow(List<(NeverShowKind, NamedRef)> refs) {
     if (refs.isEmpty) return;
-    NeverShowList add(NeverShowList l) {
-      for (final (NeverShowKind k, NamedRef r) in refs) {
-        l = l.add(k, r);
-      }
-      return l;
-    }
-
-    state = ForYouFeedbackView(never: add(state.never));
-    editForYouState(
-      ref,
-      (FeedAlgorithmState s) => withNeverShow(s, add(NeverShowList.savedIn(s))),
-    );
+    state = ForYouFeedbackView(never: forYouNeverShowAdded(state.never, refs));
+    editForYouState(ref, forYouNeverShowEdit(refs));
     _changed();
   }
 
   /// Removes [refs] from the Never show list (they can show again).
   void showAgain(List<(NeverShowKind, String)> refs) {
     if (refs.isEmpty) return;
-    NeverShowList remove(NeverShowList l) {
-      for (final (NeverShowKind k, String id) in refs) {
-        l = l.remove(k, id);
-      }
-      return l;
-    }
-
-    state = ForYouFeedbackView(never: remove(state.never));
-    editForYouState(
-      ref,
-      (FeedAlgorithmState s) =>
-          withNeverShow(s, remove(NeverShowList.savedIn(s))),
+    state = ForYouFeedbackView(
+      never: forYouNeverShowRemoved(state.never, refs),
     );
+    editForYouState(ref, forYouShowAgainEdit(refs));
     _changed();
   }
 }
@@ -483,6 +474,8 @@ final class ForYouFeedbackToken {
 
   final FeedPost post;
   final ForYouFeedbackKind kind;
-  ForYouFeedbackUndo? _undo;
+
+  /// What the Undo needs, once the action ran (D242: kept with it).
+  final ForYouUndoSlot _slot = ForYouUndoSlot();
   bool _undone = false;
 }

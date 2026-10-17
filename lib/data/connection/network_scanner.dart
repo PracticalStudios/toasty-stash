@@ -121,9 +121,19 @@ class NetworkScanner {
     this.knockTimeout = const Duration(milliseconds: 250),
   }) : ports = ports ?? (port == null ? defaultPorts : <int>[port]);
 
-  /// Ports tried on each host, in order: 9999 first, then 9998 and 7777
-  /// (D85.4). A host is listed at the first port that answers as Stash.
-  static const List<int> defaultPorts = <int>[9999, 9998, 7777];
+  /// Test-build switch: `--dart-define=CHAMP_TEST_SCAN_PORT=7777` adds one
+  /// more port to the default list (the project's local test server).
+  /// Release builds leave it unset, so only the real Stash ports ship.
+  static const int testScanPort = int.fromEnvironment('CHAMP_TEST_SCAN_PORT');
+
+  /// Ports tried on each host, in order: 9999 first, then 9998 (D85.4),
+  /// plus [testScanPort] in test builds. A host is listed at the first
+  /// port that answers as Stash.
+  static const List<int> defaultPorts = <int>[
+    9999,
+    9998,
+    if (testScanPort >= 1 && testScanPort <= 65535) testScanPort,
+  ];
 
   static const int kStashPort = 9999;
 

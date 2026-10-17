@@ -23,28 +23,45 @@ import 'connection_routes.dart';
 /// * [openEditActiveServer] — the action itself.
 
 /// True for failures that new credentials can fix: the key was rejected
-/// (401) or lacks permission (403), or a reverse proxy in front of the
-/// server refused (D115: its settings are in the same edit flow).
+/// (401) or lacks permission (403), a reverse proxy in front of the
+/// server refused (D115: its settings are in the same edit flow), or the
+/// server's certificate changed (D246 Q5 A: the certificate step).
 bool isAuthRecoveryFailure(Failure failure) =>
     failure is AuthFailure ||
     failure is ForbiddenFailure ||
-    failure is ProxyFailure;
+    failure is ProxyFailure ||
+    failure is CertificateChangedFailure;
 
 /// Opens the edit-server flow for the active server on its credentials
 /// step (O-F6), or the server chooser when no server is active. With
-/// [proxy] it opens on the address step, where the proxy settings are.
+/// [proxy] it opens on the address step with Advanced open, where the
+/// proxy settings are (D246 Q1 A). With [certificate] it checks the
+/// server at once, which shows the certificate step with the new
+/// fingerprint (D246 Q5 A); nothing is trusted without the user's tap.
 void openEditActiveServer(
   BuildContext context,
   WidgetRef ref, {
   bool proxy = false,
+  bool certificate = false,
 }) {
   final StashServer? server = ref.read(activeServerProvider);
   context.push(
     server == null
         ? ConnectionRoutes.servers
-        : ConnectionRoutes.editServer(server.id, signIn: !proxy),
+        : certificate
+        ? ConnectionRoutes.reviewCertificate(server.id)
+        : ConnectionRoutes.editServer(server.id, signIn: !proxy, proxy: proxy),
   );
 }
+
+/// The recovery [failure] needs from the edit flow.
+void openRecoveryFor(BuildContext context, WidgetRef ref, Failure failure) =>
+    openEditActiveServer(
+      context,
+      ref,
+      proxy: failure is ProxyFailure,
+      certificate: failure is CertificateChangedFailure,
+    );
 
 /// Retry for an unread saved sign-in (D223): reads it again (reopening the
 /// session when it answers); when it still can't be read, a short toast
@@ -98,7 +115,8 @@ class AuthRecoveryBlock extends ConsumerStatefulWidget {
     this.compact = false,
   });
 
-  /// An [AuthFailure], [ForbiddenFailure] or [ProxyFailure].
+  /// An [AuthFailure], [ForbiddenFailure], [ProxyFailure] or
+  /// [CertificateChangedFailure].
   final Failure failure;
   final bool compact;
 
@@ -136,6 +154,24 @@ class _AuthRecoveryBlockState extends ConsumerState<AuthRecoveryBlock> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
+    // D246 Q5 A: a changed certificate is the real cause even when the
+    // saved sign-in was not read (D223): nothing was sent past the
+    // handshake.
+    if (widget.failure is CertificateChangedFailure) {
+      return KeyedSubtree(
+        key: const ValueKey<String>('certificate-changed-block'),
+        child: StateBlock(
+          kind: StateBlockKind.error,
+          icon: Icons.gpp_maybe_outlined,
+          title: l.certificateChangedTitle,
+          message: l.certificateChangedBody,
+          actionLabel: l.certificateChangedAction,
+          actionIcon: Icons.verified_user_outlined,
+          onAction: () => openRecoveryFor(context, ref, widget.failure),
+          compact: widget.compact,
+        ),
+      );
+    }
     if (ref.watch(credentialsUnreadProvider)) {
       return _unreadBlock(context, l);
     }

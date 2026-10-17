@@ -355,6 +355,7 @@ class ReelsState {
     this.savedFilters = const [],
     this.savedFiltersLoading = false,
     this.savedFiltersFailure,
+    this.savedFiltersReads = 0,
     this.pins = ReelsPins.none,
     this.pendingPinId,
     this.loop = true,
@@ -416,6 +417,11 @@ class ReelsState {
   /// Why the last read of the saved filters failed; null after a read
   /// that worked. An earlier list stays in [savedFilters].
   final Failure? savedFiltersFailure;
+
+  /// How many reads of the saved filters have ended (answer or failure).
+  /// The picker compares it, so a read that ends with the same visible
+  /// values as before (a failure again) still reaches its waiting page.
+  final int savedFiltersReads;
 
   /// Saved filters pinned to the quick-filter row (D229). Persisted per
   /// server.
@@ -530,6 +536,7 @@ class ReelsState {
     List<SavedFilter>? savedFilters,
     bool? savedFiltersLoading,
     Object? savedFiltersFailure = _unset,
+    int? savedFiltersReads,
     ReelsPins? pins,
     Object? pendingPinId = _unset,
     bool? loop,
@@ -567,6 +574,7 @@ class ReelsState {
     savedFiltersFailure: identical(savedFiltersFailure, _unset)
         ? this.savedFiltersFailure
         : savedFiltersFailure as Failure?,
+    savedFiltersReads: savedFiltersReads ?? this.savedFiltersReads,
     pins: pins ?? this.pins,
     pendingPinId: identical(pendingPinId, _unset)
         ? this.pendingPinId

@@ -237,6 +237,39 @@ class MiniPlayerController extends ChangeNotifier {
   /// own transition; the player grows out of the mini bar).
   bool expandingTo(String sceneId) => _expanding != null && _playing == sceneId;
 
+  /// The expand of the screen shown as the mini player (the same as its
+  /// expand button), offered by that screen while it is docked; false
+  /// when it can not expand now (not mounted, not shown as the mini).
+  bool Function()? _expander;
+  Object? _expanderOwner;
+
+  /// The screen [owner], shown as the mini player, offers [expand].
+  void offerExpand(Object owner, bool Function() expand) {
+    _expanderOwner = owner;
+    _expander = expand;
+  }
+
+  /// [owner] is no longer the mini player (expanded or closing).
+  void withdrawExpand(Object owner) {
+    if (!identical(_expanderOwner, owner)) return;
+    _expanderOwner = null;
+    _expander = null;
+  }
+
+  /// D241: [sceneId] is opened again from a list (a card, a row, a link)
+  /// while it plays (or sits paused) in the mini player: the mini player
+  /// grows back into the full player with its expand motion, the same
+  /// running player at its live position (no scene page, no resume
+  /// prompt, no seek, no second player). True when it did, or an expand
+  /// to [sceneId] is already under way (a second tap); false when
+  /// [sceneId] is not the docked scene: the caller opens it as usual.
+  bool expandIfShowing(String sceneId) {
+    if (expandingTo(sceneId)) return true;
+    final bool Function()? go = _expander;
+    if (_docked == null || go == null || _playing != sceneId) return false;
+    return go();
+  }
+
   @override
   void dispose() {
     shownAspectListenable.dispose();

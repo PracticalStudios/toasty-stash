@@ -81,6 +81,7 @@ extension _ReelsFilters on ReelsController {
       savedFilters: scenes,
       savedFiltersLoading: false,
       savedFiltersFailure: null,
+      savedFiltersReads: _s.savedFiltersReads + 1,
       pins: pins,
       filter: filter,
       resolvedSort: edited ? null : _s.resolvedSort,
@@ -108,6 +109,7 @@ extension _ReelsFilters on ReelsController {
       savedFiltersFailure:
           failure ??
           const UnknownFailure('The saved filters could not be read'),
+      savedFiltersReads: _s.savedFiltersReads + 1,
       pendingPinId: null,
     );
     _resolvePendingFilter();

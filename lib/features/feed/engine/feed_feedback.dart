@@ -267,6 +267,45 @@ final class ForYouFeedbackUndo {
   /// The overlay's action on this item before (null: none), so Undo puts
   /// back that action alone (D231).
   final LikeAction? action;
+
+  /// D242: kept with a queued Undo on the device.
+  Map<String, Object?> toJson() => <String, Object?>{
+    'kind': kind.name,
+    'key': key,
+    'tags': tags,
+    'performers': performers,
+    'studios': studios,
+    'interactions': interactions,
+    'queued': queued,
+    'hid': hid,
+    if (action != null) 'action': action!.toJson(),
+  };
+
+  /// Null when [v] is not a record [toJson] wrote.
+  static ForYouFeedbackUndo? fromJson(Object? v) {
+    if (v is! Map || v['key'] is! String) return null;
+    final ForYouFeedbackKind? kind = ForYouFeedbackKind.values
+        .where((ForYouFeedbackKind k) => k.name == v['kind'])
+        .firstOrNull;
+    if (kind == null) return null;
+    Map<String, double?> values(Object? m) => <String, double?>{
+      if (m is Map)
+        for (final MapEntry<Object?, Object?> e in m.entries)
+          '${e.key}': e.value is num ? (e.value! as num).toDouble() : null,
+    };
+    final Object? n = v['interactions'];
+    return ForYouFeedbackUndo(
+      kind: kind,
+      key: v['key'] as String,
+      tags: values(v['tags']),
+      performers: values(v['performers']),
+      studios: values(v['studios']),
+      interactions: n is num ? n.toInt() : 0,
+      queued: v['queued'] == true,
+      hid: v['hid'] == true,
+      action: LikeAction.fromJson(v['action']),
+    );
+  }
 }
 
 List<String> _capped(List<String> list, String key) {

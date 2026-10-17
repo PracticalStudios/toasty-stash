@@ -361,7 +361,10 @@ class EntityIdentity extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: StashTokens.space1),
-        Text(EntityFormat.markerTime(l, detail.card), style: muted),
+        Spoken(
+          label: EntityFormat.markerTimeSpoken(l, detail.card),
+          child: Text(EntityFormat.markerTime(l, detail.card), style: muted),
+        ),
         const SizedBox(height: StashTokens.space3),
         _MarkerSceneRow(marker: detail, actions: actions),
         EntityChipGroup(

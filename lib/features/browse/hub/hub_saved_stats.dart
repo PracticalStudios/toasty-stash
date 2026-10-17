@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/router/nav_intents.dart';
 import '../../../app/session/image_providers.dart';
 import '../../../app/theme/tokens.dart';
+import '../../../core/empty_value.dart';
 import '../../../core/result.dart';
 import '../../../data/media/session_images.dart' show SessionImageLoader;
 import '../../../l10n/app_localizations.dart';
@@ -517,10 +518,10 @@ class HubStatsModule extends ConsumerWidget {
     HubStatKind kind,
     LibraryBook s,
   ) {
-    const String dash = '–';
+    const String none = emptyValueText;
     String n(String key) {
       final int? v = s.count(key);
-      return v == null ? dash : BrowseStrings.number(l, v);
+      return v == null ? none : BrowseStrings.number(l, v);
     }
 
     void open(BrowseQuery q) => openListInBrowse(context, ref, q);
@@ -537,7 +538,7 @@ class HubStatsModule extends ConsumerWidget {
       HubStatKind.runtime => _Stat(
         kind.wire,
         s.value(libraryRuntimeKey) == null
-            ? dash
+            ? none
             : l.browseHubHours(
                 BrowseStrings.number(
                   l,
@@ -550,7 +551,7 @@ class HubStatsModule extends ConsumerWidget {
       HubStatKind.storage => _Stat(
         kind.wire,
         s.value(libraryStorageKey) == null
-            ? dash
+            ? none
             : BrowseStrings.bytes(l, s.value(libraryStorageKey)!.toDouble()),
         label,
         () => open(scenes(const SortSpec('filesize', SortDirection.desc))),
@@ -558,7 +559,7 @@ class HubStatsModule extends ConsumerWidget {
       HubStatKind.week => _Stat(
         kind.wire,
         s.count(libraryWeekKey) == null
-            ? dash
+            ? none
             : l.browseHubWeekValue(n(libraryWeekKey)),
         label,
         () => open(
@@ -570,7 +571,7 @@ class HubStatsModule extends ConsumerWidget {
       HubStatKind.organized => _Stat(
         kind.wire,
         _organizedPercent(s) == null
-            ? dash
+            ? none
             : l.browseHubPercent('${_organizedPercent(s)}'),
         label,
         () => open(

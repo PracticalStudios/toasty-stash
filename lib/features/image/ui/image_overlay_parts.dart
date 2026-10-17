@@ -531,10 +531,18 @@ class _GlassPill extends StatelessWidget {
 /// Label over value (fork `TitleValueText`), shadowed on the photo; a
 /// tappable value is an accent link with a 48 dp target.
 class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value, this.onTap});
+  const _Fact({
+    required this.label,
+    required this.value,
+    this.onTap,
+    this.spoken,
+  });
 
   final String label;
   final String value;
+
+  /// What a screen reader says for [value] when it differs (D240).
+  final String? spoken;
   final VoidCallback? onTap;
 
   @override
@@ -555,13 +563,19 @@ class _Fact extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          style: (tt.bodyMedium ?? const TextStyle()).copyWith(
-            shadows: _GlassInk.shadows(p),
-            color: onTap == null ? ink : p.link,
-            fontWeight: FontWeight.w600,
-          ),
+        Builder(
+          builder: (BuildContext context) {
+            final Widget text = Text(
+              value,
+              style: (tt.bodyMedium ?? const TextStyle()).copyWith(
+                shadows: _GlassInk.shadows(p),
+                color: onTap == null ? ink : p.link,
+                fontWeight: FontWeight.w600,
+              ),
+            );
+            final String? say = spoken;
+            return say == null ? text : Spoken(label: say, child: text);
+          },
         ),
       ],
     );

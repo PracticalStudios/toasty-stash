@@ -25,6 +25,7 @@ class MediaListRow extends StatelessWidget {
     required this.placeholderSeed,
     this.subtitle,
     this.meta,
+    this.metaSpoken,
     this.image,
     this.standIn,
     this.imageBuilder,
@@ -44,6 +45,9 @@ class MediaListRow extends StatelessWidget {
 
   /// Third line, for example "1080p · 4 tags" (caller-joined).
   final String? meta;
+
+  /// What a screen reader says for [meta] when it differs (D240).
+  final String? metaSpoken;
   final ImageProvider<Object>? image;
 
   /// See [MediaImage.standIn].
@@ -183,7 +187,7 @@ class MediaListRow extends StatelessWidget {
         );
         final List<String> value = <String>[
           ?subtitle,
-          ?meta,
+          ?(metaSpoken ?? meta),
           if (ribbon != null && !ribbon!.isEmpty) ribbon!.semanticLabel,
         ];
         return StashPressable(

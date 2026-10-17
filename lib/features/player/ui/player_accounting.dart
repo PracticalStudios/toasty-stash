@@ -269,6 +269,7 @@ class PlayAccountingRun {
     required this.sender,
     required this.serverId,
     this.onSaved,
+    PlayAccountingCarry? carry,
   }) : _config = config,
        tracker = PlayActivityTracker(
          sceneId: sceneId,
@@ -276,6 +277,8 @@ class PlayAccountingRun {
          config: config,
          now: now,
          currentPosition: position,
+         carriedPlayMs: carry?.playedMs ?? 0,
+         playCounted: carry?.counted ?? false,
        ) {
     _timer = Timer(_config.initialDelay, () {
       if (tracker.isReleased) return;
@@ -330,7 +333,27 @@ class PlayAccountingRun {
     _timer?.cancel();
     tracker.release();
   }
+
+  /// Another player screen goes on with this run's playback (a reopen
+  /// over the docked copy, same player): the pending playing time is
+  /// saved now at the live position, this run sends nothing more, and
+  /// what it counted goes on in the new run. A run already stopped hands
+  /// over what it had counted when it stopped.
+  PlayAccountingCarry handOver() {
+    _timer?.cancel();
+    if (!tracker.isReleased) {
+      unawaited(_send(tracker.releaseAt(tracker.currentPosition())));
+    }
+    return (
+      playedMs: tracker.totalPlayMs,
+      counted: tracker.playCountIncremented,
+    );
+  }
 }
+
+/// Playing time and play count one run hands to the next on the same
+/// continuous watch ([PlayAccountingRun.handOver]).
+typedef PlayAccountingCarry = ({int playedMs, bool counted});
 
 /// Whether writes are allowed right now for the app ([savePlayHistory])
 /// and the server policy ([policy], null while loading = server default).

@@ -44,7 +44,7 @@ class SceneMarkerList extends StatelessWidget {
             key: ValueKey<String>('scene-marker-${m.id}'),
             semanticLabel: l.sceneMarkerSemantic(
               m.displayTitle,
-              SceneFormat.markerTime(l, m),
+              SceneFormat.markerTimeSpoken(l, m),
             ),
             semanticHint: l.sceneMarkerHint,
             excludeSemantics: true,

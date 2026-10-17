@@ -5,7 +5,12 @@ part of 'player_screen.dart';
 /// captions, viewport and the failed tries. No address, key, server
 /// label, format or codec name is shown.
 extension _PlayerScreenStats on _PlayerScreenState {
-  List<String> _debugLines(AppLocalizations l) {
+  /// [spoken]: the same lines as a screen reader says them ("1920 by 1080"
+  /// for "1920×1080", D240 Q3 B).
+  List<String> _debugLines(AppLocalizations l, {bool spoken = false}) {
+    String size(num w, num h) => spoken
+        ? SpokenForms.dimensions(l, w.round(), h.round())
+        : '${w.round()}×${h.round()}';
     if (!_showDebug) return const <String>[];
     final PlayerSnapshot s = _service?.state.value ?? const PlayerSnapshot();
     final PlaybackSource? src = s.activeSource;
@@ -17,7 +22,7 @@ extension _PlayerScreenStats on _PlayerScreenState {
       l.playerDebugVideo(
         s.size.isEmpty
             ? '-'
-            : '${s.size.width.round()}×${s.size.height.round()}',
+            : size(s.size.width, s.size.height),
       ),
       l.playerStatsScene(_sceneId),
       l.playerStatsSource(
@@ -33,7 +38,7 @@ extension _PlayerScreenStats on _PlayerScreenState {
             : s.activeCaption!.languageCode.toUpperCase(),
       ),
       l.playerStatsViewport(
-        '${view.width.round()}×${view.height.round()} '
+        '${size(view.width, view.height)} '
         '@${dpr.toStringAsFixed(1)}x',
       ),
       if (s.attempts.isNotEmpty)

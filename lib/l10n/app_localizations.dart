@@ -451,7 +451,7 @@ abstract class AppLocalizations {
   /// No description provided for @trustWarning.
   ///
   /// In en, this message translates to:
-  /// **'Trust it only if this fingerprint matches your Stash server\'s. Otherwise someone on your network could be posing as it.'**
+  /// **'Trust it only if this fingerprint matches the Stash server\'s. Otherwise someone on the network could be posing as it.'**
   String get trustWarning;
 
   /// No description provided for @trustServerLabel.
@@ -3835,7 +3835,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search…'**
+  /// **'Search'**
   String get browseSearchHint;
 
   /// No description provided for @browseSearchOpen.
@@ -4123,7 +4123,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseJumpField.
   ///
   /// In en, this message translates to:
-  /// **'Page (1–{pages})'**
+  /// **'Page (1 to {pages})'**
   String browseJumpField(String pages);
 
   /// No description provided for @browseJumpInvalid.
@@ -4597,7 +4597,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseFilterSave.
   ///
   /// In en, this message translates to:
-  /// **'Save filter…'**
+  /// **'Save filter'**
   String get browseFilterSave;
 
   /// No description provided for @browseFilterPaneTitle.
@@ -5149,7 +5149,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseSavedSaveCurrent.
   ///
   /// In en, this message translates to:
-  /// **'Save current filter…'**
+  /// **'Save current filter'**
   String get browseSavedSaveCurrent;
 
   /// No description provided for @browseSavedEmpty.
@@ -6535,13 +6535,13 @@ abstract class AppLocalizations {
   /// No description provided for @playerSeekBackLabel.
   ///
   /// In en, this message translates to:
-  /// **'−{seconds}'**
+  /// **'Back {seconds} s'**
   String playerSeekBackLabel(int seconds);
 
   /// No description provided for @playerSeekForwardLabel.
   ///
   /// In en, this message translates to:
-  /// **'+{seconds}'**
+  /// **'Forward {seconds} s'**
   String playerSeekForwardLabel(int seconds);
 
   /// No description provided for @playerNext.
@@ -7369,7 +7369,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupCertificateHelp.
   ///
   /// In en, this message translates to:
-  /// **'This certificate isn\'t from a known authority. Trust it only if the fingerprint matches your Stash server\'s.'**
+  /// **'This certificate isn\'t from a known authority. Trust it only if the fingerprint matches the Stash server\'s.'**
   String get setupCertificateHelp;
 
   /// No description provided for @setupCertificateDeclined.
@@ -8047,7 +8047,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search scenes, performers, tags…'**
+  /// **'Search scenes, performers, tags'**
   String get searchHint;
 
   /// No description provided for @searchClear.
@@ -8611,7 +8611,7 @@ abstract class AppLocalizations {
   /// No description provided for @feedSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search…'**
+  /// **'Search'**
   String get feedSearchHint;
 
   /// No description provided for @feedSeconds.
@@ -11893,7 +11893,7 @@ abstract class AppLocalizations {
   /// D195 Q4 B: the first-load line for about 5 seconds when the first library copy finishes; never shown again for that server.
   ///
   /// In en, this message translates to:
-  /// **'Your library is ready · For you is now personalized'**
+  /// **'Library ready. For you is now personalized.'**
   String get homeFirstLoadReady;
 
   /// D195 Q3 A: label at the top of Home's For you while the first library copy runs (its picks are a plain pick from the server).
@@ -12313,7 +12313,7 @@ abstract class AppLocalizations {
   /// No description provided for @mergeAction.
   ///
   /// In en, this message translates to:
-  /// **'Merge…'**
+  /// **'Merge'**
   String get mergeAction;
 
   /// No description provided for @mergeTitle.
@@ -13057,13 +13057,13 @@ abstract class AppLocalizations {
   /// No description provided for @dupesMergeInto.
   ///
   /// In en, this message translates to:
-  /// **'Keep this, merge others…'**
+  /// **'Keep this, merge others'**
   String get dupesMergeInto;
 
   /// No description provided for @dupesDelete.
   ///
   /// In en, this message translates to:
-  /// **'Delete…'**
+  /// **'Delete'**
   String get dupesDelete;
 
   /// No description provided for @dupesEdit.
@@ -13135,7 +13135,7 @@ abstract class AppLocalizations {
   /// Browse selection '⋮' menu item that opens the stash-box tagger for the chosen scenes or tags.
   ///
   /// In en, this message translates to:
-  /// **'Tag with stash-box…'**
+  /// **'Tag with stash-box'**
   String get taggerAction;
 
   /// No description provided for @taggerLoading.
@@ -13285,7 +13285,7 @@ abstract class AppLocalizations {
   /// No description provided for @taggerChange.
   ///
   /// In en, this message translates to:
-  /// **'{from} → {to}'**
+  /// **'{from} to {to}'**
   String taggerChange(String from, String to);
 
   /// No description provided for @taggerFieldName.
@@ -13369,13 +13369,13 @@ abstract class AppLocalizations {
   /// Browse selection '⋮' item: export the chosen items (C13; web UI 'Export…').
   ///
   /// In en, this message translates to:
-  /// **'Export…'**
+  /// **'Export'**
   String get exportAction;
 
   /// No description provided for @exportAllAction.
   ///
   /// In en, this message translates to:
-  /// **'Export all…'**
+  /// **'Export all'**
   String get exportAllAction;
 
   /// No description provided for @exportTitle.
@@ -13783,7 +13783,7 @@ abstract class AppLocalizations {
   /// Screen reader announcement while a reel plays at double speed.
   ///
   /// In en, this message translates to:
-  /// **'Playing at 2x speed'**
+  /// **'Playing at 2 times speed'**
   String get reelsSpeedTwoX;
 
   /// Screen reader hint on an image card in a Home row (D51.3).
@@ -13981,7 +13981,7 @@ abstract class AppLocalizations {
   /// Status when Stash answered and needs a sign-in.
   ///
   /// In en, this message translates to:
-  /// **'Found Stash · asks you to sign in'**
+  /// **'Stash found. Sign in to continue.'**
   String get landingStatusLockedLine;
 
   /// Status when an https server has a self-signed certificate.
@@ -14155,13 +14155,13 @@ abstract class AppLocalizations {
   /// Address summary above the sign-in step.
   ///
   /// In en, this message translates to:
-  /// **'Stash found · asks you to sign in'**
+  /// **'Stash found. Sign in to continue.'**
   String get landingSummaryLocked;
 
   /// Address summary above the certificate step.
   ///
   /// In en, this message translates to:
-  /// **'Stash found · its own certificate'**
+  /// **'Stash found. It has its own certificate.'**
   String get landingSummaryOwnCert;
 
   /// Button on the address summary that goes back to the address.
@@ -14197,7 +14197,7 @@ abstract class AppLocalizations {
   /// Where the API key is in Stash.
   ///
   /// In en, this message translates to:
-  /// **'In Stash: Settings → Security → API key'**
+  /// **'In Stash: Settings, then Security, then API key'**
   String get landingApiKeyWhere;
 
   /// Link on the API-key form that switches back.
@@ -14437,7 +14437,7 @@ abstract class AppLocalizations {
   /// Scan row detail for an https server with a self-signed certificate.
   ///
   /// In en, this message translates to:
-  /// **'Stash · its own certificate'**
+  /// **'Stash has its own certificate'**
   String get scanOwnCert;
 
   /// Scan row note when the saved key works at that address.
@@ -15817,7 +15817,7 @@ abstract class AppLocalizations {
   /// Card menu and For you feedback (D72.2, D77)
   ///
   /// In en, this message translates to:
-  /// **'Never show…'**
+  /// **'Never show'**
   String get forYouNeverShowMenu;
 
   /// Card menu and For you feedback (D72.2, D77)
@@ -16513,7 +16513,7 @@ abstract class AppLocalizations {
   /// Scan progress when several ports are tried per host (D85.4).
   ///
   /// In en, this message translates to:
-  /// **'Checked {checked} of {total} addresses · ports {ports}'**
+  /// **'Checked {checked} of {total} addresses. Ports: {ports}.'**
   String scanProgressPorts(int checked, int total, String ports);
 
   /// Scan action that opens the custom-port field (D85.4).
@@ -16729,7 +16729,7 @@ abstract class AppLocalizations {
   /// Tag picker legend in tri-state mode (D93 6 C): live state, and the tap cycle.
   ///
   /// In en, this message translates to:
-  /// **'✓ all · – some · ☐ none. A tap cycles add, remove, leave.'**
+  /// **'Check mark: all. Minus: some. Empty box: none. A tap cycles add, remove, leave.'**
   String get tagPickerTriLegend;
 
   /// Tri-state picker footer (D93 6 C): how many tags will change.
@@ -16999,7 +16999,7 @@ abstract class AppLocalizations {
   /// About row (D103): a newer stable release exists (quiet row).
   ///
   /// In en, this message translates to:
-  /// **'Update available — {version}'**
+  /// **'Update available: {version}'**
   String updateAvailable(String version);
 
   /// About row (D103): subtitle of the available row.
@@ -17071,13 +17071,13 @@ abstract class AppLocalizations {
   /// About row (D103): the release lookup could not reach GitHub.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t check — no connection'**
+  /// **'Couldn\'t check: no connection'**
   String get updateErrOffline;
 
   /// About row (D103): GitHub answered with an error or rate limit.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t check — GitHub didn\'t answer properly. Try again later.'**
+  /// **'Couldn\'t check: GitHub didn\'t answer properly. Try again later.'**
   String get updateErrService;
 
   /// About row: GitHub answered 404 for the latest release, so none exists yet.
@@ -17101,13 +17101,13 @@ abstract class AppLocalizations {
   /// About row (D103): the APK's signing certificate differs from the installed app's.
   ///
   /// In en, this message translates to:
-  /// **'Not installed — the file isn\'t signed by the same key as this app'**
+  /// **'Not installed: the file isn\'t signed by the same key as this app'**
   String get updateErrSignature;
 
   /// About row (D103): the APK's version code is not higher.
   ///
   /// In en, this message translates to:
-  /// **'Not installed — the file isn\'t newer than this version'**
+  /// **'Not installed: the file isn\'t newer than this version'**
   String get updateErrNotNewer;
 
   /// About row (D103): the installer failed.
@@ -17551,7 +17551,7 @@ abstract class AppLocalizations {
   /// Custom theme editor: lowest text ratio.
   ///
   /// In en, this message translates to:
-  /// **'Lowest text contrast {ratio}:1 · minimum 4.5:1'**
+  /// **'Lowest text contrast {ratio}:1. Minimum is 4.5:1.'**
   String settingsThemeReadableMin(String ratio);
 
   /// Custom theme editor: how many colors the guard-rails moved.
@@ -17575,13 +17575,13 @@ abstract class AppLocalizations {
   /// Custom theme editor: one moved color.
   ///
   /// In en, this message translates to:
-  /// **'{role} {from} → {to} (needs {need}:1)'**
+  /// **'{role} {from} to {to} (needs {need}:1)'**
   String settingsThemeFixLine(String role, String from, String to, String need);
 
   /// Custom theme editor: cards moved away from the background.
   ///
   /// In en, this message translates to:
-  /// **'{role} {from} → {to} (cards must differ from the ground)'**
+  /// **'{role} {from} to {to} (cards must differ from the ground)'**
   String settingsThemeFixGround(String role, String from, String to);
 
   /// Custom theme editor sample.
@@ -17671,7 +17671,7 @@ abstract class AppLocalizations {
   /// Card menu row and the sheet title.
   ///
   /// In en, this message translates to:
-  /// **'Save to…'**
+  /// **'Save to'**
   String get playlistSaveTo;
 
   /// Row and dialog title for making a playlist.
@@ -18043,7 +18043,7 @@ abstract class AppLocalizations {
   /// Row that opens the folder browser.
   ///
   /// In en, this message translates to:
-  /// **'Add folders…'**
+  /// **'Add folders'**
   String get tasksAddFolders;
 
   /// Scope choice: every library folder.
@@ -18199,13 +18199,13 @@ abstract class AppLocalizations {
   /// Start button naming the scope; a confirm follows.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Auto tag 1 folder…} other{Auto tag {count} folders…}}'**
+  /// **'{count, plural, =1{Auto tag 1 folder} other{Auto tag {count} folders}}'**
   String tasksStartAutoTag(int count);
 
   /// Start button naming the scope; a confirm follows.
   ///
   /// In en, this message translates to:
-  /// **'Auto tag whole library…'**
+  /// **'Auto tag whole library'**
   String get tasksStartAutoTagAll;
 
   /// Clean: starts the check (dry run) on the scope.
@@ -18349,7 +18349,7 @@ abstract class AppLocalizations {
   /// Real Clean button after the check; a confirm follows.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Clean 1 entry…} other{Clean {count} entries…}}'**
+  /// **'{count, plural, =1{Clean 1 entry} other{Clean {count} entries}}'**
   String tasksCleanEntries(int count);
 
   /// The check cannot be trusted; no Clean is offered.
@@ -18886,12 +18886,6 @@ abstract class AppLocalizations {
   /// **'Top'**
   String get setValueGalleryLineTop;
 
-  /// Gallery images per page choice (D99, owner): no fixed size; 6 per page on phones and 9 on tablets. In the viewer grid's Options and Settings > Feed & Reels.
-  ///
-  /// In en, this message translates to:
-  /// **'By device'**
-  String get feedGridSizeByDevice;
-
   /// Why the check cannot be trusted (its first or last log line is missing).
   ///
   /// In en, this message translates to:
@@ -18925,7 +18919,7 @@ abstract class AppLocalizations {
   /// About row (D103): the install was handed to Android but no status arrived in time.
   ///
   /// In en, this message translates to:
-  /// **'Android didn’t report back — tap to try again'**
+  /// **'Android didn’t report back. Tap to try again.'**
   String get updateInstallTimedOut;
 
   /// D107: a task was refused because a chosen folder is outside the library folders.
@@ -19417,7 +19411,7 @@ abstract class AppLocalizations {
   /// D115: the proxy, not Stash, answered 401.
   ///
   /// In en, this message translates to:
-  /// **'The proxy refused the request ({status}). Check your headers or proxy sign-in under Advanced.'**
+  /// **'The proxy refused the request ({status}). Check the headers or proxy sign-in under Advanced.'**
   String proxyErrorRefused(int status);
 
   /// D115: the proxy answered 403 to the app's headers.
@@ -19435,7 +19429,7 @@ abstract class AppLocalizations {
   /// D115: status line title when a reverse proxy refused the check.
   ///
   /// In en, this message translates to:
-  /// **'A proxy answered for the server'**
+  /// **'A proxy answered for the server.'**
   String get landingStatusProxyLine;
 
   /// D115: Connected screen; a thumbnail through the proxy was refused.
@@ -19485,6 +19479,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The proxy in front of the server refused. Check its settings under Servers.'**
   String get settingsFailureProxy;
+
+  /// D246 Q1 A: grey hint line under the More options row on the first-run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind a reverse proxy? Open More options, then Advanced.'**
+  String get landingProxyHint;
+
+  /// D246 Q2 A: headline when a plain http address redirects to https on the same host.
+  ///
+  /// In en, this message translates to:
+  /// **'This address redirects to HTTPS.'**
+  String get setupRedirectsHttpsTitle;
+
+  /// D246 Q2 A: reason line naming the https address the server redirects to.
+  ///
+  /// In en, this message translates to:
+  /// **'The address redirects to {target}.'**
+  String setupRedirectsHttpsBody(String target);
+
+  /// D246 Q2 A: reason line when the server answered 404 at an address without a folder.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash was not found here. If Stash runs in a folder, add it to the address, like /stash.'**
+  String get setupStashNotFoundFolder;
+
+  /// D246 Q3 A: a proxy sign-in was sent and the basic-auth proxy still answered 401.
+  ///
+  /// In en, this message translates to:
+  /// **'The proxy did not accept the username or password. Check them under Advanced.'**
+  String get proxyErrorSignInRejected;
+
+  /// D246 Q3 A: the user:pass typed in the address moved to Proxy sign-in because the proxy asks for one.
+  ///
+  /// In en, this message translates to:
+  /// **'The user name and password from the address are now under Advanced as the proxy sign-in.'**
+  String get proxySignInMovedFromAddress;
+
+  /// D246 Q5 A: banner and error block headline when the server shows another certificate than the trusted one.
+  ///
+  /// In en, this message translates to:
+  /// **'The server\'s certificate changed.'**
+  String get certificateChangedTitle;
+
+  /// D246 Q5 A: error block reason for a changed server certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not the certificate you trusted before. Check the new one before you trust it.'**
+  String get certificateChangedBody;
+
+  /// D246 Q5 A: opens the certificate step with the new fingerprint; nothing is trusted until Trust and connect.
+  ///
+  /// In en, this message translates to:
+  /// **'Review certificate'**
+  String get certificateChangedAction;
 
   /// D157 Q1 A: the one row on the landing page that opens the less-used functions (Find on my network, Where do I find the address?, Advanced); also the window's title.
   ///
@@ -19567,13 +19615,13 @@ abstract class AppLocalizations {
   /// D134.3: toast on the next start when the app closed while a Scan + Auto tag was still being checked or waiting; nothing was sent.
   ///
   /// In en, this message translates to:
-  /// **'{first} and {second} weren’t sent — the app closed before they could be.'**
+  /// **'{first} and {second} weren’t sent. The app closed before they could be.'**
   String tasksAppClosedPair(String first, String second);
 
   /// D134.3: toast on the next start when the app closed while an Auto tag was still being checked or waiting; nothing was sent.
   ///
   /// In en, this message translates to:
-  /// **'{task} wasn’t sent — the app closed before it could be.'**
+  /// **'{task} wasn’t sent. The app closed before it could be.'**
   String tasksAppClosedOne(String task);
 
   /// D134.1: Jobs row status while the safety checks run for a send this phone confirmed (whole library).
@@ -19657,7 +19705,7 @@ abstract class AppLocalizations {
   /// D151: the one label of a Jobs row the user cancelled before it was sent (replaces 'Not sent' and 'Cancelled. Nothing was changed.').
   ///
   /// In en, this message translates to:
-  /// **'Not sent — cancelled'**
+  /// **'Not sent: cancelled'**
   String get tasksNotSentCancelledMark;
 
   /// D223: error block title when the device's secure storage did not answer, so the saved sign-in was never read (not rejected).
@@ -19857,6 +19905,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{{kind}} =1{{kind}, 1 picked} other{{kind}, {count} picked}}'**
   String reelsPickerKindA11y(int count, String kind);
+
+  /// D240 Q3 B: what a screen reader says for a size shown as '1920 × 1080'.
+  ///
+  /// In en, this message translates to:
+  /// **'{width} by {height}'**
+  String spokenDimensions(String width, String height);
+
+  /// D240 Q3 B: what a screen reader says for a speed shown as '2×'.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} times'**
+  String spokenTimes(String value);
+
+  /// D240 Q5 B: what a screen reader says for a range shown with an en dash, e.g. '2024 – 2026'.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String spokenRange(String from, String to);
+
+  /// D240 Q5 B: what a screen reader says for '2018 – present'.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} to present'**
+  String spokenRangeOngoing(String start);
+
+  /// D240 Q5 B: spoken form of the A–Z sort label.
+  ///
+  /// In en, this message translates to:
+  /// **'A to Z'**
+  String get gallerySortAzSpoken;
+
+  /// D240 Q5 B: spoken form of the Z–A sort label.
+  ///
+  /// In en, this message translates to:
+  /// **'Z to A'**
+  String get gallerySortZaSpoken;
 }
 
 class _AppLocalizationsDelegate

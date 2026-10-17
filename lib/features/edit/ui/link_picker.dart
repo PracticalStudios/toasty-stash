@@ -15,6 +15,7 @@ import '../state/edit_events.dart';
 import 'edit_strings.dart';
 import 'picker_create.dart';
 import 'picker_layout.dart';
+import 'picker_paging.dart';
 
 /// Picks linked items of [kind] (the Browse filter pickers' name search,
 /// prototype `pickerSheet`): search by name, tick items (several when
@@ -24,7 +25,8 @@ import 'picker_layout.dart';
 /// asks first with the name editable and warns when a very similar name
 /// is already loaded (D101 create-from-picker). Returns the full new
 /// choice, or null when closed without a choice. [exclude] ids never show
-/// (the edited item itself). One search is one page of at most 40 names.
+/// (the edited item itself). A search reads 40 names at a time and loads
+/// more as the list is scrolled.
 Future<List<EditPick>?> showLinkPicker(
   BuildContext context, {
   required EditEntity kind,
@@ -75,8 +77,13 @@ class LinkPickerBody extends ConsumerStatefulWidget {
 class _LinkPickerBodyState extends ConsumerState<LinkPickerBody> {
   final TextEditingController _q = TextEditingController();
   Timer? _debounce;
-  Result<List<EditPick>>? _results;
-  int _request = 0;
+  late final PickerPaging _paging = PickerPaging(
+    reader: (String q, int page) async =>
+        const Ok<PickPage>(PickPage(<EditPick>[], hasMore: false)),
+    changed: () => setState(() {}),
+    alive: () => mounted,
+  );
+  Result<List<EditPick>>? get _results => _paging.results;
   bool _creating = false;
   late final List<EditPick> _chosen = <EditPick>[...widget.initial];
 
@@ -86,6 +93,8 @@ class _LinkPickerBodyState extends ConsumerState<LinkPickerBody> {
     dropSettingsFailureOnOpen(
       ProviderScope.containerOf(context, listen: false),
     );
+    final EditSource? src = ref.read(editSourceProvider);
+    if (src != null) _paging.reader = pickPageReader(src, widget.kind);
     unawaited(_search(''));
   }
 
@@ -99,10 +108,8 @@ class _LinkPickerBodyState extends ConsumerState<LinkPickerBody> {
   Future<void> _search(String q) async {
     final EditSource? src = ref.read(editSourceProvider);
     if (src == null) return;
-    final int id = ++_request;
-    final Result<List<EditPick>> r = await src.search(widget.kind, q);
-    if (!mounted || id != _request) return;
-    setState(() => _results = r);
+    _paging.reader = pickPageReader(src, widget.kind);
+    await _paging.search(q);
   }
 
   void _toggle(EditPick item) {
@@ -260,7 +267,8 @@ class _LinkPickerBodyState extends ConsumerState<LinkPickerBody> {
         phase: switch (r) {
           null => 'loading',
           Err<List<EditPick>>() => 'error',
-          Ok<List<EditPick>>() when found.isEmpty => 'empty',
+          Ok<List<EditPick>>() when found.isEmpty && !_paging.hasMore =>
+            'empty',
           Ok<List<EditPick>>() => 'content',
         },
         child: switch (r) {
@@ -276,25 +284,35 @@ class _LinkPickerBodyState extends ConsumerState<LinkPickerBody> {
             actionLabel: l.browseRetry,
             onAction: () => _search(_q.text),
           ),
-          Ok<List<EditPick>>() when found.isEmpty => Padding(
-            padding: const EdgeInsets.all(StashTokens.space4),
-            child: Text(
-              l.editPickerNoResults,
-              key: const ValueKey<String>('edit-picker-empty'),
-              style: TextStyle(color: p.textMuted),
+          Ok<List<EditPick>>() when found.isEmpty && !_paging.hasMore =>
+            Padding(
+              padding: const EdgeInsets.all(StashTokens.space4),
+              child: Text(
+                l.editPickerNoResults,
+                key: const ValueKey<String>('edit-picker-empty'),
+                style: TextStyle(color: p.textMuted),
+              ),
             ),
-          ),
           Ok<List<EditPick>>() =>
             inline
                 ? Column(
                     children: <Widget>[
                       for (final EditPick item in found) _item(p, item),
+                      if (_paging.hasFooter)
+                        PickerMoreRow(paging: _paging, inline: true),
                     ],
                   )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: found.length,
-                    itemBuilder: (BuildContext c, int i) => _item(p, found[i]),
+                : NotificationListener<ScrollStartNotification>(
+                    onNotification: (ScrollStartNotification n) {
+                      if (n.depth == 0) _paging.scrollStarted();
+                      return false;
+                    },
+                    child: ListView.builder(
+                      itemCount: found.length + (_paging.hasFooter ? 1 : 0),
+                      itemBuilder: (BuildContext c, int i) => i < found.length
+                          ? _item(p, found[i])
+                          : PickerMoreRow(paging: _paging, inline: false),
+                    ),
                   ),
         },
       ),

@@ -36,11 +36,13 @@ import '../../../data/repos/entities/entity_repositories.dart'
 import '../../feed/data/feed_source.dart';
 import '../../feed/engine/feed_engine.dart';
 import '../../feed/index/feed_index_store.dart';
-import '../../feed/state/feed_controller.dart' show feedHiddenKey;
+import '../../feed/state/feed_controller.dart'
+    show feedResetEdit, feedUnhideAllStateEdit;
 import '../../feed/state/feed_providers.dart';
 import '../../feed/state/feed_settings_sink.dart';
 import '../engine/foryou_engine.dart' show forYouGlobalSettingKeys;
 import 'foryou_feedback.dart';
+import 'foryou_state_edits.dart';
 
 /// Keys of the saved settings JSON that are shared "For you" knobs
 /// (O-F31, D77 S1): discover / familiar, the style and sliders. The
@@ -306,28 +308,28 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
   /// Ignored while the values load or were loaded for another server (W1).
   void apply(Map<String, Object?> partial) {
     if (partial.isEmpty) return;
-    _settings((FeedSettings _) => partial);
+    _settings(<String, Object?>{'k': 'fyApply', 'p': partial});
   }
 
-  /// Applies the settings change [partialOf] (the keys to merge, from the
-  /// settings they apply to): shown at once over the shown values, and saved
+  /// Applies the settings change [data] ([forYouPartialOf]: the keys to
+  /// merge, from the settings they apply to; data, so a queued one is kept
+  /// on the device, D242): shown at once over the shown values, and saved
   /// as the SAME transform of the saved state wherever it runs: a running
   /// Feed applies it to its state, replays it on the stored state after a
   /// good read (W2) and hands it to the server's queue on a switch (G1); the
   /// writer applies it to the stored state. A view never writes back fields
   /// it did not change. Ignored while the values load or belong to another
   /// server, or while the Feed cannot read the saved state.
-  void _settings(Map<String, Object?> Function(FeedSettings) partialOf) {
+  void _settings(Map<String, Object?> data) {
     if (!_editable) return;
+    final Map<String, Object?> Function(FeedSettings) partialOf =
+        forYouPartialOf(data);
     final FeedSettings before = state.settings;
     final Map<String, Object?> shown = partialOf(before);
     if (shown.isEmpty) return;
     final FeedSettings next = before.merge(shown);
     state = state.copyWith(settings: next);
-    FeedAlgorithmState edit(FeedAlgorithmState s) {
-      final Map<String, Object?> p = partialOf(s.settings);
-      return p.isEmpty ? s : (persistSettings(s, p)?.state ?? s);
-    }
+    final ForYouStateEdit edit = forYouSettingsEdit(data);
 
     final ForYouStateSink? feed = ref.read(forYouStateSinkProvider).sink;
     final FeedSettingsSink? sink = _sink;
@@ -347,18 +349,11 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
 
   // ------------------------------------------------- D77 / D83.6 styles
 
-  /// The saved settings keys of knobs [k]; Discover follows the active style
-  /// unless [discover] is false.
-  static Map<String, Object?> _partialOf(ForYouKnobs k, bool discover) =>
-      <String, Object?>{
-        'forYou': k.toJson(),
-        if (discover) 'discoverVsFamiliar': k.activeValues.discover,
-      };
-
-  /// The knobs change [f], applied to the knobs of the settings it runs on
-  /// (shown, the Feed's, the stored ones: [_settings]).
-  void _knobs(ForYouKnobs Function(ForYouKnobs) f, {bool discover = true}) =>
-      _settings((FeedSettings st) => _partialOf(f(st.forYou), discover));
+  /// The knobs change [op] ([forYouKnobsOp]), applied to the knobs of the
+  /// settings it runs on (shown, the Feed's, the stored ones: [_settings]).
+  void _knobs(Map<String, Object?> op, {bool discover = true}) => _settings(
+    <String, Object?>{'k': 'fyKnobs', 'op': op, if (!discover) 'disc': false},
+  );
 
   /// Makes style [id] (a built-in's key or an own style's id) active:
   /// its Discover and sliders rank from now on.
@@ -367,7 +362,7 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
     // D170: picking the style that is already active changes nothing: no
     // save, no Discover write, no re-rank, so Home does not jump.
     if (state.knobs.activeId == id) return;
-    _knobs((ForYouKnobs k) => k.hasStyle(id) ? k.select(id) : k);
+    _knobs(<String, Object?>{'op': 'select', 'id': id});
   }
 
   /// Picks built-in [style] (its values, edited or default).
@@ -376,44 +371,27 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
   /// Sets slider [s] of style [id] (default: the active one) to [stop],
   /// or back to Auto (null). A built-in becomes "Edited" (or not, back
   /// on its default); an own style is saved.
-  void setSlider(ForYouSlider s, int? stop, {String? id}) =>
-      _edit(id, (ForYouPreset v) {
-        final ForYouSliderValues next = <ForYouSlider, int>{...v.sliders};
-        if (stop == null) {
-          next.remove(s);
-        } else {
-          next[s] = stop.clamp(0, 4);
-        }
-        return (discover: v.discover, sliders: next);
-      });
+  void setSlider(ForYouSlider s, int? stop, {String? id}) => _knobs(
+    <String, Object?>{'op': 'slider', 'id': ?id, 's': s.name, 'stop': ?stop},
+  );
 
   /// Discover ↔ Familiar (0–100) of style [id] (default: the active one).
   void setDiscover(double value, {String? id}) =>
-      _edit(id, (ForYouPreset v) => (discover: value, sliders: v.sliders));
+      _knobs(<String, Object?>{'op': 'discover', 'id': ?id, 'v': value});
 
   /// "Reset to auto": every slider of style [id] back on Auto.
-  void resetSliders({String? id}) => _edit(
-    id,
-    (ForYouPreset v) =>
-        (discover: v.discover, sliders: const <ForYouSlider, int>{}),
-  );
-
-  /// Style [id] (default: the active one) gets [values] of its values.
-  void _edit(String? id, ForYouPreset Function(ForYouPreset) values) =>
-      _knobs((ForYouKnobs k) {
-        final String sid = id ?? k.activeId;
-        return k.withValues(sid, values(k.valuesOf(sid)));
-      });
+  void resetSliders({String? id}) =>
+      _knobs(<String, Object?>{'op': 'resetSliders', 'id': ?id});
 
   /// "Reset to default": built-in [s] back to its D77 values.
   void resetStyle(ForYouStyle s) =>
-      _knobs((ForYouKnobs k) => k.resetBuiltIn(s));
+      _knobs(<String, Object?>{'op': 'resetStyle', 'style': s.name});
 
   /// "New style…": an own style named [name] from the active style's
   /// values; it becomes active. Returns its id.
   String newStyle(String name) {
     final String id = state.knobs.nextOwnId;
-    _knobs((ForYouKnobs k) => k.addOwn(name, k.activeValues, select: true));
+    _knobs(<String, Object?>{'op': 'new', 'name': name});
     return id;
   }
 
@@ -422,10 +400,7 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
   /// Returns its id.
   String duplicateStyle(String id, String name) {
     final String copy = state.knobs.nextOwnId;
-    _knobs((ForYouKnobs k) {
-      final int at = k.own.indexWhere((ForYouOwnStyle o) => o.id == id);
-      return k.addOwn(name, k.valuesOf(id), at: at < 0 ? k.own.length : at + 1);
-    });
+    _knobs(<String, Object?>{'op': 'duplicate', 'id': id, 'name': name});
     return copy;
   }
 
@@ -433,7 +408,7 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
   void renameStyle(String id, String name) {
     final String n = name.trim();
     if (n.isEmpty) return;
-    _knobs((ForYouKnobs k) => k.renameOwn(id, n));
+    _knobs(<String, Object?>{'op': 'rename', 'id': id, 'name': n});
   }
 
   /// Deletes own style [id] (the active one falls back to Balanced).
@@ -448,15 +423,18 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
       at: at,
       wasActive: k.activeId == id,
     );
-    _knobs((ForYouKnobs k) => k.removeOwn(id));
+    _knobs(<String, Object?>{'op': 'delete', 'id': id});
     return d;
   }
 
   /// Undo of [deleteStyle]: the style is back where it was (and active
   /// again if it was).
-  void undoDelete(ForYouDeletedStyle d) => _knobs(
-    (ForYouKnobs k) => k.restoreOwn(d.style, d.at, select: d.wasActive),
-  );
+  void undoDelete(ForYouDeletedStyle d) => _knobs(<String, Object?>{
+    'op': 'restore',
+    'style': d.style.toJson(),
+    'at': d.at,
+    'active': d.wasActive,
+  });
 
   /// How fast For you learns (0 = paused).
   void setLearning(int stop) {
@@ -465,13 +443,7 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
     final ForYouKnobs k = state.knobs;
     if (k.learning == v) return;
     // The learning speed only: Discover stays as saved.
-    _knobs(
-      (ForYouKnobs k) => k.copyWith(
-        learning: v,
-        resumeLearning: v == ForYouLearning.paused ? null : v,
-      ),
-      discover: false,
-    );
+    _knobs(<String, Object?>{'op': 'learning', 'v': v}, discover: false);
     ref
         .read(forYouPausedProvider.notifier)
         .set(
@@ -488,18 +460,11 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
   /// What Home's For you shows; at least one kind stays on.
   /// Only the given fields change (over the saved values, G1).
   void setHome({bool? videos, bool? galleries, double? mix}) =>
-      _settings((FeedSettings st) {
-        final HomeForYouContent c = st.homeForYou;
-        final bool v = videos ?? c.videos;
-        final bool g = galleries ?? c.galleries;
-        if (!v && !g) return const <String, Object?>{};
-        return <String, Object?>{
-          'homeForYou': HomeForYouContent(
-            videos: v,
-            galleries: g,
-            mix: mix ?? c.mix,
-          ).toJson(),
-        };
+      _settings(<String, Object?>{
+        'k': 'fyHome',
+        'videos': ?videos,
+        'galleries': ?galleries,
+        'mix': ?mix,
       });
 
   /// "Reset all": the learned profile, history and settings go back to
@@ -511,7 +476,7 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
     if (sink != null) {
       sink.resetFromElsewhere();
     } else {
-      _write(feedResetAll);
+      _write(feedResetEdit(tagged: false));
     }
     ref
         .read(forYouSettingsChangesProvider.notifier)
@@ -527,11 +492,7 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
     if (sink != null) {
       sink.unhideAllFromElsewhere();
     } else {
-      _write(
-        (FeedAlgorithmState s) => s.copyWith(
-          extras: <String, Object?>{...s.extras, feedHiddenKey: <String>[]},
-        ),
-      );
+      _write(feedUnhideAllStateEdit(tagged: false));
     }
     ref.read(forYouSettingsChangesProvider.notifier).changed(state.settings);
   }
@@ -616,14 +577,7 @@ class ForYouPaused extends Notifier<bool> {
   /// values loaded.
   void resume() {
     state = false;
-    editForYouState(ref, (FeedAlgorithmState s) {
-      final ForYouKnobs k = s.settings.forYou;
-      if (!k.paused) return s;
-      return persistSettings(s, <String, Object?>{
-            'forYou': k.copyWith(learning: k.resumeLearning).toJson(),
-          })?.state ??
-          s;
-    });
+    editForYouState(ref, forYouResumeEdit());
   }
 }
 

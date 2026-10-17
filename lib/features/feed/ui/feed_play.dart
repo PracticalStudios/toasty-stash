@@ -65,6 +65,9 @@ void playFeedScene(
 }) {
   if (!item.isScene) return;
   if (!claimPlayerLaunch(context, item.id)) return;
+  // D241: the scene docked in the mini player (a Feed video, D57.4) grows
+  // back into the watch page; the card's preview stays with the card.
+  if (ref.read(miniPlayerProvider).expandIfShowing(item.id)) return;
   final List<String> ids = <String>[
     for (final FeedItem i in ref.read(feedControllerProvider).items)
       if (i.isScene) i.id,

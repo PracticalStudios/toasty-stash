@@ -25,6 +25,7 @@ import '../../../data/repos/entities/entity_repositories.dart'
 import '../../feed/engine/feed_engine.dart'
     show FeedItemType, FeedPost, NamedRef;
 import '../../feed/state/feed_likes.dart';
+import '../../player/mini/mini_player.dart' show miniPlayerProvider;
 import '../../player/queue/play_list_handoff.dart';
 import '../../player/queue/play_queue_holder.dart';
 import '../../player/ui/player_launch.dart';
@@ -61,6 +62,9 @@ abstract final class SceneCardActions {
     SceneInList? inList,
   }) {
     if (!claimPlayerLaunch(context, sceneId)) return;
+    // D241: the scene docked in the mini player grows back (same player,
+    // live position); its queue and launch stay as they are.
+    if (ref.read(miniPlayerProvider).expandIfShowing(sceneId)) return;
     final PlayListHandoff? handoff = inList == null
         ? null
         : PlayListHandoff(

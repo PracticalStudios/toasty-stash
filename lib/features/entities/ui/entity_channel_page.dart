@@ -111,6 +111,10 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
   /// About's shelves are kept once About was shown.
   bool _aboutSeen = false;
 
+  /// A chip was picked here: the list under the bar then fades in over
+  /// 150 ms (D245 Q1), so a page that just opened does not fade twice.
+  bool _picked = false;
+
   /// The header height last written to the shape memory (D172), its key
   /// and the frame it was written in: it is written again only when it
   /// changes, not on every build.
@@ -187,9 +191,17 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     _headerAt = now;
   }
 
-  void _onScroll() {
+  /// [fromBuild]: the call comes from a rebuild (no reader input). A next
+  /// page that failed is not asked for again then, or a failing server would
+  /// be hit every frame; a new scroll near the end, or the Retry control,
+  /// asks again.
+  void _onScroll({bool fromBuild = false}) {
     final RelatedSpec? spec = _shownSpec;
     if (spec == null || !_scroll.hasClients) return;
+    if (fromBuild &&
+        ref.read(entityChannelListProvider(spec)).moreFailure != null) {
+      return;
+    }
     final ScrollPosition pos = _scroll.position;
     if (pos.hasContentDimensions &&
         pos.extentAfter < EntityChannelPage.loadAhead) {
@@ -202,30 +214,92 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     final EntityChannelChip? was = _shown;
     final double head = _headerExtent;
     if (chip == was) {
-      // A tap on the selected chip: back to its top under the bar.
+      // A tap on the selected chip: back to its top under the bar. A restore
+      // still waiting must not pull the page back down against it.
+      _restoreTo = null;
       if (_scroll.hasClients && _scroll.offset > head) {
-        unawaited(
-          _scroll.animateTo(
-            head,
-            duration: StashMotion.of(context, StashTokens.durPush),
-            curve: StashTokens.easeSheet,
-          ),
-        );
+        final Duration d = StashMotion.of(context, StashTokens.durPush);
+        if (d > Duration.zero) {
+          unawaited(
+            _scroll.animateTo(head, duration: d, curve: StashTokens.easeSheet),
+          );
+        } else {
+          // Reduced motion: animateTo asserts on a zero duration.
+          _scroll.jumpTo(head);
+        }
       }
       return;
     }
     final double at = _scroll.hasClients ? _scroll.offset : 0;
     if (was != null && at > head) _offsets[was] = at;
-    setState(() => _chip.value = chip.id);
+    setState(() {
+      _chip.value = chip.id;
+      _picked = true;
+    });
     ref.read(entityChannelChipsProvider.notifier).remember(_key, chip);
-    if (at >= head && head > 0) {
-      final double target = math.max(head, _offsets[chip] ?? head);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scroll.hasClients) return;
-        final ScrollPosition p = _scroll.position;
-        _scroll.jumpTo(math.min(target, math.max(head, p.maxScrollExtent)));
-      });
+    _restoreTo = null;
+    final double? remembered = _offsets[chip];
+    if (head > 0 && (at >= head || remembered != null)) {
+      _restoreTo = math.max(head, remembered ?? head);
+      _restoreHead = head;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
     }
+  }
+
+  /// Where the chip just picked should be put back (its remembered place),
+  /// until the list can hold it; null when nothing is waiting.
+  double? _restoreTo;
+  double _restoreHead = 0;
+
+  /// Puts the picked chip back at its remembered place once its list is
+  /// long enough: right after the pick the list may still be short (not
+  /// built, or loading), and a jump then would be clamped to its end. The
+  /// wait ends when the jump lands, the list has no more to give, the
+  /// reader scrolls, or another chip is picked.
+  void _restore() {
+    final double? target = _restoreTo;
+    if (target == null || !mounted || !_scroll.hasClients) return;
+    final ScrollPosition p = _scroll.position;
+    if (!p.hasContentDimensions) return;
+    final double max = math.max(_restoreHead, p.maxScrollExtent);
+    if (max >= target) {
+      _restoreTo = null;
+      if (p.pixels != target) p.jumpTo(target);
+      return;
+    }
+    final RelatedSpec? spec = _shownSpec;
+    final HomeListState? list = spec == null
+        ? null
+        : ref.read(entityChannelListProvider(spec));
+    // The list is short for good (no more to give, or a page failed and
+    // nothing is loading): the nearest place it has.
+    if (list == null ||
+        (list.phase != HomeListPhase.loading &&
+            !list.loadingMore &&
+            (list.exhausted ||
+                list.phase == HomeListPhase.error ||
+                list.moreFailure != null))) {
+      _restoreTo = null;
+    }
+    if (p.pixels != max && max >= _restoreHead) p.jumpTo(max);
+  }
+
+  // Takes every notification: a ScrollMetricsNotification (a page arrived,
+  // the extent changed) is not a ScrollNotification.
+  bool _onMetrics(Notification n) {
+    if (_restoreTo == null) return false;
+    if (n is ScrollMetricsNotification) {
+      if (n.depth == 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+      }
+    } else if (n is ScrollNotification && n.depth == 0) {
+      if (n is ScrollStartNotification && n.dragDetails != null) {
+        _restoreTo = null;
+      } else if (n is ScrollUpdateNotification && n.dragDetails == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _restore());
+      }
+    }
+    return false;
   }
 
   Future<void> _refresh(Iterable<RelatedSpec> lists) async {
@@ -374,7 +448,7 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     }
     if (spec != null) {
       // A short first page: read on until the screen is full.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _onScroll());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onScroll(fromBuild: true));
     }
     // D172: remember how tall this header is, for the next skeleton.
     final String headerKey = LoadShapeMemory.entityHeader(
@@ -401,12 +475,25 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     ];
     final String kindName = BrowseStrings.kindOne(l, d.kind);
 
+    // D245 Q1: after a chip pick the list crossfades in over 150 ms (the
+    // pane fade); the header and the bar stay still. A sliver cannot hold
+    // the old list under the new one, so the new list fades in from
+    // nothing at once (as `StashSliverStateFade` does for state blocks).
+    // Under reduced motion it shows at once.
+    Widget listSwap(Widget sliver) => _picked
+        ? StashSliverStateFade(
+            key: ValueKey<String>('entity-channel-fade-${chip.id}'),
+            sliver: sliver,
+          )
+        : sliver;
     final List<Widget> content = spec == null
         ? <Widget>[
-            SliverList(
-              key: const ValueKey<String>('entity-channel-about'),
-              delegate: SliverChildListDelegate(
-                widget.about(split.about, gutter),
+            listSwap(
+              SliverList(
+                key: const ValueKey<String>('entity-channel-about'),
+                delegate: SliverChildListDelegate(
+                  widget.about(split.about, gutter),
+                ),
               ),
             ),
           ]
@@ -422,11 +509,13 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
                   onChanged: (bool v) => widget.onIncludeChildren?.call(v),
                 ),
               ),
-            EntityChannelGrid(
-              key: ValueKey<String>('entity-channel-${spec.key}'),
-              spec: spec,
-              gutter: gutter,
-              itemsKey: _items,
+            listSwap(
+              EntityChannelGrid(
+                key: ValueKey<String>('entity-channel-${spec.key}'),
+                spec: spec,
+                gutter: gutter,
+                itemsKey: _items,
+              ),
             ),
           ];
 
@@ -494,7 +583,13 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
       notificationPredicate: (ScrollNotification n) => n.depth == 0,
       // D68.3 / D84.7: a long press plays a scene card's preview here too
       // (no autoplay on entity pages).
-      child: CardPreviewScope(autoplay: false, child: scroll),
+      child: CardPreviewScope(
+        autoplay: false,
+        child: NotificationListener<Notification>(
+          onNotification: _onMetrics,
+          child: scroll,
+        ),
+      ),
     );
     final int? total = spec == null
         ? null

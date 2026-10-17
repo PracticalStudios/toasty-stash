@@ -47,6 +47,7 @@ class AddServerScreen extends ConsumerStatefulWidget {
     this.editServerId,
     this.signIn = false,
     this.checkNow = false,
+    this.openAdvanced = false,
   });
 
   /// Server being edited; null when adding a new one.
@@ -58,6 +59,10 @@ class AddServerScreen extends ConsumerStatefulWidget {
   /// Check the saved server as soon as the screen opens (editing only):
   /// a server that needs a database update goes to the migration step.
   final bool checkNow;
+
+  /// Open on the address step with Advanced open (editing only): the
+  /// proxy refused the app mid-session (D246 Q1 A).
+  final bool openAdvanced;
 
   @override
   ConsumerState<AddServerScreen> createState() => _AddServerScreenState();
@@ -125,6 +130,7 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
     }
     _urlFocus.addListener(_refresh);
     _proxy.addListener(_onProxy);
+    if (widget.openAdvanced) _proxy.expanded = true;
     _focusStep(s.step);
     final String? editId = widget.editServerId;
     if (editId != null) unawaited(_loadSavedProxy(editId, address));
@@ -308,7 +314,43 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
     if (now != null) _url.text = now.display;
   }
 
+  /// The screen itself is rewriting the address (D246 Q3): not an edit,
+  /// so the problem on screen stays.
+  bool _rewriting = false;
+
+  /// D246 Q3 A: the proxy asks for its sign-in and the address held
+  /// `user:pass@`: the pair moves into Advanced as the proxy sign-in, bound
+  /// to that host, and leaves the address field (memory only).
+  void _moveSignInToProxy(({String username, String password}) pair) {
+    // Once only: the field no longer holds the pair afterwards. Defensive:
+    // no current path fires this twice, but a second call must never
+    // overwrite a proxy password the user has since corrected.
+    if (!_url.text.contains('@')) return;
+    final AddressClean clean = cleanAddress(_url.text);
+    if (clean is! CleanAccepted) return;
+    _proxy.username.text = pair.username;
+    _proxy.password.text = pair.password;
+    _proxy.passwordFromSaved = false;
+    _proxy.passwordHost = clean.host.toLowerCase();
+    _proxy.expanded = true;
+    _proxy.edited();
+    final String bare = _url.text.trim().replaceFirstMapped(
+      // Up to the last @ before the path: a password may hold an @.
+      RegExp(r'^((?:[a-zA-Z][a-zA-Z0-9+.-]*://)?)[^/]*@'),
+      (Match m) => m[1]!,
+    );
+    _rewriting = true;
+    try {
+      _url.text = bare;
+      _url.selection = TextSelection.collapsed(offset: bare.length);
+    } finally {
+      _rewriting = false;
+    }
+    _refresh();
+  }
+
   void _edited() {
+    if (_rewriting) return;
     _touched = true;
     _rememberedName = '';
     _controller.clearProblem();
@@ -438,6 +480,11 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
         if (now == SetupStep.credentials) {
           _prefillSignIn(ref.read(setupControllerProvider(_args)));
         }
+        if (ref.read(setupControllerProvider(_args)).problem case ProxyProblem(
+          movedSignIn: final pair?,
+        )) {
+          _moveSignInToProxy(pair);
+        }
         if (now == SetupStep.name && _name.text == _suggestedName) {
           _suggestedName = ref
               .read(setupControllerProvider(_args))
@@ -514,15 +561,25 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
       },
       forceOpen: s.problem is ProxyProblem,
       // Review L5: from the parsed address, not the typed prefix.
-      cleartext: _cleartextTarget(text, typed),
+      cleartext: _cleartextTarget(text, typed, s.address),
     );
   }
 
-  /// The address will (or may) be reached over plain http outside the
-  /// local network: typed `http://`, or no scheme (http is a candidate).
-  static bool _cleartextTarget(String text, ServerAddress? typed) {
+  /// The address is reached over plain http outside the local network
+  /// (D246 Q5 A, only for plain http): typed `http://`, or typed without a
+  /// scheme when the check ended on plain http for that host. A
+  /// scheme-less address that connects over https shows no line.
+  static bool _cleartextTarget(
+    String text,
+    ServerAddress? typed,
+    ServerAddress? checked,
+  ) {
     if (typed == null || typed.isPrivate) return false;
-    return text.startsWith('http://') || !text.contains('://');
+    if (text.startsWith('http://')) return true;
+    if (text.contains('://')) return false;
+    return checked != null &&
+        !checked.isHttps &&
+        checked.base.host == typed.base.host;
   }
 
   /// What a proxy didn't let through, for the Connected screen (D115).
@@ -559,10 +616,14 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
           problem: s.problem,
           onUseHttps: s.problem is SslRequiredProblem ? _useHttps : null,
           editing: widget.editServerId != null,
+          // Known only once the saved servers have loaded.
+          firstRun: ref.watch(serversProvider).value?.servers.isEmpty ?? false,
           keyboardOpen: MediaQuery.viewInsetsOf(context).bottom > 0,
           advancedBuilder: (BuildContext _) => _advanced(l, s),
           forceOpenAdvanced:
-              s.problem is ProxyProblem || _proxy.problem != null,
+              s.problem is ProxyProblem ||
+              _proxy.problem != null ||
+              widget.openAdvanced,
           // More options > Advanced (D157) shows the section open.
           onAdvancedOpened: () => _proxy.expanded = true,
         );

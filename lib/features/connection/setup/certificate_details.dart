@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/theme/tokens.dart';
 import '../../../data/connection/tls_trust.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/ui.dart';
 
 /// A self-signed certificate's facts (A5): the warning, the server, the
 /// SHA-256 fingerprint (selectable, to compare with the server's), subject,
@@ -16,7 +18,7 @@ class CertificateDetails extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
     final ThemeData theme = Theme.of(context);
-    final MaterialLocalizations dates = MaterialLocalizations.of(context);
+    final DateFormat dates = DateFormat.yMMMd(l.localeName);
     final DateTime? from = certificate.validFrom;
     final DateTime? until = certificate.validUntil;
     return Column(
@@ -65,8 +67,12 @@ class CertificateDetails extends StatelessWidget {
           _Fact(
             label: l.trustValidityLabel,
             value: l.trustValidityRange(
-              dates.formatMediumDate(from),
-              dates.formatMediumDate(until),
+              dates.format(from),
+              dates.format(until),
+            ),
+            spoken: l.spokenRange(
+              dates.format(from),
+              dates.format(until),
             ),
           ),
       ],
@@ -80,10 +86,14 @@ class _Fact extends StatelessWidget {
     required this.label,
     required this.value,
     this.selectable = false,
+    this.spoken,
   });
 
   final String label;
   final String value;
+
+  /// What a screen reader says for [value] when it differs (D240).
+  final String? spoken;
   final bool selectable;
 
   @override
@@ -98,6 +108,8 @@ class _Fact extends StatelessWidget {
           const SizedBox(height: StashTokens.space1),
           if (selectable)
             SelectableText(value, style: text.bodyMedium)
+          else if (spoken != null)
+            Spoken(label: spoken!, child: Text(value, style: text.bodyMedium))
           else
             Text(value, style: text.bodyMedium),
         ],

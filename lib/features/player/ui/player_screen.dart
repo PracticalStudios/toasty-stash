@@ -113,6 +113,7 @@ part 'player_screen_resume.dart';
 part 'player_screen_retry.dart';
 part 'player_screen_service.dart';
 part 'player_screen_settings.dart';
+part 'player_screen_shared.dart';
 part 'player_screen_stage.dart';
 part 'player_screen_stats.dart';
 part 'player_screen_upnext.dart';
@@ -244,9 +245,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   bool _coverPaused = false;
   bool _landingControls = false; // D158: the landed window shows controls.
 
-  /// This screen opened over its own scene docked in the mini player (a
-  /// reopen): it plays that player on ([_continueShared]).
+  /// This screen opened over another copy of its scene (docked in the
+  /// mini player, or another player page on it; a reopen): it plays that
+  /// copy's player on ([_continueShared]).
   bool _overDocked = false;
+  final _Shared _sh = _Shared();
 
   @override
   void initState() {
@@ -259,7 +262,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     WidgetsBinding.instance.addObserver(this);
     _container = ProviderScope.containerOf(context, listen: false);
     _sender = ref.read(playActivitySenderProvider);
-    _overDocked = ref.read(miniPlayerProvider).sceneId == widget.sceneId;
+    _registerScreen();
     // E7: headphones unplugged pause (audio focus is native, audio_noisy).
     _noisySub = ref
         .read(audioNoisyProvider)
@@ -280,6 +283,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _lv.levels?.dispose();
     _nextPre.dispose();
     if (_seeThrough) _pres?.controller.uncovering = false;
+    _pres?.controller.withdrawExpand(this);
     _closeOut();
     if (_immersiveApplied ?? false) _restoreSystemUi();
     if (_lock != _OrientationLock.none) _releaseOrientation();
@@ -321,7 +325,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _levelsAfterFrame(fullscreen: false);
       return _miniPlayer(context, pres);
     }
-    if (wasMini) _grow();
+    if (wasMini) {
+      pres?.controller.withdrawExpand(this);
+      _grow();
+    }
 
     // YouTube: fullscreen keeps the system bars away even with the
     // controls shown; the embedded video (portrait, tablet page) keeps

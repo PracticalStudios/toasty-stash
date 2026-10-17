@@ -214,7 +214,7 @@ class MarkerHero extends ConsumerWidget {
     final double? dur = marker.scene.durationSeconds ?? m.sceneDurationSeconds;
     final MetadataRibbon ribbon = MetadataRibbon(
       markers: SceneFormat.ribbonMarkers(<SceneMarkerCard>[m], dur),
-      semanticLabel: l.entityMarkerRibbon(EntityFormat.markerTime(l, m)),
+      semanticLabel: l.entityMarkerRibbon(EntityFormat.markerTimeSpoken(l, m)),
     );
     final TextStyle overlay =
         _overlayText(context, Theme.of(context).textTheme.labelMedium).copyWith(
@@ -234,13 +234,16 @@ class MarkerHero extends ConsumerWidget {
             end: StashTokens.mediaOverlayInset,
             bottom: StashTokens.mediaOverlayBottom,
             start: box.maxWidth / 2,
-            child: Text(
-              EntityFormat.markerTime(l, m),
-              key: const ValueKey<String>('marker-hero-time'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: overlay,
+            child: Spoken(
+              label: EntityFormat.markerTimeSpoken(l, m),
+              child: Text(
+                EntityFormat.markerTime(l, m),
+                key: const ValueKey<String>('marker-hero-time'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: overlay,
+              ),
             ),
           ),
           Center(

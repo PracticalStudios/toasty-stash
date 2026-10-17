@@ -10,11 +10,20 @@ import 'entity_detail_layout.dart';
 
 /// One label / value pair; announced as one node.
 class EntityFact {
-  const EntityFact(this.label, this.value, {this.onTap, this.hint});
+  const EntityFact(
+    this.label,
+    this.value, {
+    this.onTap,
+    this.hint,
+    this.spoken,
+  });
   final String label;
   final String value;
   final VoidCallback? onTap;
   final String? hint;
+
+  /// What a screen reader says for [value] when it differs (D240).
+  final String? spoken;
 }
 
 /// Label / value rows (prototype `.kv`). Labels take a fixed share of the
@@ -42,6 +51,15 @@ class EntityFactList extends StatelessWidget {
     );
   }
 
+  Widget _valueText(EntityFact f, TextStyle value, StashPalette p) {
+    final Widget text = Text(
+      f.value,
+      style: f.onTap == null ? value : value.copyWith(color: p.link),
+    );
+    final String? spoken = f.spoken;
+    return spoken == null ? text : Spoken(label: spoken, child: text);
+  }
+
   Widget _row(EntityFact f, TextStyle label, TextStyle value, StashPalette p) {
     final Widget row = Padding(
       padding: const EdgeInsets.symmetric(vertical: StashTokens.space1),
@@ -55,17 +73,14 @@ class EntityFactList extends StatelessWidget {
           const SizedBox(width: StashTokens.space3),
           Expanded(
             flex: EntityDetailLayout.kvValueFlex,
-            child: Text(
-              f.value,
-              style: f.onTap == null ? value : value.copyWith(color: p.link),
-            ),
+            child: _valueText(f, value, p),
           ),
         ],
       ),
     );
     if (f.onTap != null) {
       return StashPressable(
-        semanticLabel: '${f.label}, ${f.value}',
+        semanticLabel: '${f.label}, ${f.spoken ?? f.value}',
         semanticHint: f.hint,
         isLink: true,
         excludeSemantics: true,
@@ -137,6 +152,11 @@ List<EntityFact> entityKeyFacts(
         EntityFact(
           l.entityCareer,
           EntityFormat.career(l, detail.careerStart, detail.careerEnd) ?? '',
+          spoken: EntityFormat.careerSpoken(
+            l,
+            detail.careerStart,
+            detail.careerEnd,
+          ),
         ),
         EntityFact(l.entityTattoos, detail.tattoos ?? ''),
         EntityFact(l.entityPiercings, detail.piercings ?? ''),

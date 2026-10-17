@@ -1,11 +1,11 @@
 /// The shared tag picker (D93 2 A / 2b B / 3 B / 4 A / 6 C): the editor's
 /// tag field, the card "⋮" Add tag row and the Browse selection bar all
 /// open it. Full page on a phone, side panel on a tablet ([showBrowseSheet]
-/// with [tall]); search as you type (250 ms pause, one page of at most 40
-/// names by name and alias); the item's current tags as chips with ✕; a
-/// "Recent" section (tags this device added lately, stored per server) and
-/// a "Most used" section (the server's own scene-count sort, one page) on
-/// top; no parent path; ticks several and Done saves once.
+/// with [tall]); search as you type (250 ms pause, 40 names at a time, more
+/// as the list is scrolled, by name and alias); the item's current tags as
+/// chips with ✕; a "Recent" section (tags this device added lately, stored
+/// per server) and a "Most used" section (the server's own scene-count sort,
+/// one page) on top; no parent path; ticks several and Done saves once.
 ///
 /// Creating a missing tag asks first with the name editable (3 B) and then
 /// creates it on the server through the existing `EditCreateTag` operation
@@ -38,6 +38,7 @@ import '../state/editor_controller.dart' show EditUndo;
 import 'bulk_edit.dart' show BulkEditResult;
 import 'picker_create.dart';
 import 'picker_layout.dart';
+import 'picker_paging.dart';
 import 'toast_anchor.dart';
 
 part 'tag_picker_parts.dart';
@@ -348,12 +349,17 @@ class _TagPickerBodyState extends ConsumerState<_TagPickerBody> {
 
   final TextEditingController _q = TextEditingController();
   Timer? _debounce;
-  Result<List<EditPick>>? _results;
+  late final PickerPaging _paging = PickerPaging(
+    reader: (String q, int page) async =>
+        const Ok<PickPage>(PickPage(<EditPick>[], hasMore: false)),
+    changed: () => setState(() {}),
+    alive: () => mounted,
+  );
+  Result<List<EditPick>>? get _results => _paging.results;
   List<EditPick> _recent = const <EditPick>[];
   late final List<EditPick> _chosen = <EditPick>[...widget.selected];
   final Map<String, _TagIntent> _intent = <String, _TagIntent>{};
   final Map<String, EditPick> _known = <String, EditPick>{};
-  int _request = 0;
   bool _creating = false;
   bool _saving = false;
 
@@ -380,13 +386,8 @@ class _TagPickerBodyState extends ConsumerState<_TagPickerBody> {
   Future<void> _search(String q) async {
     final EditSource? src = ref.read(editSourceProvider);
     if (src == null) return;
-    final int id = ++_request;
-    final Result<List<EditPick>> r = await src.search(EditEntity.tag, q);
-    if (!mounted || id != _request) return;
-    for (final EditPick p in r.valueOrNull ?? const <EditPick>[]) {
-      _known[p.id] = p;
-    }
-    setState(() => _results = r);
+    _paging.reader = pickPageReader(src, EditEntity.tag);
+    await _paging.search(q);
   }
 
   Future<void> _loadRecent() async {
@@ -632,7 +633,8 @@ class _TagPickerBodyState extends ConsumerState<_TagPickerBody> {
         phase: switch (r) {
           null => 'loading',
           Err<List<EditPick>>() => 'error',
-          Ok<List<EditPick>>() when found.isEmpty => 'empty',
+          Ok<List<EditPick>>() when found.isEmpty && !_paging.hasMore =>
+            'empty',
           Ok<List<EditPick>>() => 'content',
         },
         child: switch (r) {
@@ -648,18 +650,25 @@ class _TagPickerBodyState extends ConsumerState<_TagPickerBody> {
             actionLabel: l.browseRetry,
             onAction: () => _search(_q.text),
           ),
-          Ok<List<EditPick>>() when found.isEmpty => Padding(
-            padding: const EdgeInsets.all(StashTokens.space4),
-            child: Text(
-              l.editPickerNoResults,
-              key: const ValueKey<String>('edit-picker-empty'),
-              style: TextStyle(color: p.textMuted),
+          Ok<List<EditPick>>() when found.isEmpty && !_paging.hasMore =>
+            Padding(
+              padding: const EdgeInsets.all(StashTokens.space4),
+              child: Text(
+                l.editPickerNoResults,
+                key: const ValueKey<String>('edit-picker-empty'),
+                style: TextStyle(color: p.textMuted),
+              ),
             ),
-          ),
           Ok<List<EditPick>>() =>
             inline
-                ? Column(children: _rows(l, q, found, top))
-                : ListView(children: _rows(l, q, found, top)),
+                ? Column(
+                    children: <Widget>[
+                      ..._rows(l, q, found, top),
+                      if (_paging.hasFooter)
+                        PickerMoreRow(paging: _paging, inline: true),
+                    ],
+                  )
+                : _rowList(_rows(l, q, found, top)),
         },
       ),
       footer: DecoratedBox(
@@ -696,6 +705,22 @@ class _TagPickerBodyState extends ConsumerState<_TagPickerBody> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _rowList(List<Widget> rows) {
+    final bool footer = _paging.hasFooter;
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (ScrollStartNotification n) {
+        if (n.depth == 0) _paging.scrollStarted();
+        return false;
+      },
+      child: ListView.builder(
+        itemCount: rows.length + (footer ? 1 : 0),
+        itemBuilder: (BuildContext c, int i) => i < rows.length
+            ? rows[i]
+            : PickerMoreRow(paging: _paging, inline: false),
       ),
     );
   }

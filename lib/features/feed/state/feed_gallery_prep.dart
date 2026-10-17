@@ -57,7 +57,7 @@ final Provider<FeedGalleryGeometry> feedGalleryGeometryProvider =
 /// grid's first page so a tap opens the grid filled: D99 r1 P1-2). The
 /// card computes the same number.
 int feedGalleryReadSize(int gridSize, double width, Size window) => math.max(
-  effectiveBatchSize(gridSize, width),
+  effectiveBatchSize(gridSize, width, window: window),
   resolvedGridSize(gridSize, window),
 );
 
@@ -175,7 +175,7 @@ Future<void> prepareFeedGalleries({
     return;
   }
   if (width == null || width <= 0) return;
-  final int size = effectiveBatchSize(gridSize, width);
+  final int size = effectiveBatchSize(gridSize, width, window: window);
   for (final FeedItem g in galleries) {
     final List<ImageCard>? l = prepared.batch(g.id, sort, size, _countOf(g));
     if (l == null || l.isEmpty) continue;

@@ -57,6 +57,10 @@ const String taskPairsSnapshotName = 'task-pairs';
 /// (`gallery/data/gallery_cover_picker.dart`).
 const String galleryCoversSnapshotName = 'gallery-covers';
 
+/// The Feed's per-server queues of likes and saved-state edits not saved
+/// yet (D242, `features/feed/state/feed_pending_disk.dart`).
+const String feedPendingSnapshotName = 'feed-pending';
+
 /// Every entry a server deleted with its local data loses (D221): all that
 /// can show something of that server's library (cards, ids, folder names,
 /// numbers). A NEW per-server entry goes here unless it can never show
@@ -68,6 +72,7 @@ const List<String> wipedSnapshotNames = <String>[
   taskSendsSnapshotName,
   taskPairsSnapshotName,
   galleryCoversSnapshotName,
+  feedPendingSnapshotName,
 ];
 
 /// The last known rating scale of a server (`app/session/session_providers.dart`).
@@ -88,9 +93,7 @@ const String ratingSystemSnapshotName = 'rating-system';
 ///  - `champ.connection.recent.v1` (`recent_servers.dart`): the addresses
 ///    and names typed on the add-server screen, connection history the
 ///    user removes there, no library data.
-const List<String> keptOnWipeSnapshotNames = <String>[
-  ratingSystemSnapshotName,
-];
+const List<String> keptOnWipeSnapshotNames = <String>[ratingSystemSnapshotName];
 
 final Expando<Set<String>> _wipedServers = Expando<Set<String>>(
   'wiped snapshot servers',
@@ -144,6 +147,82 @@ bool _refused(JsonSnapshotStore store, String serverId) =>
 abstract interface class DeletableJsonSnapshotStore
     implements JsonSnapshotStore {
   Future<void> delete(String name, String serverId);
+}
+
+/// A [JsonSnapshotStore] that can say whether a write, a delete or a read
+/// worked (D242 r1 F1, F5: the Feed's pending queues must not count a
+/// write that failed as done, nor write over a file that could not be
+/// read). Its plain [write], [delete] and [read] stay quiet, as before.
+abstract interface class CheckedJsonSnapshotStore
+    implements DeletableJsonSnapshotStore {
+  /// As [write], but throws when the entry was not written. A write a
+  /// wiped server refuses (D221) is not a failure.
+  Future<void> writeChecked(String name, String serverId, Object json);
+
+  /// As [delete], but throws when the entry is neither deleted nor
+  /// emptied.
+  Future<void> deleteChecked(String name, String serverId);
+
+  /// As [read], but throws when the entry is there and could not be read
+  /// (an I/O error); null when it is missing or damaged.
+  Future<Object?> readChecked(String name, String serverId);
+}
+
+/// As [queueSnapshotWrite], but the returned future fails when [write]
+/// threw (the writes queued after it run either way).
+Future<void> queueSnapshotWriteChecked(
+  JsonSnapshotStore store,
+  String name,
+  String serverId,
+  Future<void> Function() write,
+) => _checked(
+  (Future<void> Function() step) =>
+      queueSnapshotWrite(store, name, serverId, step),
+  write,
+);
+
+/// As [deleteSnapshot], but the returned future fails when the entry may
+/// still be there (a [CheckedJsonSnapshotStore] says so; another store's
+/// delete or emptying throws).
+Future<void> deleteSnapshotChecked(
+  JsonSnapshotStore store,
+  String name,
+  String serverId,
+) => _checked(
+  (Future<void> Function() step) => _queue(store, name, serverId, step),
+  () async {
+    if (store is CheckedJsonSnapshotStore) {
+      await store.deleteChecked(name, serverId);
+    } else if (store is DeletableJsonSnapshotStore) {
+      await store.delete(name, serverId);
+    } else {
+      await _unguarded(
+        store,
+        serverId,
+        () => store.write(name, serverId, const <String, Object?>{}),
+      );
+    }
+  },
+);
+
+/// Runs [step] through [queue] (which swallows errors) and fails the
+/// returned future with [step]'s error, if any.
+Future<void> _checked(
+  Future<void> Function(Future<void> Function()) queue,
+  Future<void> Function() step,
+) async {
+  (Object, StackTrace)? failure;
+  await queue(() async {
+    try {
+      await step();
+    } catch (e, st) {
+      failure = (e, st);
+      rethrow;
+    }
+  });
+  if (failure case (final Object e, final StackTrace st)) {
+    Error.throwWithStackTrace(e, st);
+  }
 }
 
 /// A [JsonSnapshotStore] that can tell whether it still keeps an entry,
@@ -285,7 +364,7 @@ class MemoryJsonSnapshotStore
 /// temporary file first, then renamed, so a killed app never leaves half a
 /// file).
 class FileJsonSnapshotStore
-    implements DeletableJsonSnapshotStore, PresenceJsonSnapshotStore {
+    implements CheckedJsonSnapshotStore, PresenceJsonSnapshotStore {
   FileJsonSnapshotStore(this.directory);
 
   /// Whether the entry's file or its temporary file is on disk.
@@ -308,11 +387,23 @@ class FileJsonSnapshotStore
 
   @override
   Future<Object?> read(String name, String serverId) async {
-    if (snapshotServerWiped(this, serverId)) return null;
     try {
-      final File f = await _file(name, serverId);
-      if (!await f.exists()) return null;
-      final String text = await f.readAsString();
+      return await readChecked(name, serverId);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Throws only when the file is there and its bytes could not be read;
+  /// text that is not UTF-8 or not JSON is damaged: null.
+  @override
+  Future<Object?> readChecked(String name, String serverId) async {
+    if (snapshotServerWiped(this, serverId)) return null;
+    final File f = await _file(name, serverId);
+    if (!await f.exists()) return null;
+    final List<int> bytes = await f.readAsBytes();
+    try {
+      final String text = utf8.decode(bytes);
       return text.length >= decodeOffThreadBytes
           ? await compute(jsonDecode, text)
           : jsonDecode(text);
@@ -324,6 +415,15 @@ class FileJsonSnapshotStore
   @override
   Future<void> delete(String name, String serverId) async {
     try {
+      await deleteChecked(name, serverId);
+    } on Object {
+      // Neither deleted nor emptied: nothing more to do here.
+    }
+  }
+
+  @override
+  Future<void> deleteChecked(String name, String serverId) async {
+    try {
       final File f = await _file(name, serverId);
       if (await f.exists()) await f.delete();
       final File tmp = File('${f.path}.tmp');
@@ -334,28 +434,39 @@ class FileJsonSnapshotStore
       await _unguarded(
         this,
         serverId,
-        () => write(name, serverId, const <String, Object?>{}),
+        () => writeChecked(name, serverId, const <String, Object?>{}),
       );
     }
   }
 
   @override
   Future<void> write(String name, String serverId, Object json) async {
-    if (_refused(this, serverId)) return;
     try {
-      final File f = await _file(name, serverId);
-      await f.parent.create(recursive: true);
-      final File tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(
-        json is EncodedJson ? json.text : jsonEncode(json),
-        flush: true,
-      );
-      await tmp.rename(f.path);
-      // D221: the server was wiped while this write was under way (it
-      // passed the check above first): the file it put back goes again.
-      if (_refused(this, serverId)) await f.delete();
+      await writeChecked(name, serverId, json);
     } on Object {
       // Not kept this time; the next start reads from the server.
+    }
+  }
+
+  @override
+  Future<void> writeChecked(String name, String serverId, Object json) async {
+    if (_refused(this, serverId)) return;
+    final File f = await _file(name, serverId);
+    await f.parent.create(recursive: true);
+    final File tmp = File('${f.path}.tmp');
+    await tmp.writeAsString(
+      json is EncodedJson ? json.text : jsonEncode(json),
+      flush: true,
+    );
+    await tmp.rename(f.path);
+    // D221: the server was wiped while this write was under way (it
+    // passed the check above first): the file it put back goes again.
+    if (_refused(this, serverId)) {
+      try {
+        await f.delete();
+      } on Object {
+        // As before: left for the start sweep (D221).
+      }
     }
   }
 }

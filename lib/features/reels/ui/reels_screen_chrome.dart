@@ -595,6 +595,7 @@ extension _ReelsChrome on _ReelsViewState {
                           filters: s.savedFilters,
                           loading: s.savedFiltersLoading,
                           failure: s.savedFiltersFailure,
+                          reads: s.savedFiltersReads,
                         ),
                         isSavedActive: s.isSavedFilterSelected,
                         savedActive: s.filter.isSaved,

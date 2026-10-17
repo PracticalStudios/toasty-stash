@@ -43,6 +43,13 @@ abstract final class SettingsText {
     _ => l.settingsFailureGeneric,
   };
 
+  /// [appValue] as a screen reader says it: a speed "1.5×" is "1.5 times"
+  /// (D240 Q3 B); every other unit reads as shown.
+  static String appValueSpoken(AppLocalizations l, ValueUnit unit, num value) =>
+      unit == ValueUnit.speed
+      ? l.spokenTimes(_num(l, value))
+      : appValue(l, unit, value);
+
   /// App preference number with its unit.
   static String appValue(AppLocalizations l, ValueUnit unit, num value) {
     final String v = _num(l, value);

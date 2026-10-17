@@ -230,19 +230,6 @@ class FeedRepository {
     'scene_filter': <String, dynamic>{'play_count': _played},
   });
 
-  /// [recentScenePlayPage]'s rows without the total (the call the play
-  /// data tests use).
-  Future<Result<List<FeedServerPlay>>> recentScenePlays(
-    int page,
-    int perPage,
-  ) async {
-    final Result<FeedServerPlayPage> r = await recentScenePlayPage(
-      page,
-      perPage,
-    );
-    return r.map((FeedServerPlayPage p) => p.plays);
-  }
-
   /// Three scalar fields per scene and the total; no generated type (the
   /// selection is a subset of `FeedIndexScenes`, read from the raw answer).
   static final DocumentNode _playsDocument = parseString(

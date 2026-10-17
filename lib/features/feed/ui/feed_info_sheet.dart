@@ -133,6 +133,14 @@ class _SceneInfoState extends State<_SceneInfo> {
         (l.feedInfoAudioCodec, f.audioCodec ?? feedInfoMissing),
         (l.feedInfoModified, _modTime(context, f.modTime)),
       ],
+      spoken: <String, String>{
+        if (formatDimensions(f.width, f.height) != feedInfoMissing)
+          l.feedInfoResolution: SpokenForms.dimensions(
+            l,
+            f.width,
+            f.height,
+          ),
+      },
     );
   }
 }
@@ -172,9 +180,17 @@ class _GalleryInfo extends StatelessWidget {
 
 /// Label / value rows; long values wrap.
 class FeedInfoTable extends StatelessWidget {
-  const FeedInfoTable({super.key, required this.rows});
+  const FeedInfoTable({
+    super.key,
+    required this.rows,
+    this.spoken = const <String, String>{},
+  });
 
   final List<(String, String)> rows;
+
+  /// Screen-reader text per row label, where it differs from the value
+  /// (the "1920 × 1080" size is spoken "1920 by 1080", D240).
+  final Map<String, String> spoken;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +207,13 @@ class FeedInfoTable extends StatelessWidget {
               children: <Widget>[
                 Text(label, style: t.labelMedium?.copyWith(color: p.textMuted)),
                 const SizedBox(height: StashTokens.space1),
-                SelectableText(value, style: t.bodyMedium),
+                if (spoken[label] != null)
+                  Spoken(
+                    label: spoken[label]!,
+                    child: SelectableText(value, style: t.bodyMedium),
+                  )
+                else
+                  SelectableText(value, style: t.bodyMedium),
               ],
             ),
           ),

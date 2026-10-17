@@ -33,14 +33,18 @@ import '../index/feed_index_store.dart';
 import '../index/feed_index_sync.dart';
 import '../index/feed_user_store.dart' show FeedStateUnreadError;
 import 'feed_gallery_prep.dart';
+import 'feed_applied_edits.dart';
 import 'feed_likes.dart';
 import 'feed_pending_queues.dart';
 import 'feed_pipeline.dart';
 import 'feed_settings_sink.dart';
+import 'feed_state_edits.dart';
 import 'feed_providers.dart';
 import 'feed_view_state.dart';
 import '../work/feed_background_build.dart';
 import '../work/feed_background_provider.dart';
+
+export 'feed_state_edits.dart';
 
 part 'feed_controller_actions.dart';
 part 'feed_controller_unverified.dart';
@@ -90,8 +94,15 @@ class FeedController extends Notifier<FeedViewState>
   bool _dirty = false;
   bool _visible = true;
 
+  /// D242 r2: saves held while a take or replay is applied ([_inOneSave]).
+  int _holdSaves = 0;
+  bool _saveHeld = false;
+
   /// The newest like or unlike not saved yet ([_LikeBump], D231).
   final _LikeBump _likeBump = _LikeBump();
+
+  /// A copy of the unread-state log to the device is due (D242).
+  bool _mirrorDue = false;
 
   /// Bumped by a rebuild (server switch): async work of an older run stops.
   int _run = 0;
@@ -314,19 +325,24 @@ class FeedController extends Notifier<FeedViewState>
     _syncLikes();
     // Actions queued while no Feed ran and the read failed (older than
     // anything below): applied on the stored state, or recorded for replay
-    // when this load failed too.
-    _applyQueuedFromElsewhere();
-    final List<(FeedPost, bool)> pending = <(FeedPost, bool)>[..._pendingLikes];
-    _pendingLikes.clear();
-    for (final (FeedPost post, bool add) in pending) {
-      likeFromElsewhere(post, add: add);
-    }
-    final List<(void Function(), ForYouStateEdit?)> edits =
-        <(void Function(), ForYouStateEdit?)>[..._pendingSettings];
-    _pendingSettings.clear();
-    for (final (void Function(), ForYouStateEdit?) edit in edits) {
-      edit.$1();
-    }
+    // when this load failed too. One save for all of them (D242 r2: takes
+    // among them leave the device only once all of it is saved).
+    _inOneSave(() {
+      _applyQueuedFromElsewhere();
+      final List<(FeedPost, bool)> pending = <(FeedPost, bool)>[
+        ..._pendingLikes,
+      ];
+      _pendingLikes.clear();
+      for (final (FeedPost post, bool add) in pending) {
+        likeFromElsewhere(post, add: add);
+      }
+      final List<(void Function(), ForYouStateEdit?)> edits =
+          <(void Function(), ForYouStateEdit?)>[..._pendingSettings];
+      _pendingSettings.clear();
+      for (final (void Function(), ForYouStateEdit?) edit in edits) {
+        edit.$1();
+      }
+    });
 
     // Instant paint before the engine is ready (smart, no search/filters).
     bool painted = false;
@@ -689,13 +705,13 @@ class FeedController extends Notifier<FeedViewState>
   @override
   void resetFromElsewhere() => _whenLoaded(
     () => resetAllPreferences(fromElsewhere: true),
-    stateEdit: resetAll,
+    stateEdit: feedResetEdit(tagged: false),
   );
 
   @override
   void unhideAllFromElsewhere() => _whenLoaded(
     () => unhideAll(fromElsewhere: true),
-    stateEdit: feedUnhideAllEdit,
+    stateEdit: feedUnhideAllStateEdit(tagged: false),
   );
 
   // --------------------------- More / Less, Never show (D76-D77)
@@ -706,6 +722,13 @@ class FeedController extends Notifier<FeedViewState>
   @override
   void editFromElsewhere(ForYouStateEdit edit) =>
       _whenLoaded(() => applyStateEdit(edit), stateEdit: edit);
+
+  @override
+  void editsFromElsewhere(List<ForYouStateEdit> edits) => _inOneSave(() {
+    for (final ForYouStateEdit e in edits) {
+      editFromElsewhere(e);
+    }
+  });
 
   void _whenLoaded(void Function() edit, {ForYouStateEdit? stateEdit}) {
     if (_stateLoaded) {

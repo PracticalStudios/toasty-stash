@@ -1,20 +1,28 @@
 part of 'player_screen.dart';
 
 /// Player screen: opening the scene in the player service, choosing the
-/// stream, the sprite scrubber, play accounting and player events.
+/// stream, the sprite scrubber, play accounting and player events (the
+/// accounting run starts in `_startAccounting`, player_screen_handoff.dart).
 extension _PlayerScreenService on _PlayerScreenState {
   /// Closing (dispose): saves the play time, then releases the player.
   void _closeOut() {
+    _openScreens.remove(this);
+    _stopWaitingShared();
     final PlayerService? svc = _service;
     svc?.state.removeListener(_onSnapshot);
     final PlayAccountingRun? run = _run;
     _run = null;
     final int position = svc?.state.value.position.inMilliseconds ?? -1;
     // After this frame: the save updates providers, which is not allowed
-    // while the tree is being torn down.
+    // while the tree is being torn down. A page under this one that plays
+    // the same player on takes the run back instead ([_handBackRun]).
     final Future<void> saved = run == null
         ? Future<void>.value()
-        : Future<Set<String>>.microtask(() => run.closeAt(position));
+        : Future<Set<String>>.microtask(
+            () => _handBackRun(run, svc)
+                ? Future<Set<String>>.value(const <String>{})
+                : run.closeAt(position),
+          );
     // After the last write: refresh scene pages still open below, so the
     // resume point they show is the new one (kept on screen meanwhile).
     unawaited(saved.then((_) => _refreshSavedScenes()));
@@ -68,6 +76,7 @@ extension _PlayerScreenService on _PlayerScreenState {
     // Up next is For you for the scene the player opened with (D45.5).
     ref.read(upNextFeedProvider(_upNextKey).notifier).start(detail.card);
     if (_serviceId != _sceneId) {
+      _stopWaitingShared();
       final PlayerService? old = _service;
       final String? oldId = _serviceId;
       old?.state.removeListener(_onSnapshot);
@@ -99,8 +108,14 @@ extension _PlayerScreenService on _PlayerScreenState {
       _failureSub = svc.failures.listen(_onFailure);
       _alignSpeedAndLoop(svc, lease);
       _applyVolume(svc);
-      // D194: the Feed pager keeps it warm for a swipe back.
-      if (old != null && oldId != null) _letGo(lease, old, oldId, oldLive);
+      if (old != null && oldId != null) {
+        // Another page still holds the old scene's player (a page below
+        // on it): it is covered by this one, so it does not play on
+        // unseen, and that page does not start it when its wait ends.
+        if (lease.holders(oldId) > 1) _pauseUnderneath(old);
+        // D194: the Feed pager keeps it warm for a swipe back.
+        _letGo(lease, old, oldId, oldLive);
+      }
     }
     if (_live.player != null && identical(_live.player!.service, _service)) {
       // The Feed card's player plays on (D71.5).
@@ -111,6 +126,8 @@ extension _PlayerScreenService on _PlayerScreenState {
     if (re == null && _continueShared(lease, detail)) return; // Docked copy.
     // The resume prompt still showing keeps waiting for its answer.
     if (re != null && _resumeAsk != null) return;
+    // A lost player: a newer page on the scene opens it (one open).
+    if (re != null && _joinNewerReopen(detail)) return;
     final Duration? start = re?.at ?? _startFor(detail);
     _askResumeNow = false;
     if (start == null) {
@@ -246,31 +263,6 @@ extension _PlayerScreenService on _PlayerScreenState {
     }
   }
 
-  void _startAccounting(SceneDetail d) {
-    if (_run != null && _run!.sceneId == d.card.id) return;
-    _run?.release();
-    final PlayerService svc = _service!;
-    final PlayAccountingPolicy? policy = ref
-        .read(playAccountingPolicyProvider)
-        .value;
-    _run = PlayAccountingRun(
-      sceneId: d.card.id,
-      durationSeconds: d.card.durationSeconds,
-      config: policy?.config ?? const PlayAccountingConfig(),
-      now: ref.read(playAccountingClockProvider),
-      // The page's player for the scene: a reopen (`_openWhenReady`)
-      // replaces it, and the run goes on with the new one.
-      position: () => ((_serviceId == d.card.id ? _service : null) ?? svc)
-          .state
-          .value
-          .position
-          .inMilliseconds,
-      sender: _sender,
-      serverId: ref.read(playbackServerIdProvider),
-      onSaved: _savedScenes.addAll,
-    );
-  }
-
   /// The video's shape (width / height) the mini player window is drawn
   /// with (D98.6), seeded from the scene's file metadata (D119.3) so the
   /// window has the right shape from its first frame and never has to
@@ -332,7 +324,8 @@ extension _PlayerScreenService on _PlayerScreenState {
       // lease (`_openWhenReady`), playing if it played; the loading look
       // stays meanwhile, with no controls and no retry of its own.
       if (before.status == PlayerStatus.disposed) return;
-      _choice.lostPlaying = before.playing || _scrubWasPlaying;
+      _choice.lostPlaying =
+          before.playing || _scrubWasPlaying || _takeSharedIntent();
       _run?.onPlaying(false);
       if (mounted) _rebuild(() => _dropScrubUnlessReady(s.status));
       return;

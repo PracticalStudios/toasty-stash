@@ -247,7 +247,11 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell>
                     // D91 P3: each strip grows in and shrinks away, the page
                     // slides with it.
                     auth: authFailure != null
-                        ? _AuthBanner(proxy: authFailure is ProxyFailure)
+                        ? _AuthBanner(
+                            proxy: authFailure is ProxyFailure,
+                            certificate:
+                                authFailure is CertificateChangedFailure,
+                          )
                         : null,
                     version: unsupported != null
                         ? _VersionBanner(unsupported: unsupported)
@@ -281,10 +285,14 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell>
 /// The active server rejected the saved sign-in mid-session (E13): a
 /// strip with the one recovery, "Edit server".
 class _AuthBanner extends ConsumerStatefulWidget {
-  const _AuthBanner({this.proxy = false});
+  const _AuthBanner({this.proxy = false, this.certificate = false});
 
   /// A reverse proxy refused, not Stash (D115).
   final bool proxy;
+
+  /// The server's certificate changed (D246 Q5 A): Review certificate
+  /// opens the certificate step with the new fingerprint.
+  final bool certificate;
 
   @override
   ConsumerState<_AuthBanner> createState() => _AuthBannerState();
@@ -303,9 +311,12 @@ class _AuthBannerState extends ConsumerState<_AuthBanner> {
   @override
   Widget build(BuildContext context) {
     final bool proxy = widget.proxy;
+    final bool certificate = widget.certificate;
     final AppLocalizations l = AppLocalizations.of(context);
     final StashPalette p = StashPalette.of(context);
-    final bool unread = ref.watch(credentialsUnreadProvider);
+    // A changed certificate is the real cause (D223), before an unread
+    // sign-in.
+    final bool unread = !certificate && ref.watch(credentialsUnreadProvider);
     return Semantics(
       key: AdaptiveShell.authBannerKey,
       container: true,
@@ -329,7 +340,9 @@ class _AuthBannerState extends ConsumerState<_AuthBanner> {
               const SizedBox(width: StashTokens.space2),
               Expanded(
                 child: Text(
-                  unread
+                  certificate
+                      ? l.certificateChangedTitle
+                      : unread
                       ? l.credentialsUnreadBanner
                       : proxy
                       ? l.shellProxyBanner
@@ -338,10 +351,19 @@ class _AuthBannerState extends ConsumerState<_AuthBanner> {
                 ),
               ),
               StashButton(
-                label: unread ? l.credentialsUnreadRetry : l.authRecoveryAction,
+                label: certificate
+                    ? l.certificateChangedAction
+                    : unread
+                    ? l.credentialsUnreadRetry
+                    : l.authRecoveryAction,
                 onPressed: unread
                     ? (_retrying ? null : _retry)
-                    : () => openEditActiveServer(context, ref, proxy: proxy),
+                    : () => openEditActiveServer(
+                        context,
+                        ref,
+                        proxy: proxy,
+                        certificate: certificate,
+                      ),
                 size: StashButtonSize.small,
                 variant: StashButtonVariant.text,
               ),

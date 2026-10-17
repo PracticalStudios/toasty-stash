@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
+import '../../core/empty_value.dart';
 
 /// Decimal rating (Stash rating system "decimal": 0.0–10.0 in 0.1 steps
 /// on the 0–100 `rating100` scale, the web UI's number field).
@@ -35,9 +36,9 @@ class RatingDecimal extends StatelessWidget {
   /// Colour of the number; the palette's primary text by default.
   final Color? numberColor;
 
-  /// "7.5", or "–" for no rating.
+  /// "7.5", or "None" for no rating.
   static String text(int rating100) =>
-      rating100 <= 0 ? '–' : (rating100 / 10).toStringAsFixed(1);
+      rating100 <= 0 ? emptyValueText : (rating100 / 10).toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {

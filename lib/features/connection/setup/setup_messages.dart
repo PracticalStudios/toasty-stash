@@ -9,48 +9,53 @@ String supportedStashRange(AppLocalizations l) =>
     l.connectionSupportedRange(kMinimumStashVersion, kSupportedStashVersion);
 
 /// The plain-words message for [problem], shown inline on its step.
-String setupProblemText(
-  AppLocalizations l,
-  SetupProblem problem,
-) => switch (problem) {
-  AddressProblem(:final problem) => addressProblemText(l, problem),
-  CleanAddressProblem(:final rejected) => cleanProblemText(l, rejected),
-  NothingAnsweredProblem(:final failure) => connectionFailureText(l, failure),
-  NotStashProblem(:final host, :final router) =>
-    router ? l.landingStatusNotStashRouter(host) : l.landingStatusNotStashPort,
-  SslRequiredProblem() => l.setupSslRequired,
-  UnsupportedVersionProblem(:final serverVersion, tooOld: true) =>
-    l.connectionServerTooOld(
-      serverVersion ?? l.connectionUnknownVersion,
-      kMinimumStashVersion,
-    ),
-  UnsupportedVersionProblem(:final serverVersion) =>
-    l.connectionResultUnsupportedBody(
-      serverVersion ?? l.connectionUnknownVersion,
-      supportedStashRange(l),
-    ),
-  ConnectionProblem(:final failure) => connectionFailureText(l, failure),
-  ProxyProblem(:final failure) => proxyFailureText(l, failure),
-  CertificateDeclinedProblem() => l.setupCertificateDeclined,
-  CleartextBlockedProblem() => l.connectionUnencryptedBlocked,
-  CredentialsMissingProblem() => l.setupCredentialsMissing,
-  CredentialsRejectedProblem() => l.connectionResultAuthRejectedBody,
-  SaveProblem() => l.connectionSaveFailed,
-  ServerOfflineProblem() => l.serverSetupOffline,
-  ServerSetupFailedProblem(:final failure) => l.serverSetupFailed(
-    serverFailureText(l, failure),
-  ),
-  MigrationFailedProblem(:final message, :final failure) =>
-    message != null && message.isNotEmpty
-        ? l.serverMigrateFailed(message)
-        : failure != null
-        ? l.serverMigrateFailed(serverFailureText(l, failure))
-        : l.serverMigrateFailedUnknown,
-  FFmpegDownloadProblem() => l.serverSetupFFmpegFailed,
-  LibraryFolderDuplicateProblem(:final path) => l.serverSetupFolderDuplicate(
-    path,
-  ),
-};
+String setupProblemText(AppLocalizations l, SetupProblem problem) =>
+    switch (problem) {
+      AddressProblem(:final problem) => addressProblemText(l, problem),
+      CleanAddressProblem(:final rejected) => cleanProblemText(l, rejected),
+      NothingAnsweredProblem(:final failure) => connectionFailureText(
+        l,
+        failure,
+      ),
+      NotStashProblem(:final host, :final router, :final noStashAtRoot) =>
+        router
+            ? l.landingStatusNotStashRouter(host)
+            : noStashAtRoot
+            ? l.setupStashNotFoundFolder
+            : l.landingStatusNotStashPort,
+      SslRequiredProblem(:final redirectTo) =>
+        redirectTo != null ? l.setupRedirectsHttpsTitle : l.setupSslRequired,
+      UnsupportedVersionProblem(:final serverVersion, tooOld: true) =>
+        l.connectionServerTooOld(
+          serverVersion ?? l.connectionUnknownVersion,
+          kMinimumStashVersion,
+        ),
+      UnsupportedVersionProblem(:final serverVersion) =>
+        l.connectionResultUnsupportedBody(
+          serverVersion ?? l.connectionUnknownVersion,
+          supportedStashRange(l),
+        ),
+      ConnectionProblem(:final failure) => connectionFailureText(l, failure),
+      ProxyProblem(:final failure) => proxyFailureText(l, failure),
+      CertificateDeclinedProblem() => l.setupCertificateDeclined,
+      CleartextBlockedProblem() => l.connectionUnencryptedBlocked,
+      CredentialsMissingProblem() => l.setupCredentialsMissing,
+      CredentialsRejectedProblem() => l.connectionResultAuthRejectedBody,
+      SaveProblem() => l.connectionSaveFailed,
+      ServerOfflineProblem() => l.serverSetupOffline,
+      ServerSetupFailedProblem(:final failure) => l.serverSetupFailed(
+        serverFailureText(l, failure),
+      ),
+      MigrationFailedProblem(:final message, :final failure) =>
+        message != null && message.isNotEmpty
+            ? l.serverMigrateFailed(message)
+            : failure != null
+            ? l.serverMigrateFailed(serverFailureText(l, failure))
+            : l.serverMigrateFailedUnknown,
+      FFmpegDownloadProblem() => l.serverSetupFFmpegFailed,
+      LibraryFolderDuplicateProblem(:final path) =>
+        l.serverSetupFolderDuplicate(path),
+    };
 
 /// A server-side failure of the setup or migration: the server's own words
 /// when it gave a reason, else the plain connection text.
@@ -85,7 +90,8 @@ String cleanWarningText(AppLocalizations l, CleanWarning w) => switch (w) {
 
 /// Who refused and what to change, for a reverse proxy's refusal (D115).
 String proxyFailureText(AppLocalizations l, ProxyFailure f) => switch (f.kind) {
-  ProxyRefusal.signIn => l.proxyErrorSignIn,
+  ProxyRefusal.signIn =>
+    f.signInRejected ? l.proxyErrorSignInRejected : l.proxyErrorSignIn,
   ProxyRefusal.refused => l.proxyErrorRefused(f.status ?? 401),
   ProxyRefusal.blocked => l.proxyErrorBlocked(f.status ?? 403),
   ProxyRefusal.loginPage => l.proxyErrorLoginPage(f.loginHost ?? ''),

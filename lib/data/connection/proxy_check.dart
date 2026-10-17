@@ -31,7 +31,8 @@ const String _oneSceneQuery =
     'query ProxyReachScene { findScenes(filter: {per_page: 1}) '
     '{ scenes { paths { screenshot } } } }';
 
-/// After a connection through a proxy worked: fetches one thumbnail and
+/// After a connection worked (D246 Q4: on every setup, with or without a
+/// proxy or Advanced values): fetches one thumbnail and
 /// opens the live-updates socket with the same headers, so a proxy that
 /// lets only `/graphql` through is caught while the user is still on the
 /// setup screen. Read-only: one `findScenes` (1 scene), one image GET

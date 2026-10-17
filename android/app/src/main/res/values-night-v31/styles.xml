@@ -9,6 +9,7 @@
         <item name="android:windowSplashScreenAnimationDuration">1000</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- Splash charcoal, not the theme default (black/white): the window shows this between the system splash and Flutter's first frame. -->
+        <item name="android:windowBackground">@color/toasty_splash_background</item>
     </style>
 </resources>

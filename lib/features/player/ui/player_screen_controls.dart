@@ -30,7 +30,9 @@ extension _PlayerScreenControls on _PlayerScreenState {
     _pagerOffer(id); // D194: the pager's warm player, when it has one.
     final PlayAccountingRun? run = _run;
     _run = null;
-    if (run != null) {
+    // A page below on the same player (a reopen over a reopened page)
+    // goes on with the watch: it takes the run back, as on a close.
+    if (run != null && !_handBackRun(run, _service)) {
       if (saveCurrent) {
         unawaited(
           run.closeAt(_service?.state.value.position.inMilliseconds ?? -1),
@@ -55,6 +57,11 @@ extension _PlayerScreenControls on _PlayerScreenState {
       _oCount = null;
       _scrub = null;
     });
+    // D241: docked, the mini player now plays [id] (Next, autoplay, a
+    // picked Up next row): a list opening [id] grows it back, one opening
+    // the scene it left opens that scene anew. Belt and braces: the mini
+    // window's rebuild after the scene change sets it as well.
+    if (_isMini) _pres?.controller.playing(id);
     _choice.retry?.cancel();
     _choice.retry = null;
     _choice.retries = 0;

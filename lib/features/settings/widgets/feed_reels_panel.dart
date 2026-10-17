@@ -141,13 +141,9 @@ class _FeedGroupState extends ConsumerState<_FeedGroup> {
             key: const ValueKey<String>('settings-feed-grid'),
             enabled: ready,
             title: Text(SettingsStrings.fieldLabel(l, 'feedGridSize')),
-            // D99 r1 P2-4: "By device" (6 on phones, 9 on tablets) or the
-            // size picked.
+            // The size in use: the one picked, or the device default.
             trailing: Text(
-              feedGridSizes.contains(s.gridSize)
-                  ? '${s.gridSize}'
-                  : '${l.feedGridSizeByDevice} · '
-                        '${resolvedGridSize(s.gridSize, MediaQuery.sizeOf(context))}',
+              '${resolvedGridSize(s.gridSize, MediaQuery.sizeOf(context))}',
               style: TextStyle(color: accent),
             ),
             onTap: () async {
@@ -156,10 +152,12 @@ class _FeedGroupState extends ConsumerState<_FeedGroup> {
                 builder: (BuildContext c) => ChoiceDialog<int>(
                   title: SettingsStrings.fieldLabel(l, 'feedGridSize'),
                   options: <(int, String)>[
-                    (0, l.feedGridSizeByDevice),
                     for (final int g in feedGridSizes) (g, '$g'),
                   ],
-                  selected: feedGridSizes.contains(s.gridSize) ? s.gridSize : 0,
+                  selected: resolvedGridSize(
+                    s.gridSize,
+                    MediaQuery.sizeOf(context),
+                  ),
                 ),
               );
               if (g != null && g != s.gridSize) {

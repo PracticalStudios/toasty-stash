@@ -124,6 +124,7 @@ class _OverlayView {
       s.savedFilters,
       s.savedFiltersLoading,
       s.savedFiltersFailure,
+      s.savedFiltersReads,
       s.pins,
       s.filter.savedFilterId,
       s.loop,

@@ -272,10 +272,14 @@ class _Pill extends StatelessWidget {
     required this.label,
     required this.semanticLabel,
     required this.onTap,
+    this.descending,
   });
 
   final IconData icon;
   final String label;
+
+  /// Sort direction shown as an arrow icon after the label (null: none).
+  final bool? descending;
   final String semanticLabel;
   final VoidCallback onTap;
 
@@ -285,18 +289,24 @@ class _Pill extends StatelessWidget {
   static const double _padEnd = 9;
   static const double _gap = 5;
   static const double _maxWidth = 128;
+  static const double _arrowSize = 12;
 
   static TextStyle? _labelStyle(BuildContext context) =>
       Theme.of(context).textTheme.labelSmall
           ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600);
 
   /// The pill's width showing [label] whole (at most [_maxWidth]).
-  static double naturalWidth(BuildContext context, String label) {
+  static double naturalWidth(
+    BuildContext context,
+    String label, {
+    bool hasDirection = false,
+  }) {
     final double w =
         _padStart +
         StashTokens.iconSm +
         _gap +
         _textWidth(context, label, _labelStyle(context)) +
+        (hasDirection ? _arrowSize + 2 : 0) +
         _gap +
         StashTokens.iconXs +
         _padEnd;
@@ -346,6 +356,22 @@ class _Pill extends StatelessWidget {
                         style: _labelStyle(context),
                       ),
                     ),
+                    if (descending != null) ...<Widget>[
+                      const SizedBox(width: 2),
+                      // Decorative (D240): the pill label already names the
+                      // direction, so speech skips the arrow.
+                      ExcludeSemantics(
+                        child: Icon(
+                          descending!
+                              ? Icons.arrow_downward
+                              : Icons.arrow_upward,
+                          key: ValueKey<String>(
+                            descending! ? 'sort-arrow-desc' : 'sort-arrow-asc',
+                          ),
+                          size: _arrowSize,
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: _gap),
                     Icon(
                       Icons.expand_more_rounded,

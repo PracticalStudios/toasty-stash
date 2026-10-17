@@ -85,7 +85,10 @@ FeedPost feedLikePostOfGallery(String id) =>
     FeedPost(type: FeedItemType.gallery, id: id);
 
 class FeedLikes extends Notifier<Set<String>> {
-  Future<void> _chain = Future<void>.value();
+  /// One chain per server: a slow read of one server never delays another
+  /// server's loads, writes or [idle] (the order is kept within a server).
+  final Map<String, Future<void>> _chains = <String, Future<void>>{};
+  Future<void> _chainOf(String sid) => _chains[sid] ?? Future<void>.value();
   bool _adopted = false;
   int _run = 0;
 
@@ -108,7 +111,7 @@ class FeedLikes extends Notifier<Set<String>> {
     };
     final String sid = _serverId;
     if (store != null && _isStoreOf(store, sid)) {
-      _chain = _chain.then((_) => _load(run, store, sid));
+      _chains[sid] = _chainOf(sid).then((_) => _load(run, store, sid));
     }
     final Set<String> keep = _shownServer == sid ? _shown : const <String>{};
     _shownServer = sid;
@@ -124,6 +127,10 @@ class FeedLikes extends Notifier<Set<String>> {
   String get _serverId => ref.read(activeServerProvider)?.id ?? '';
 
   Future<void> _load(int run, FeedIndexStore store, String sid) async {
+    // D242: the server's queue kept on the device is read back now (its
+    // retry starts once anything comes back), whatever this read gives.
+    if (!ref.mounted) return; // a load chained before this one disposed it
+    final Future<void> queued = ref.read(feedPendingQueuesProvider).ready(sid);
     String? json;
     bool readOk = true;
     try {
@@ -137,6 +144,11 @@ class FeedLikes extends Notifier<Set<String>> {
     if (!readOk) return;
     final FeedAlgorithmState s = decodeState(json);
     final FeedPendingQueues queues = ref.read(feedPendingQueuesProvider);
+    // D242: the queue kept on the device is read back first.
+    if (!queues.isReady(sid)) {
+      await queued;
+      if (!ref.mounted || run != _run || _adopted) return;
+    }
     // A running Feed owns the saved state and takes the queue itself.
     if (ref.read(feedLikeSinkProvider).sink != null) {
       state = s.likedItems.toSet();
@@ -158,7 +170,7 @@ class FeedLikes extends Notifier<Set<String>> {
   }
 
   /// Completes once every load and write queued so far has finished.
-  Future<void> get idle => _chain;
+  Future<void> get idle => _chainOf(_serverId);
 
   /// The running Feed controller's list (it owns the saved state).
   void adopt(Iterable<String> liked) {
@@ -201,6 +213,7 @@ class FeedLikes extends Notifier<Set<String>> {
           ref.read(feedIndexStoreProvider.future),
           feedLikeEdit(post, add: liked),
         );
-    _chain = _chain.then((_) => done);
+    final String sid = _serverId;
+    _chains[sid] = _chainOf(sid).then((_) => done);
   }
 }

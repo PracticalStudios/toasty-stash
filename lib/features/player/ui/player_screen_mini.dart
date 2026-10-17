@@ -20,8 +20,11 @@ part of 'player_screen.dart';
 ///   tap or its expand button grows it back into the full player. Covered by another full-screen page it pauses, and
 ///   plays again when uncovered.
 extension _PlayerScreenMini on _PlayerScreenState {
-  /// A Feed tap's fullscreen never docks (D66.10).
-  bool get _canDock => !_feedFull && (_pres?.canDock ?? false);
+  /// A Feed tap's fullscreen never docks (D66.10), nor a page with another
+  /// player page on the same player ([_playerOnAnotherPage]): it closes,
+  /// and that page plays on.
+  bool get _canDock =>
+      !_feedFull && (_pres?.canDock ?? false) && !_playerOnAnotherPage;
 
   bool get _isMini => _pres?.mini ?? false;
 
@@ -281,6 +284,12 @@ extension _PlayerScreenMini on _PlayerScreenState {
     // in), once, then they hide as after a tap.
     final bool landing = _landingControls;
     _landingControls = false;
+    // D241: a list opening the scene this window plays now grows it
+    // back; the controller knows that scene (kept in step on every scene
+    // change, [_switchTo], and here for the window's first build).
+    pres.controller
+      ..playing(_sceneId)
+      ..offerExpand(this, () => _expandFromList(pres));
     return MiniPlayerWindow(
       showControlsOnStart: landing,
       waitingForChoice: _resumeAsk != null,
@@ -312,8 +321,25 @@ extension _PlayerScreenMini on _PlayerScreenState {
   void _expand(PlayerPresentation pres) {
     final String id = _sceneId;
     _markPictureShowing();
+    pres.controller.withdrawExpand(this);
     pres.controller.expand(id);
     GoRouter.of(context).push(AppRoutes.playerScene(id));
+  }
+
+  /// D241: the docked scene was opened again from a list, card or link
+  /// ([MiniPlayerController.expandIfShowing]): the same expand as the
+  /// window's own button. A page covering the window (search, a sheet
+  /// route) paused it ([_followCover]); that pause was ours, so the video
+  /// plays on as it did before the cover. False when this screen is not
+  /// the mini player on screen now (the caller opens the scene as usual).
+  bool _expandFromList(PlayerPresentation pres) {
+    if (!mounted || _disposed || !_isMini) return false;
+    if (_coverPaused) {
+      _coverPaused = false;
+      unawaited(_service?.play());
+    }
+    _expand(pres);
+    return true;
   }
 
   /// The video is moving between the full and the mini player with its

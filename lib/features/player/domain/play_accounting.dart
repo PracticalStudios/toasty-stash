@@ -196,7 +196,11 @@ class PlayActivityTracker {
     required this.config,
     required this.now,
     required this.currentPosition,
-  }) : _timestamp = now();
+    int carriedPlayMs = 0,
+    bool playCounted = false,
+  }) : _timestamp = now(),
+       _totalPlayMs = carriedPlayMs > 0 ? carriedPlayMs : 0,
+       _incrementedPlayCount = playCounted;
 
   final String sceneId;
 
@@ -211,10 +215,15 @@ class PlayActivityTracker {
   final PositionMs currentPosition;
 
   int _timestamp;
-  int _totalPlayMs = 0;
+
+  /// Starts at the carried playing time and play count of an earlier
+  /// tracker on the same continuous watch ([carriedPlayMs], [playCounted]:
+  /// a player screen that took over the docked copy's running player), so
+  /// one watch counts one play; a new watch starts at 0 and not counted.
+  int _totalPlayMs;
   int _currentChunkMs = 0;
   bool _isPlaying = false;
-  bool _incrementedPlayCount = false;
+  bool _incrementedPlayCount;
   bool _released = false;
 
   /// Playing time counted toward the play count, in milliseconds.

@@ -5,8 +5,8 @@
 //  - a one-shot timer every [FeedQueueRetry.every] while the active server
 //    has anything queued, at most [FeedQueueRetry.maxTries] times in a row
 //    (counted again once the queue was emptied, or the app comes back);
-//  - a try when the app is paused (it may be closed next: the queues live in
-//    memory only) and when it is resumed.
+//  - a try when the app is paused (it may be closed next; the queues are
+//    kept on the device too, D242) and when it is resumed.
 // Nothing runs while the queues are empty: no timer, no lifecycle listener.
 import 'dart:async';
 
@@ -101,18 +101,25 @@ class FeedQueueRetry {
   Future<void> drain() async {
     if (_disposed || _draining) return;
     final String sid = _server;
-    if (sid.isEmpty || !_queues.hasAny(sid)) {
+    if (sid.isEmpty || (_queues.isReady(sid) && !_queues.hasAny(sid))) {
       _tries = 0;
       return;
     }
     _draining = true;
     try {
+      // D242: what was kept on the device goes first (older).
+      if (!_queues.isReady(sid)) {
+        await _queues.ready(sid);
+        if (_disposed || sid != _server || !_queues.hasAny(sid)) {
+          _tries = 0;
+          return;
+        }
+      }
       final FeedLikeSink? likes = _ref.read(feedLikeSinkProvider).sink;
       final ForYouStateSink? edits = _ref.read(forYouStateSinkProvider).sink;
       if (likes != null && edits != null) {
-        for (final ForYouStateEdit e in _queues.takeEdits(sid)) {
-          edits.editFromElsewhere(e);
-        }
+        // Held for the Feed: off the device once one save has them all.
+        edits.editsFromElsewhere(_queues.takeEdits(sid, holder: edits));
       } else {
         await _ref
             .read(forYouStateWriterProvider)

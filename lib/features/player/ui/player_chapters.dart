@@ -104,12 +104,13 @@ class ChapterRow extends ConsumerWidget {
     final TextTheme t = Theme.of(context).textTheme;
     final String title = marker.displayTitle;
     final String time = SceneFormat.markerTime(l, marker);
+    final String spokenTime = SceneFormat.markerTimeSpoken(l, marker);
     final Color ink = current ? p.action : p.textPrimary;
     return StashPressable(
       onTap: onTap,
       semanticLabel: current
-          ? '$title, $time, ${l.playerNowPlaying}'
-          : '$title, $time',
+          ? '$title, $spokenTime, ${l.playerNowPlaying}'
+          : '$title, $spokenTime',
       selected: current,
       excludeSemantics: true,
       borderRadius: BorderRadius.zero,

@@ -48,6 +48,7 @@ class ConnectAddressPage extends ConsumerStatefulWidget {
     this.problem,
     this.onUseHttps,
     this.editing = false,
+    this.firstRun = false,
     this.keyboardOpen = false,
     this.connecting = false,
     this.connectingAddress,
@@ -77,6 +78,9 @@ class ConnectAddressPage extends ConsumerStatefulWidget {
 
   /// Editing a saved server: no first-run intro.
   final bool editing;
+
+  /// No saved server yet (D246 Q1 A): the only place the proxy hint shows.
+  final bool firstRun;
 
   /// The on-screen keyboard is up (read above the Scaffold, which hides
   /// the inset from its body): quick keys and the compact header.
@@ -588,6 +592,27 @@ class _ConnectAddressPageState extends ConsumerState<ConnectAddressPage> {
               label: l.landingMoreOptions,
               icon: Icons.tune_rounded,
               onPressed: () => unawaited(_more()),
+            ),
+          ),
+        // D246 Q1 A (amends D157 Q1): first run only (no saved server;
+        // not on Add server from the server list), one grey line saying
+        // where the proxy settings are, until Advanced is on the page.
+        if (!widget.connecting &&
+            !keyboard &&
+            !widget.editing &&
+            widget.firstRun &&
+            widget.advancedBuilder != null &&
+            !(_advancedOpen || widget.forceOpenAdvanced))
+          Padding(
+            key: const ValueKey<String>('landing-proxy-hint'),
+            padding: const EdgeInsetsDirectional.only(
+              // Lines up with the More options icon.
+              start: StashTokens.space2,
+            ),
+            child: Text(
+              l.landingProxyHint,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: StashPalette.of(context).textMuted),
             ),
           ),
         if (widget.advancedBuilder != null &&

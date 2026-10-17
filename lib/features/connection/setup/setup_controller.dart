@@ -226,6 +226,14 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
         _remember(address, name);
         await _check();
         return;
+      // D246 Q2: plain http that redirects to https on the same host;
+      // the address step offers Switch to HTTPS with the target.
+      case ProbeNotStash(:final address, result: final ConnectionSslRequired r)
+          when r.redirectTo != null:
+        _select(address, name);
+        _remember(address, name);
+        _apply(r, fromCredentials: false, token: token);
+        return;
       case ProbeNotStash(:final address, result: ConnectionSslRequired())
           when candidates.length == 1:
         // A typed http:// address that only speaks https: the address
@@ -267,6 +275,13 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
       problem = NotStashProblem(
         clean.host,
         router: RegExp(r'^\d+\.\d+\.\d+\.1$').hasMatch(clean.host),
+        noStashAtRoot: switch (outcome) {
+          ProbeNotStash(
+            result: ConnectionError(failure: StashNotFoundAtRootFailure()),
+          ) =>
+            true,
+          _ => false,
+        },
       );
     }
     _goTo(SetupStep.address, problem: problem);
@@ -415,11 +430,24 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
     await _check();
   }
 
-  /// Switches the address to `https://` and checks again.
+  /// Switches the address to `https://` and checks again: to the address
+  /// the server redirected to when it did (D246 Q2), else the same one
+  /// over https.
   Future<void> useHttps() async {
     final ServerAddress? address = state.address;
     if (address == null || _busy) return;
-    final ServerAddress secure = address.withHttps();
+    final ServerAddress? redirect = switch (state.problem) {
+      SslRequiredProblem(:final redirectTo) => redirectTo,
+      _ => null,
+    };
+    final ServerAddress secure = redirect ?? address.withHttps();
+    // A key typed here goes no further than the same host and port; a
+    // redirect to another port asks for it again (R5-I1).
+    if (secure.hostPart != address.hostPart ||
+        secure.base.port != address.withHttps().base.port) {
+      _keyEntered = false;
+      _enteredKey = null;
+    }
     state = SetupState(
       history: state.history,
       forward: state.forward,
@@ -658,7 +686,7 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
         unawaited(_afterConnected(result, token));
       // A proxy's refusal is fixed under Advanced, on the address step.
       case ConnectionError(failure: final ProxyFailure failure):
-        _goTo(SetupStep.address, problem: ProxyProblem(failure));
+        _goTo(SetupStep.address, problem: _proxyProblem(failure));
       case ConnectionAuthRequired(:final credentialsRejected):
         _goTo(
           SetupStep.credentials,
@@ -666,8 +694,11 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
               ? const CredentialsRejectedProblem()
               : null,
         );
-      case ConnectionSslRequired():
-        _goTo(SetupStep.address, problem: const SslRequiredProblem());
+      case ConnectionSslRequired(:final redirectTo):
+        _goTo(
+          SetupStep.address,
+          problem: SslRequiredProblem(redirectTo: redirectTo),
+        );
       case ConnectionSelfSignedCertRequired(:final certificate):
         _goTo(SetupStep.certificate, certificate: certificate);
       case ConnectionUnsupportedVersion(:final serverVersion, :final tooOld):
@@ -681,6 +712,26 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
           problem: ConnectionProblem(failure),
         );
     }
+  }
+
+  /// The proxy's refusal. D246 Q3: when the proxy asks for its sign-in,
+  /// none was sent and the address held `user:pass@`, that pair becomes
+  /// the proxy sign-in (the screen moves it under Advanced) and is no
+  /// longer Stash's sign-in. Otherwise the pair stays Stash's, as before.
+  ProxyProblem _proxyProblem(ProxyFailure failure) {
+    final (String? user, String? password) = _signIn;
+    if (failure.kind != ProxyRefusal.signIn ||
+        failure.signInRejected ||
+        user == null ||
+        user.isEmpty) {
+      return ProxyProblem(failure);
+    }
+    // The next Connect reads the address again, now without the pair.
+    _signIn = (null, null);
+    return ProxyProblem(
+      failure,
+      movedSignIn: (username: user, password: password ?? ''),
+    );
   }
 
   /// Shows [step]. A step already in the history is returned to (a back

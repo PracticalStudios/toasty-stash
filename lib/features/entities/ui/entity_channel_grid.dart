@@ -249,7 +249,11 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
       _thumbs.noteBuilt(i, (int j) => s.itemAt(j)?.imageUrl);
       // The grid reads on for the effective list itself: a Reshuffle's
       // list is a different provider than the page's own ([_onScroll]).
-      if (i >= s.length - EntityChannelGrid._loadAhead) {
+      // A failed next page is not asked for again from a rebuild (a failing
+      // server would be hit every frame); a scroll near the end or the Retry
+      // control asks again, and loadMore clears the failure.
+      if (s.moreFailure == null &&
+          i >= s.length - EntityChannelGrid._loadAhead) {
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => unawaited(list.loadMore()),
         );

@@ -346,7 +346,8 @@ class _PlayerStageState extends State<PlayerStage>
                 semanticLabel: ready ? l.playerBuffering : l.playerLoading,
               ),
             ),
-            if (m.debugLines.isNotEmpty) _debug(context, m.debugLines),
+            if (m.debugLines.isNotEmpty)
+              _debug(context, m.debugLines, m.debugLinesSpoken),
             if (!m.controlsVisible && m.skipIndicatorSeconds != 0)
               ..._skipFeedback(context, s),
             badge(

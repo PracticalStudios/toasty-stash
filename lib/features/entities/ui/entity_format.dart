@@ -72,6 +72,19 @@ abstract final class EntityFormat {
         : l.browseRange(s, partialDate(l, end));
   }
 
+  /// Screen-reader text of [career]: "2010 to 2015", "2010 to present".
+  static String? careerSpoken(
+    AppLocalizations l,
+    PartialDate? start,
+    PartialDate? end,
+  ) {
+    if (start == null && end == null) return null;
+    final String s = start == null ? '?' : partialDate(l, start);
+    return end == null
+        ? l.spokenRangeOngoing(s)
+        : l.spokenRange(s, partialDate(l, end));
+  }
+
   /// Link label: the host of [url], or the text as given.
   static String host(String url) {
     final Uri? u = Uri.tryParse(url);
@@ -79,6 +92,9 @@ abstract final class EntityFormat {
   }
 
   /// Marker start (and end) ("0:10" or "0:05 – 0:15").
+  static String markerTimeSpoken(AppLocalizations l, SceneMarkerCard m) =>
+      SceneFormat.markerTimeSpoken(l, m);
+
   static String markerTime(AppLocalizations l, SceneMarkerCard m) =>
       SceneFormat.markerTime(l, m);
 }

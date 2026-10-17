@@ -106,8 +106,9 @@ class DoubleTapSeekOverlay extends StatefulWidget {
   static ValueKey<String> chevronKey(int i) =>
       ValueKey<String>('player-double-tap-chevron-$i');
 
-  /// "+10" forward, "−10" back, "+20" after a second tap (D138: only a
-  /// signed number, no word). The screen reader speaks the same text.
+  /// "Forward 10 s" / "Back 10 s" (and 20 s, 30 s after more taps; D240
+  /// Q6 B replaced the signed number "+10" / "−10"). The screen reader
+  /// speaks [spokenLabel] instead.
   static String label(
     AppLocalizations l,
     int seconds, {
@@ -115,6 +116,13 @@ class DoubleTapSeekOverlay extends StatefulWidget {
   }) => forward
       ? l.playerSeekForwardLabel(seconds)
       : l.playerSeekBackLabel(seconds);
+
+  /// What the screen reader says: "Back 10 seconds" / "Forward 10 seconds".
+  static String spokenLabel(
+    AppLocalizations l,
+    int seconds, {
+    required bool forward,
+  }) => forward ? l.playerSkipForward(seconds) : l.playerSkipBack(seconds);
 
   @override
   State<DoubleTapSeekOverlay> createState() => _DoubleTapSeekOverlayState();
@@ -198,7 +206,7 @@ class _DoubleTapSeekOverlayState extends State<DoubleTapSeekOverlay>
           child: Center(
             child: Semantics(
               liveRegion: true,
-              label: DoubleTapSeekOverlay.label(
+              label: DoubleTapSeekOverlay.spokenLabel(
                 l,
                 widget.seconds,
                 forward: widget.forward,

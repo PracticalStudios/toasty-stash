@@ -280,7 +280,7 @@ extension FeedControllerControls on FeedController {
   void resetAllPreferences({bool fromElsewhere = false}) {
     _recordUnverified(
       () => resetAllPreferences(fromElsewhere: fromElsewhere),
-      edit: tagEdit((FeedAlgorithmState s) => resetAll(s), feedResetTag),
+      edit: feedResetEdit(),
       own: !fromElsewhere,
     );
     _algo = resetAll(_algo);
@@ -311,55 +311,6 @@ Object? forYouRankingKnobsOf(Object? json) => json is Map
         'sliders': json['sliders'],
       }
     : json;
-
-/// [FeedController.unhideAll] as an edit of a saved state.
-FeedAlgorithmState feedUnhideAllEdit(FeedAlgorithmState s) => s.copyWith(
-  extras: <String, Object?>{...s.extras, feedHiddenKey: const <String>[]},
-);
-
-/// [FeedController.applySettings] / [FeedController.setPlayback] as an edit
-/// of a saved state: a server switch while the state is unread hands it to
-/// that server's queue (A10: applied only to its own server).
-/// Tagged ([feedSettingsTag]): a newer edit of the same values supersedes it
-/// in a queue or log past its cap.
-ForYouStateEdit feedSettingsEdit(Map<String, Object?> partial) => tagEdit(
-  (FeedAlgorithmState s) => persistSettings(s, partial)?.state ?? s,
-  feedSettingsTag(partial),
-);
-
-/// [FeedController.hide] ([hidden]) / [FeedController.unhide] of [key] as an
-/// edit of a saved state (as [feedSettingsEdit]). Idempotent: applied twice
-/// it leaves the same state. Tagged per card: the newer of a hide and its
-/// Undo supersedes the older.
-ForYouStateEdit feedHideEdit(String key, {required bool hidden}) =>
-    tagEdit((FeedAlgorithmState s) {
-      final Set<String> keys = hiddenItemsOf(s).toSet();
-      if (!(hidden ? keys.add(key) : keys.remove(key))) return s;
-      return s.copyWith(
-        extras: <String, Object?>{...s.extras, feedHiddenKey: keys.toList()},
-      );
-    }, 'hide:$key');
-
-/// The Feed's Meh ([add]) / un-Meh of [item] as an edit of a saved state
-/// (as [feedSettingsEdit]): the same reaction, its learning included.
-/// Idempotent: a state that already has the choice is left as it is.
-/// Only the card's key and post are kept (not the whole card).
-ForYouStateEdit feedMehEdit(FeedItem item, {required bool add}) {
-  final String key = item.key;
-  final FeedPost post = item.post;
-  return (FeedAlgorithmState s) => s.mehItems.contains(key) == add
-      ? s
-      : FeedInteractionRecorder()
-            .applyDeliberateReaction(
-              s,
-              itemKey: key,
-              item: post,
-              strength: add ? InteractionSignals.mehStrength : 0,
-              list: ReactionList.meh,
-              add: add,
-            )
-            .state;
-}
 
 extension FeedControllerReactions on FeedController {
   // --------------------------------------------------------- reactions
@@ -499,10 +450,7 @@ extension FeedControllerReactions on FeedController {
     if (_now.hidden.isEmpty) return;
     _recordUnverified(
       () => unhideAll(fromElsewhere: fromElsewhere),
-      edit: tagEdit(
-        (FeedAlgorithmState s) => feedUnhideAllEdit(s),
-        feedUnhideAllTag,
-      ),
+      edit: feedUnhideAllStateEdit(),
       own: !fromElsewhere,
     );
     _algo = _algo.copyWith(
@@ -669,6 +617,23 @@ extension FeedControllerReactions on FeedController {
     unawaited(_save());
   }
 
+  /// D242 r2: runs [body] (a take or a replay applied edit by edit) with
+  /// every save held, then one save, whose queue mark ([_queueMark]) is
+  /// taken once all of it is in the state: a save that has only part of a
+  /// take or replay never takes it off the device, and the ids of a replay
+  /// ([markEditsApplied]) land in the same save as its effects. Nests.
+  void _inOneSave(void Function() body) {
+    _holdSaves++;
+    try {
+      body();
+    } finally {
+      if (--_holdSaves == 0 && _saveHeld) {
+        _saveHeld = false;
+        unawaited(_save());
+      }
+    }
+  }
+
   void _armSave() {
     final FeedSavePolicy? p = _savePolicy;
     if (p == null) return;
@@ -683,6 +648,10 @@ extension FeedControllerReactions on FeedController {
   }
 
   Future<void> _save() async {
+    if (_holdSaves > 0) {
+      _saveHeld = true; // [_inOneSave] saves once it is done
+      return;
+    }
     final FeedIndexStore? store = _store;
     // Never before the stored state was read: defaults are not the user's.
     if (store == null || !_stateLoaded) return;
@@ -692,7 +661,8 @@ extension FeedControllerReactions on FeedController {
     }
     _dirty = false;
     final int run = _run;
-    final int upTo = _OpLog.lastSeq;
+    final int upTo = _OpLog.lastSeq, held = _queueMark();
+    _algo = _queues?.pruneApplied(_queueServer, _algo) ?? _algo; // D242
     try {
       await _sinceSave.tracked(upTo, store.saveState(encodeState(_algo)));
     } on FeedStateUnreadError {
@@ -708,6 +678,7 @@ extension FeedControllerReactions on FeedController {
     if (!_live(run) || !identical(_store, store)) return;
     _sinceSave.dropUpTo(upTo);
     _unverifiedOps.dropUpTo(upTo); // moved there by a refusal meanwhile
+    _settleQueued(held); // D242: taken queue entries saved: off the device
     // D231: a saved like ranks the next For you pages ([_LikeBump]).
     _likeBump.saved(upTo, _ref);
     // Queued for this server while the Feed runs: applied and saved now.

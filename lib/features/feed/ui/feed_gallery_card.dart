@@ -177,7 +177,11 @@ class _GalleryMediaState extends ConsumerState<_GalleryMedia> {
     );
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
-        final int size = effectiveBatchSize(grid, c.maxWidth);
+        final int size = effectiveBatchSize(
+          grid,
+          c.maxWidth,
+          window: MediaQuery.sizeOf(context),
+        );
         final int count = item.gallery?.imageCount ?? item.post.imageCount ?? 0;
         // Owner bug 2026-10-07: the page brought this gallery's first
         // images with it ([prepareFeedGalleries]) and laid its collage out
@@ -311,6 +315,9 @@ class _GalleryMediaState extends ConsumerState<_GalleryMedia> {
     if (made == null) return;
     final double height = made.height.toDouble();
     if (height == was) return;
+    final ScrollController? c = Scrollable.maybeOf(context)?.widget.controller;
+    // The list's own resize, not new content: a held reflow anchor stays.
+    if (c is AnchoredScrollController) c.noteOwnResize();
     final ScrollPosition? pos = Scrollable.maybeOf(context)?.position;
     final RenderObject? ro = context.findRenderObject();
     if (pos == null || ro is! RenderBox || !ro.attached || !ro.hasSize) return;
@@ -318,12 +325,36 @@ class _GalleryMediaState extends ConsumerState<_GalleryMedia> {
     final RenderAbstractViewport? vp = RenderAbstractViewport.maybeOf(ro);
     if (vp == null) return;
     final double top = vp.getOffsetToReveal(ro, 0).offset;
-    // Only a card fully above the viewport before the change: a visible
-    // card's own top is what the reader is looking at, it must not move.
+    // The card a rotation keeps at the top, cut by the top edge: it keeps
+    // the same share cut when its final height lands (it was drawn at the
+    // placeholder's height at the new width), the share the reflow put
+    // back, so the reader stays on the same part of the post.
+    final RenderBox? held = c is AnchoredScrollController
+        ? c.heldAnchorBox(context)
+        : null;
+    if (c is AnchoredScrollController &&
+        held != null &&
+        held.attached &&
+        held.hasSize &&
+        held.size.height > 0) {
+      final double cardTop = vp.getOffsetToReveal(held, 0).offset;
+      final double cardHeight = held.size.height;
+      if (pos.pixels > cardTop && pos.pixels < cardTop + cardHeight) {
+        _drawnHeight = height;
+        c.nudge((pos.pixels - cardTop) / cardHeight * (height - was));
+        return;
+      }
+    }
+    // Otherwise only a card fully above the viewport before the change: a
+    // visible card's own top is what the reader is looking at, it must not
+    // move.
     if (pos.pixels < top + was + 1) return;
     final double delta = height - was;
     _drawnHeight = height;
-    final ScrollController? c = Scrollable.maybeOf(context)?.widget.controller;
+    // In two columns a card above the viewport moves only its own column:
+    // while a rotation holds a card of the other column at the top, the
+    // offset stays (shifting it would move the held card instead).
+    if (c is AnchoredScrollController && !c.canMoveHeldAnchor(ro)) return;
     if (c is AnchoredScrollController) {
       c.nudge(delta);
     } else {

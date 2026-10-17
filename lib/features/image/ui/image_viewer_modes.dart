@@ -466,14 +466,10 @@ extension _ImageViewerModes on _ImageViewerScreenState {
                   ),
                   child: StashSegmented<int>(
                     key: const ValueKey<String>('feed-theater-grid-size'),
-                    // D99 r1 P2-4: "By device" (0: 6 on phones, 9 on
-                    // tablets) stays reachable next to the fixed sizes.
+                    // Owner 2026-10-17: four sizes only; a size never
+                    // picked shows the size in use (6 on phones, 9 on
+                    // tablets) as selected.
                     segments: <StashSegment<int>>[
-                      StashSegment<int>(
-                        value: 0,
-                        label: l.feedGridSizeByDevice,
-                        semanticLabel: l.feedGridSizeByDevice,
-                      ),
                       for (final int g in feedGridSizes)
                         StashSegment<int>(
                           value: g,
@@ -481,7 +477,10 @@ extension _ImageViewerModes on _ImageViewerScreenState {
                           semanticLabel: l.feedGridSize(g),
                         ),
                     ],
-                    selected: feedGridSizes.contains(stored) ? stored : 0,
+                    selected: resolvedGridSize(
+                      stored,
+                      MediaQuery.sizeOf(context),
+                    ),
                     onChanged: (int g) {
                       _saveGridSetting('gridSize', g);
                       _rebuildWith(() => _gridSizeOverride = g);

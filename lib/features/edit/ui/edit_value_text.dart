@@ -37,7 +37,7 @@ String describeEditValue(
     EditFieldType.choice => EditStrings.choice(l, f.key, '$v'),
     EditFieldType.rating =>
       v is num ? '${formatEditDecimal(v / 20)} / 5' : '$v',
-    EditFieldType.toggle => v == true ? '✓' : empty,
+    EditFieldType.toggle => v == true ? l.browseEditorYes : empty,
     EditFieldType.textList => names(v),
     EditFieldType.linkOne => v is Map ? '${v['name'] ?? v['id']}' : '$v',
     EditFieldType.linkMany ||

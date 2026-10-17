@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/ui.dart';
 import '../catalog/setting_definitions.dart';
 import '../catalog/settings_strings.dart';
 import '../prefs/app_preferences.dart';
@@ -49,9 +50,10 @@ class AppFieldTile extends ConsumerWidget {
           key: key,
           title: Text(label),
           subtitle: desc == null ? null : Text(desc),
-          trailing: Text(
+          trailing: _valueText(
+            context,
             SettingsText.appValue(l, def.unit, current),
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
+            SettingsText.appValueSpoken(l, def.unit, current),
           ),
           onTap: () async {
             ref.read(focusedSettingProvider.notifier).set(def.id);
@@ -92,11 +94,10 @@ class AppFieldTile extends ConsumerWidget {
               ListTile(
                 title: Text(label),
                 subtitle: desc == null ? null : Text(desc),
-                trailing: Text(
+                trailing: _valueText(
+                  context,
                   shown,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  SettingsText.appValueSpoken(l, def.unit, current),
                 ),
               ),
               Slider(
@@ -106,7 +107,7 @@ class AppFieldTile extends ConsumerWidget {
                 divisions: ((max - min) / step).round(),
                 label: shown,
                 semanticFormatterCallback: (double v) =>
-                    SettingsText.appValue(l, def.unit, v.round()),
+                    SettingsText.appValueSpoken(l, def.unit, v.round()),
                 onChanged: (double v) => set(
                   def.defaultValue is int ? v.round() : v,
                   persist: false,
@@ -118,5 +119,15 @@ class AppFieldTile extends ConsumerWidget {
           ),
         );
     }
+  }
+
+  /// The shown value; a plain [Text] unless speech differs (D240: "1.5×"
+  /// is spoken "1.5 times").
+  static Widget _valueText(BuildContext context, String shown, String spoken) {
+    final Text text = Text(
+      shown,
+      style: TextStyle(color: Theme.of(context).colorScheme.primary),
+    );
+    return spoken == shown ? text : Spoken(label: spoken, child: text);
   }
 }

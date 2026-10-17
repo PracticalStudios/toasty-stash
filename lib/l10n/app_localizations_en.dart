@@ -205,7 +205,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trustWarning =>
-      'Trust it only if this fingerprint matches your Stash server\'s. Otherwise someone on your network could be posing as it.';
+      'Trust it only if this fingerprint matches the Stash server\'s. Otherwise someone on the network could be posing as it.';
 
   @override
   String get trustServerLabel => 'Server';
@@ -2053,7 +2053,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSessionLoading => 'Connecting…';
 
   @override
-  String get browseSearchHint => 'Search…';
+  String get browseSearchHint => 'Search';
 
   @override
   String get browseSearchOpen => 'Search';
@@ -2233,7 +2233,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String browseJumpField(String pages) {
-    return 'Page (1–$pages)';
+    return 'Page (1 to $pages)';
   }
 
   @override
@@ -2483,7 +2483,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseFilterApply => 'Apply';
 
   @override
-  String get browseFilterSave => 'Save filter…';
+  String get browseFilterSave => 'Save filter';
 
   @override
   String get browseFilterPaneTitle => 'Filters';
@@ -2776,7 +2776,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSavedTitle => 'Saved filters';
 
   @override
-  String get browseSavedSaveCurrent => 'Save current filter…';
+  String get browseSavedSaveCurrent => 'Save current filter';
 
   @override
   String get browseSavedEmpty => 'No saved filters yet.';
@@ -3690,12 +3690,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playerSeekBackLabel(int seconds) {
-    return '−$seconds';
+    return 'Back $seconds s';
   }
 
   @override
   String playerSeekForwardLabel(int seconds) {
-    return '+$seconds';
+    return 'Forward $seconds s';
   }
 
   @override
@@ -4176,7 +4176,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupCertificateHelp =>
-      'This certificate isn\'t from a known authority. Trust it only if the fingerprint matches your Stash server\'s.';
+      'This certificate isn\'t from a known authority. Trust it only if the fingerprint matches the Stash server\'s.';
 
   @override
   String get setupCertificateDeclined =>
@@ -4600,7 +4600,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchTitle => 'Search';
 
   @override
-  String get searchHint => 'Search scenes, performers, tags…';
+  String get searchHint => 'Search scenes, performers, tags';
 
   @override
   String get searchClear => 'Clear text';
@@ -4935,7 +4935,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedSearch => 'Search the feed';
 
   @override
-  String get feedSearchHint => 'Search…';
+  String get feedSearchHint => 'Search';
 
   @override
   String feedSeconds(int count) {
@@ -6841,7 +6841,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeFirstLoadReady =>
-      'Your library is ready · For you is now personalized';
+      'Library ready. For you is now personalized.';
 
   @override
   String get homeForYouNotPersonalized => 'Not personalized yet';
@@ -7106,7 +7106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mergeAction => 'Merge…';
+  String get mergeAction => 'Merge';
 
   @override
   String mergeTitle(String kinds) {
@@ -7596,10 +7596,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dupesPlay => 'Play';
 
   @override
-  String get dupesMergeInto => 'Keep this, merge others…';
+  String get dupesMergeInto => 'Keep this, merge others';
 
   @override
-  String get dupesDelete => 'Delete…';
+  String get dupesDelete => 'Delete';
 
   @override
   String get dupesEdit => 'Edit';
@@ -7644,7 +7644,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taggerTitleTags => 'Tag tagger';
 
   @override
-  String get taggerAction => 'Tag with stash-box…';
+  String get taggerAction => 'Tag with stash-box';
 
   @override
   String get taggerLoading => 'Loading';
@@ -7748,7 +7748,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String taggerChange(String from, String to) {
-    return '$from → $to';
+    return '$from to $to';
   }
 
   @override
@@ -7802,10 +7802,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSelectionMoreActions => 'More actions';
 
   @override
-  String get exportAction => 'Export…';
+  String get exportAction => 'Export';
 
   @override
-  String get exportAllAction => 'Export all…';
+  String get exportAllAction => 'Export all';
 
   @override
   String exportTitle(String items) {
@@ -8025,7 +8025,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reelsSpeedLabel => '2×';
 
   @override
-  String get reelsSpeedTwoX => 'Playing at 2x speed';
+  String get reelsSpeedTwoX => 'Playing at 2 times speed';
 
   @override
   String get imageCardOpenHint =>
@@ -8142,7 +8142,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get landingStatusLockedLine => 'Found Stash · asks you to sign in';
+  String get landingStatusLockedLine => 'Stash found. Sign in to continue.';
 
   @override
   String get landingStatusOwnCertLine =>
@@ -8255,10 +8255,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingSummaryFoundPlain => 'Stash found';
 
   @override
-  String get landingSummaryLocked => 'Stash found · asks you to sign in';
+  String get landingSummaryLocked => 'Stash found. Sign in to continue.';
 
   @override
-  String get landingSummaryOwnCert => 'Stash found · its own certificate';
+  String get landingSummaryOwnCert =>
+      'Stash found. It has its own certificate.';
 
   @override
   String get landingChange => 'Change';
@@ -8277,7 +8278,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get landingUseApiKey => 'Use an API key instead';
 
   @override
-  String get landingApiKeyWhere => 'In Stash: Settings → Security → API key';
+  String get landingApiKeyWhere =>
+      'In Stash: Settings, then Security, then API key';
 
   @override
   String get landingUsePassword => 'Use username and password instead';
@@ -8431,7 +8433,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanLocked => 'Stash · password-protected';
 
   @override
-  String get scanOwnCert => 'Stash · its own certificate';
+  String get scanOwnCert => 'Stash has its own certificate';
 
   @override
   String get scanSavedSignIn => 'Your saved sign-in works here';
@@ -9262,7 +9264,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forYouLessLikeThis => 'Less like this';
 
   @override
-  String get forYouNeverShowMenu => 'Never show…';
+  String get forYouNeverShowMenu => 'Never show';
 
   @override
   String get forYouMoreDone => 'You\'ll see more like this';
@@ -9688,7 +9690,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String scanProgressPorts(int checked, int total, String ports) {
-    return 'Checked $checked of $total addresses · ports $ports';
+    return 'Checked $checked of $total addresses. Ports: $ports.';
   }
 
   @override
@@ -9820,7 +9822,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagPickerTriLegend =>
-      '✓ all · – some · ☐ none. A tap cycles add, remove, leave.';
+      'Check mark: all. Minus: some. Empty box: none. A tap cycles add, remove, leave.';
 
   @override
   String tagPickerChanges(int count) {
@@ -9985,7 +9987,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateAvailable(String version) {
-    return 'Update available — $version';
+    return 'Update available: $version';
   }
 
   @override
@@ -10030,11 +10032,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateTapRetry => 'Tap to try again';
 
   @override
-  String get updateErrOffline => 'Couldn\'t check — no connection';
+  String get updateErrOffline => 'Couldn\'t check: no connection';
 
   @override
   String get updateErrService =>
-      'Couldn\'t check — GitHub didn\'t answer properly. Try again later.';
+      'Couldn\'t check: GitHub didn\'t answer properly. Try again later.';
 
   @override
   String get updateErrNoRelease => 'No release has been published yet';
@@ -10047,11 +10049,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateErrSignature =>
-      'Not installed — the file isn\'t signed by the same key as this app';
+      'Not installed: the file isn\'t signed by the same key as this app';
 
   @override
   String get updateErrNotNewer =>
-      'Not installed — the file isn\'t newer than this version';
+      'Not installed: the file isn\'t newer than this version';
 
   @override
   String get updateErrInstall => 'Android couldn\'t install the update';
@@ -10296,7 +10298,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsThemeReadableMin(String ratio) {
-    return 'Lowest text contrast $ratio:1 · minimum 4.5:1';
+    return 'Lowest text contrast $ratio:1. Minimum is 4.5:1.';
   }
 
   @override
@@ -10325,12 +10327,12 @@ class AppLocalizationsEn extends AppLocalizations {
     String to,
     String need,
   ) {
-    return '$role $from → $to (needs $need:1)';
+    return '$role $from to $to (needs $need:1)';
   }
 
   @override
   String settingsThemeFixGround(String role, String from, String to) {
-    return '$role $from → $to (cards must differ from the ground)';
+    return '$role $from to $to (cards must differ from the ground)';
   }
 
   @override
@@ -10378,7 +10380,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistToastChange => 'Change';
 
   @override
-  String get playlistSaveTo => 'Save to…';
+  String get playlistSaveTo => 'Save to';
 
   @override
   String get playlistNewPlaylist => 'New playlist';
@@ -10613,7 +10615,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksChosenFoldersHint => 'Pick one or more folders';
 
   @override
-  String get tasksAddFolders => 'Add folders…';
+  String get tasksAddFolders => 'Add folders';
 
   @override
   String get tasksWholeLibrary => 'Whole library';
@@ -10740,14 +10742,14 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Auto tag $count folders…',
-      one: 'Auto tag 1 folder…',
+      other: 'Auto tag $count folders',
+      one: 'Auto tag 1 folder',
     );
     return '$_temp0';
   }
 
   @override
-  String get tasksStartAutoTagAll => 'Auto tag whole library…';
+  String get tasksStartAutoTagAll => 'Auto tag whole library';
 
   @override
   String tasksStartCheck(int count) {
@@ -10875,8 +10877,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Clean $count entries…',
-      one: 'Clean 1 entry…',
+      other: 'Clean $count entries',
+      one: 'Clean 1 entry',
     );
     return '$_temp0';
   }
@@ -11205,9 +11207,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setValueGalleryLineTop => 'Top';
 
   @override
-  String get feedGridSizeByDevice => 'By device';
-
-  @override
   String get tasksCheckLogIncomplete =>
       'The log didn’t show the whole check, so the count may be short. Try again.';
 
@@ -11235,7 +11234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateInstallTimedOut =>
-      'Android didn’t report back — tap to try again';
+      'Android didn’t report back. Tap to try again.';
 
   @override
   String get tasksOutsideLibrary => 'Pick folders inside the library.';
@@ -11534,7 +11533,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String proxyErrorRefused(int status) {
-    return 'The proxy refused the request ($status). Check your headers or proxy sign-in under Advanced.';
+    return 'The proxy refused the request ($status). Check the headers or proxy sign-in under Advanced.';
   }
 
   @override
@@ -11548,7 +11547,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get landingStatusProxyLine => 'A proxy answered for the server';
+  String get landingStatusProxyLine => 'A proxy answered for the server.';
 
   @override
   String proxyReachMediaBlocked(int status) {
@@ -11581,6 +11580,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsFailureProxy =>
       'The proxy in front of the server refused. Check its settings under Servers.';
+
+  @override
+  String get landingProxyHint =>
+      'Behind a reverse proxy? Open More options, then Advanced.';
+
+  @override
+  String get setupRedirectsHttpsTitle => 'This address redirects to HTTPS.';
+
+  @override
+  String setupRedirectsHttpsBody(String target) {
+    return 'The address redirects to $target.';
+  }
+
+  @override
+  String get setupStashNotFoundFolder =>
+      'Stash was not found here. If Stash runs in a folder, add it to the address, like /stash.';
+
+  @override
+  String get proxyErrorSignInRejected =>
+      'The proxy did not accept the username or password. Check them under Advanced.';
+
+  @override
+  String get proxySignInMovedFromAddress =>
+      'The user name and password from the address are now under Advanced as the proxy sign-in.';
+
+  @override
+  String get certificateChangedTitle => 'The server\'s certificate changed.';
+
+  @override
+  String get certificateChangedBody =>
+      'It is not the certificate you trusted before. Check the new one before you trust it.';
+
+  @override
+  String get certificateChangedAction => 'Review certificate';
 
   @override
   String get landingMoreOptions => 'More options';
@@ -11637,12 +11670,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tasksAppClosedPair(String first, String second) {
-    return '$first and $second weren’t sent — the app closed before they could be.';
+    return '$first and $second weren’t sent. The app closed before they could be.';
   }
 
   @override
   String tasksAppClosedOne(String task) {
-    return '$task wasn’t sent — the app closed before it could be.';
+    return '$task wasn’t sent. The app closed before it could be.';
   }
 
   @override
@@ -11693,7 +11726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksKeep => 'Keep';
 
   @override
-  String get tasksNotSentCancelledMark => 'Not sent — cancelled';
+  String get tasksNotSentCancelledMark => 'Not sent: cancelled';
 
   @override
   String get credentialsUnreadTitle => 'Couldn\'t read the saved sign-in';
@@ -11898,4 +11931,30 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String spokenDimensions(String width, String height) {
+    return '$width by $height';
+  }
+
+  @override
+  String spokenTimes(String value) {
+    return '$value times';
+  }
+
+  @override
+  String spokenRange(String from, String to) {
+    return '$from to $to';
+  }
+
+  @override
+  String spokenRangeOngoing(String start) {
+    return '$start to present';
+  }
+
+  @override
+  String get gallerySortAzSpoken => 'A to Z';
+
+  @override
+  String get gallerySortZaSpoken => 'Z to A';
 }

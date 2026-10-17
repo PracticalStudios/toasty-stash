@@ -432,10 +432,9 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
         : BrowseStrings.sortLabel(l, kind, sortKey);
     final bool randomSort = sortKey != null && sortKey.startsWith('random');
     // View & sort (D140 Q1 B): the "tune" symbol; on a wide row a pill
-    // naming the sort and its direction ("Date ↓"; Random has none).
-    final String viewSortLabel = randomSort
-        ? sortLabel
-        : '$sortLabel ${descending ? '↓' : '↑'}';
+    // naming the sort and its direction (an arrow icon; Random has none).
+    final String viewSortLabel = sortLabel;
+    final bool? viewSortDescending = randomSort ? null : descending;
     final String viewSortSemantic = randomSort
         ? l.browseViewSortButtonRandom(sortLabel)
         : l.browseViewSortButton(
@@ -514,6 +513,7 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
           key: const ValueKey<String>('browse-view-sort'),
           icon: Icons.tune_rounded,
           label: viewSortLabel,
+          descending: viewSortDescending,
           semanticLabel: viewSortSemantic,
           onTap: () => showViewSortSheet(context, ref, list),
         )
@@ -586,7 +586,11 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
           lead: back == null ? 0 : t,
           search: widget.inlineSearch ? BrowseHeaderBar.searchFieldWidth : t,
           picker: pickerText.naturalWidth(context),
-          sortPill: _Pill.naturalWidth(context, viewSortLabel),
+          sortPill: _Pill.naturalWidth(
+            context,
+            viewSortLabel,
+            hasDirection: viewSortDescending != null,
+          ),
           actions: widget.actions.length,
           reshuffle: randomSort,
         );

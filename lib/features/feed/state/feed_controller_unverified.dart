@@ -296,6 +296,30 @@ extension FeedControllerUnverified on FeedController {
     (_stateUnverified ? _unverifiedOps : _sinceSave).add(
       _UnverifiedOp(op, collapseKey, edit, own, likeEdit),
     );
+    if (_stateUnverified) _mirrorSoon();
+  }
+
+  /// D242: the log of actions made while the state is unread is kept on
+  /// the device too ([FeedPendingQueues.mirror], once per moment), so a
+  /// kill (after a pause, or any time) does not lose them; it leaves the
+  /// device as this Feed's takes do. No failure shows (D150).
+  void _mirrorSoon() {
+    if (_mirrorDue || _queues?.disk == null) return;
+    _mirrorDue = true;
+    final int run = _run;
+    scheduleMicrotask(() {
+      _mirrorDue = false;
+      if (!_live(run) || !_stateUnverified) return;
+      try {
+        _queues?.mirror(
+          _queueServer,
+          holder: this,
+          edits: _OpLog.editsAfter(_unverifiedOps.ops, 0, 0),
+        );
+      } catch (_) {
+        // Kept in memory as before.
+      }
+    });
   }
 
   /// Sets read-failed mode and shows it in the Feed's state, so the For you
@@ -317,8 +341,9 @@ extension FeedControllerUnverified on FeedController {
   /// save at most every 5 s; a new open starts from the load again).
   /// Deliberate changes made meanwhile are recorded ([_recordUnverified]) and
   /// replayed on the stored state after a good read, then saved: likes are
-  /// never lost. The pending queues (per server, [FeedPendingQueues]) live in
-  /// memory only: they are lost if the process dies before a good read.
+  /// never lost. The pending queues (per server, [FeedPendingQueues]) are
+  /// kept on the device too (D242); the actions recorded here are not
+  /// until they reach a queue (as this Feed goes away).
   /// Implicit learning made meanwhile (watch time, skips, scroll position,
   /// impressions) is dropped on purpose: it is not replayable
   /// without the stored profile, and the stored state is not overwritten.
@@ -364,14 +389,18 @@ extension FeedControllerUnverified on FeedController {
   /// the read failed, or handed back by an earlier Feed) and applies them in
   /// order through [FeedController.applyStateEdit] (recorded for replay when
   /// the state is unread). Called after a load of the saved state and after
-  /// every good save (a queue filled while this Feed runs).
+  /// every good save (a queue filled while this Feed runs). D242: what is
+  /// taken stays on the device until a save that covers it worked, or it
+  /// went back to the queue as this Feed went away ([_settleQueued]).
   void _applyQueuedFromElsewhere() {
     final FeedPendingQueues? q = _queues;
     if (q == null || !q.hasAny(_queueServer)) return;
-    final List<ForYouStateEdit> edits = q.takeEdits(_queueServer);
-    for (final ForYouStateEdit e in edits) {
-      applyStateEdit(e);
-    }
+    final List<ForYouStateEdit> edits = q.takeEdits(_queueServer, holder: this);
+    _inOneSave(() {
+      for (final ForYouStateEdit e in edits) {
+        applyStateEdit(e);
+      }
+    });
   }
 
   /// The Feed goes away (rebuild or dispose) with actions still unreplayed:
@@ -380,13 +409,19 @@ extension FeedControllerUnverified on FeedController {
   /// playback and hide / Undo, in order; made before the first load, or
   /// while the state was unread) go back to the server's queue so a server
   /// switch does not drop them (L3: an edit from elsewhere before the first
-  /// load too). Memory only. With saves of this Feed still in flight (ops a
+  /// load too). With saves of this Feed still in flight (ops a
   /// refusal moved here may be in one), they are queued once those ended,
   /// as on [_saveOnLeave], so a stored step does not learn twice.
+  ///
+  /// D242: queue entries this Feed took leave the device once their
+  /// unsaved part is queued again here (an unverified or unread Feed; a
+  /// verified one hands them on with [_saveOnLeave]).
   void _spillToQueues() {
     final FeedPendingQueues? q = _queues;
     if (q == null) return;
     final String server = _queueServer;
+    final int held = _queueMark();
+    final bool hands = !_stateLoaded || _stateUnverified;
     final List<ForYouStateEdit> before = <ForYouStateEdit>[
       if (!_stateLoaded) ...<ForYouStateEdit>[
         for (final (FeedPost post, bool add) in _pendingLikes)
@@ -407,13 +442,25 @@ extension FeedControllerUnverified on FeedController {
         ..._OpLog.editsAfter(ops, 0, 0),
       ];
       if (edits.isNotEmpty) q.addEdits(server, edits);
+      if (hands) q.settle(server, holder: this, upTo: held);
       return;
     }
     final FeedLeaveSave leave = q.beginLeaveSave(server);
     unawaited(
-      _queueAfterSaves(q, leave, ops, saving, before).whenComplete(leave.done),
+      _queueAfterSaves(q, leave, ops, saving, before).whenComplete(() {
+        leave.done();
+        if (hands) q.settle(server, holder: this, upTo: held);
+      }),
     );
   }
+
+  /// D242: the mark of the queue entries taken so far ([takeMark]).
+  int _queueMark() => _queues?.takeMark ?? 0;
+
+  /// The queue entries this Feed took up to [mark] are saved (or queued
+  /// again): they leave the device.
+  void _settleQueued(int mark) =>
+      _queues?.settle(_queueServer, holder: this, upTo: mark);
 
   /// The last save as the Feed goes away (verified only): [json] and the
   /// actions not saved yet ([_sinceSave]). No ref or state is used (it runs
@@ -433,6 +480,8 @@ extension FeedControllerUnverified on FeedController {
       ..._sinceSave.saving,
     ];
     final FeedLeaveSave? leave = q?.beginLeaveSave(_queueServer);
+    final String server = _queueServer;
+    final int held = _queueMark();
     unawaited(
       store
           .saveState(json)
@@ -444,7 +493,11 @@ extension FeedControllerUnverified on FeedController {
               }
             },
           )
-          .whenComplete(() => leave?.done()),
+          .whenComplete(() {
+            leave?.done();
+            // Saved, or its unsaved part queued again (D242).
+            q?.settle(server, holder: this, upTo: held);
+          }),
     );
   }
 
@@ -527,6 +580,7 @@ extension FeedControllerUnverified on FeedController {
     for (final _UnverifiedOp o in _sinceSave.takeAll()) {
       _unverifiedOps.add(o);
     }
+    _mirrorSoon();
     _retryFromSave();
   }
 
@@ -558,14 +612,23 @@ extension FeedControllerUnverified on FeedController {
       );
       _syncLikes();
       final List<_UnverifiedOp> ops = _unverifiedOps.takeAll();
-      for (final _UnverifiedOp o in ops) {
-        o.replay();
-      }
-      if (ops.isNotEmpty) {
-        _dirty = true;
-        unawaited(_save());
-      }
-      _applyQueuedFromElsewhere();
+      // D242 r2: one save for the whole replay, with every id in it: the
+      // copy on the device ([_mirrorSoon]) leaves only with that save, and
+      // never applies them again (a reset without its id would).
+      _inOneSave(() {
+        for (final _UnverifiedOp o in ops) {
+          o.replay();
+        }
+        _algo = markEditsApplied(_algo, <String>[
+          for (final ForYouStateEdit e in _OpLog.editsAfter(ops, 0, 0))
+            ?editId(e),
+        ]);
+        if (ops.isNotEmpty) {
+          _dirty = true;
+          unawaited(_save());
+        }
+        _applyQueuedFromElsewhere();
+      });
     } catch (_) {
       // Still unreadable: stay in read-failed mode.
     } finally {

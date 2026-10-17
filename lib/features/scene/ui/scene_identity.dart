@@ -134,7 +134,7 @@ class SceneActionRow extends ConsumerWidget {
           variant: StashButtonVariant.filled,
           loading: actions.playLoading,
           loadingSemanticLabel: l.scenePlayLoadingList,
-          onPressed: () => actions.play(canResume ? resume : null),
+          onPressed: () => actions.playOrResume(canResume ? resume : null),
         ),
         if (canResume)
           StashButton(

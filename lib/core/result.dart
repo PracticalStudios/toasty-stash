@@ -87,9 +87,18 @@ enum ProxyRefusal {
 /// A reverse proxy, not Stash, refused the request (D115): the fix is the
 /// server's proxy settings, never Stash's sign-in.
 final class ProxyFailure extends Failure {
-  const ProxyFailure(this.kind, {this.status, this.loginHost})
-    : super('The proxy refused the request');
+  const ProxyFailure(
+    this.kind, {
+    this.status,
+    this.loginHost,
+    this.signInRejected = false,
+  }) : super('The proxy refused the request');
   final ProxyRefusal kind;
+
+  /// [ProxyRefusal.signIn] after a proxy sign-in was sent: the proxy did
+  /// not accept that username or password (D246 Q3), as opposed to none
+  /// sent yet.
+  final bool signInRejected;
 
   /// The HTTP status the proxy answered with.
   final int? status;
@@ -100,6 +109,18 @@ final class ProxyFailure extends Failure {
 
 final class TlsFailure extends Failure {
   const TlsFailure([super.message = 'TLS/certificate error', super.cause]);
+}
+
+/// A TLS failure because the server showed another certificate than the
+/// one the session trusts (D246 Q5): a pinned one that no longer matches,
+/// or one the system no longer accepts. Never trusted by itself; the
+/// recovery opens the certificate step, where only the user's tap trusts
+/// the new one.
+final class CertificateChangedFailure extends TlsFailure {
+  const CertificateChangedFailure([
+    super.message = 'The server certificate changed',
+    super.cause,
+  ]);
 }
 
 final class UnsupportedServerFailure extends Failure {
@@ -185,5 +206,15 @@ final class CancelledFailure extends Failure {
 
 final class UnknownFailure extends Failure {
   const UnknownFailure(super.message, [super.cause]);
+}
+
+/// The server at an address without a folder answered 404 for Stash's
+/// GraphQL endpoint (D246 Q2): no Stash at the root. Stash itself never
+/// answers 404 there, so Stash may run in a folder of that server.
+/// Everywhere else it counts as the plain [UnknownFailure].
+final class StashNotFoundAtRootFailure extends UnknownFailure {
+  const StashNotFoundAtRootFailure([
+    super.message = 'Server answered HTTP 404 at the root',
+  ]);
 }
 

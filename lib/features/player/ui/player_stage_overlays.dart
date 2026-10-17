@@ -85,7 +85,11 @@ extension _PlayerStageOverlays on _PlayerStageState {
 
   /// Fork "Show transcode info" (`PlaybackDebugInfo`), as plain shadowed
   /// text (D18) instead of the fork's half-black boxes.
-  Widget _debug(BuildContext context, List<String> lines) {
+  Widget _debug(
+    BuildContext context,
+    List<String> lines,
+    List<String> spoken,
+  ) {
     final StashPalette p = StashPalette.of(context);
     return PositionedDirectional(
       top: MediaQuery.paddingOf(context).top + StashTokens.minTouchTarget,
@@ -95,11 +99,14 @@ extension _PlayerStageOverlays on _PlayerStageState {
           key: const ValueKey<String>('player-debug'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            for (final String line in lines)
-              Text(
-                line,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: p.mediaInk, shadows: _shadow(p)),
+            for (int i = 0; i < lines.length; i++)
+              Spoken(
+                label: spoken.length == lines.length ? spoken[i] : lines[i],
+                child: Text(
+                  lines[i],
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: p.mediaInk, shadows: _shadow(p)),
+                ),
               ),
           ],
         ),
