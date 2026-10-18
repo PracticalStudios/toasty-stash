@@ -54,6 +54,7 @@ class HomeChipBar extends StatefulWidget {
     required this.onCustomize,
     this.onLongPress,
     this.rowsLoading = false,
+    this.rowsArrived = true,
     this.onRetryRows,
     this.showSearch = true,
     this.showCustomize = true,
@@ -78,6 +79,7 @@ class HomeChipBar extends StatefulWidget {
     this.rowsLoading = false,
     this.actions = const <HomeChipAction>[],
   }) : onSearch = null,
+       rowsArrived = true,
        onLongPress = null,
        onCustomize = null,
        onRetryRows = null,
@@ -102,6 +104,13 @@ class HomeChipBar extends StatefulWidget {
 
   /// The rows are still loading (placeholder chips show).
   final bool rowsLoading;
+
+  /// The rows have been read (Home: the rows are ready). When the bar is
+  /// first built before that, the chips that come with the first arrival
+  /// count as first shown: they appear in place, with no D245 join (owner
+  /// 2026-10-18: nothing animates in right after a cold start). Chips
+  /// added after that still join.
+  final bool rowsArrived;
 
   /// The rows failed to load: a retry chip shows.
   final VoidCallback? onRetryRows;
@@ -186,13 +195,18 @@ class _HomeChipBarState extends State<HomeChipBar> {
   final Set<String> _seen = <String>{};
   final Set<String> _joined = <String>{};
 
+  /// Built before the rows arrived: their first arrival is a first showing.
+  bool _awaitingRows = false;
+
   GlobalKey _keyOf(String id) => _keys.putIfAbsent(id, GlobalKey.new);
 
   @override
   void didUpdateWidget(HomeChipBar old) {
     super.didUpdateWidget(old);
+    final bool firstArrival = _awaitingRows && widget.rowsArrived;
+    if (firstArrival) _awaitingRows = false;
     for (final HomeChipSpec c in widget.chips) {
-      if (_seen.add(c.id)) _joined.add(c.id);
+      if (_seen.add(c.id) && !firstArrival) _joined.add(c.id);
     }
     if (old.selected != widget.selected) _reveal(widget.selected);
   }
@@ -201,6 +215,7 @@ class _HomeChipBarState extends State<HomeChipBar> {
   void initState() {
     super.initState();
     _seen.addAll(widget.chips.map((HomeChipSpec c) => c.id));
+    _awaitingRows = !widget.rowsArrived;
     _reveal(widget.selected);
   }
 

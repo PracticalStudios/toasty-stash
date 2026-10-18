@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
+import 'app/launch/launch_reveal.dart';
 import 'app/session/server_identity.dart';
 import 'app/session/session_providers.dart';
 import 'app/session/snapshot_providers.dart';
@@ -12,6 +13,9 @@ import 'ui/media/image_cache_budget.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Owner 2026-10-18: the splash stays until the first screen is ready
+  // (at most LaunchReveal.holdCap longer), then reveals it in place.
+  LaunchReveal.hold();
   // D71.5 r3 B5: the decoded-image cache sized from the display.
   ImageCacheBudget.apply();
   runApp(

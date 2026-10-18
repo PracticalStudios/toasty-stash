@@ -24,8 +24,11 @@ class StashPushPage<T> extends CustomTransitionPage<T> {
     super.arguments,
     super.restorationId,
     this.instantOnWide = false,
+    this.instant = false,
   }) : super(
-         transitionDuration: StashMotion.of(context, StashTokens.durPush),
+         transitionDuration: instant
+             ? Duration.zero
+             : StashMotion.of(context, StashTokens.durPush),
          reverseTransitionDuration: StashMotion.of(context, StashTokens.durPop),
          transitionsBuilder: stashPushTransition,
        );
@@ -36,6 +39,11 @@ class StashPushPage<T> extends CustomTransitionPage<T> {
   /// drift of the page under it, so the category pane stays where it is.
   /// Compact windows, and pushes over another tab's page, keep the D91 push.
   final bool instantOnWide;
+
+  /// The page appears with no transition: the start gate's hop to the
+  /// first destination (owner 2026-10-18, no slide at launch;
+  /// `LaunchReveal.hopExtra`). Every other push keeps the D91 slide.
+  final bool instant;
 
   @override
   Route<T> createRoute(BuildContext context) => _StashPageRoute<T>(this);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/launch/launch_reveal.dart';
 import '../../app/router/routes.dart';
 import '../../app/session/session_providers.dart';
 import '../../app/theme/tokens.dart';
@@ -49,7 +50,14 @@ class _StartGateScreenState extends ConsumerState<StartGateScreen> {
     _routed = true;
     final String destination = startDestination(servers, startTab: startTab);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(destination);
+      if (!mounted) return;
+      // Owner 2026-10-18: the first destination appears with no slide
+      // (LaunchReveal.hopExtra). Home tells the splash when it is ready
+      // (For you); any other first page is ready once it is built.
+      context.go(destination, extra: LaunchReveal.hopExtra);
+      if (destination != AppRoutes.home) {
+        LaunchReveal.readyAfterFrame(destination);
+      }
     });
   }
 

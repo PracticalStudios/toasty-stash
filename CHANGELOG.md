@@ -7,6 +7,31 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-10-18
+
+First stable release. Toasty Stash is an Android app for phones and tablets that browses and plays a Stash server's library.
+
+### Added
+- Setup: connect to a Stash server (tested with v0.31.1) by address or with a local-network scan, with sign-in, HTTPS, reverse proxy support and a certificate review step. Client certificates are not supported. Several servers can be saved and switched in Settings, and Find my server can move a saved server to a new address.
+- For you: a feed ranked by likes and viewing, shared across Home, Reels and Feed. A Customize panel sets the mix with weight sliders, presets, a learning-speed control and a switch that pauses learning. Every card menu has More like this and Less like this.
+- Home: a chip row built from the saved front-page rows in the Stash web UI, a gallery shelf and recently added rows, and search across scenes, galleries, images, performers, studios, tags, groups and markers.
+- Browse: lists of all eight kinds with filters, saved filters and sorting. Each list remembers its last sort, and a Random sort has a Reshuffle button. A hub page collects modules such as saved filters, recently added, continue watching, top rated, random picks and library stats.
+- Reels: full-screen vertical video with double-tap to like, a volume control, and separate Sort by and Filter windows. The filter picker lists saved filters, performers, studios, tags and groups.
+- Feed: scenes and galleries with muted previews in the list and full-screen playback with sound on tap. Gallery posts open in Theater, the gallery page or the image viewer, as set in Settings.
+- Player: a watch page with an action row, marker chapters on the seek bar, zoom, speed and captions, swipe gestures for brightness and volume, and double-tap to skip 10 seconds. Up next keeps playing For you suggestions. A setting chooses whether to ask, always continue or always start over when a scene was partly watched.
+- Mini player: swipe a video down to dock it in a floating window that can be resized, snaps to a corner and keeps playing while browsing.
+- Galleries: a Theater view and an image viewer with swiping, zoom, slideshow and a position line split into segments (tap to jump, drag to scrub). Grid sizes are 4, 6, 9 and 12, and images sort by file name in natural order.
+- Performer, studio, tag and group pages with a header, stats, a favorite button and chips for Videos, Galleries and more over a grid that keeps loading.
+- Cards: hold a thumbnail to preview it, and previews play on their own in single-column lists. One card menu is shared by Home, Browse and Feed.
+- Editing: edit and delete for all eight kinds, and create for performers, studios, tags, groups, galleries and markers, with performer, tag and link pickers that load more names while scrolling.
+- Server tools: server settings, running and stopping server tasks, a view-only server log, and statistics.
+- Offline: when the server cannot be reached, loaded content stays on screen and reloads once the server answers.
+- Settings for playback, Feed, Reels, appearance themes, haptics, and Data & storage cache controls.
+- No ads, no analytics, no tracking.
+
+### Since 1.0.0-beta.5
+- Launch: the splash stays up until Home is ready behind it (at most 1.5 s longer) and then shows it in place, with no slide. First-run setup opens the same way. Home chips appear in place and the For you preview starts once the splash is gone.
+
 ## [1.0.0-beta.5] - 2026-10-17
 
 Pre-release for testing ahead of 1.0.0.
@@ -54,44 +79,6 @@ This is a pre-release for testing ahead of 1.0.0. It is not the final release.
 
 ### Fixed
 - The Reels seek bar responds to touch again when the tab bar hides and in landscape.
-
-## [1.0.0] - TBD
-
-First public release.
-
-### Added
-- **For you**, a personalized feed ranked by your likes and viewing, shared across Home, Reels, and Feed.
-- Home chip row built from your Stash web UI's saved front-page rows, plus a For you style mixer with plain-language weight sliders, presets, a learning-speed control, and a "pause learning" switch.
-- A gallery shelf and recently added gallery/image rows inside For you, and a buildable Browse **hub** of modules (saved filters, recently added, continue watching, top rated, random picks, library stats, and more).
-- **Reels:** full-screen vertical video, compact on-video info row, like pinned to the right edge, double-tap to like, volume control, and separate **Sort by** and **Filter** windows.
-- **Feed:** scrollable feed of scenes and galleries with inline muted previews and full-screen playback with sound on tap; gallery posts open in Theater, the gallery page, or the image viewer (setting).
-- **Mini player:** swipe the video down to dock it as a floating, resizable window that snaps to a corner and keeps playing while you browse.
-- **Player:** YouTube-style watch page with an action row, chapter segments on the seek bar, **Up next** For you suggestions, swipe brightness/volume, and double-tap seek with +10 / −10 feedback.
-- **Galleries:** theater and image viewer with an interactive segmented position line; tap a segment to jump, drag to scrub, with a floating position preview.
-- YouTube-channel-style **performer, studio, and tag pages**, with a header, stats, favorite, and a chip row over an endless grid.
-- **Find my server:** a local-network scan that can move a saved server to a new address.
-- **Sort defaults:** gallery images sort by file name in natural order; each Browse list remembers its last sort with a Reset to default action.
-- A "Random" sort with a **Reshuffle** button.
-- One consistent card **⋮ menu** across Home, Browse, and Feed, including "More / Less like this".
-- **Card previews:** hold a thumbnail to preview it; autoplay previews in single-column lists.
-- A resume behavior setting (Ask / Always continue / Always start over), with Resume and Start over both offered on the scene page.
-- A scene-detail and player flow that offers "Resume from mm:ss" and "Start from beginning".
-- Settings for playback, Feed, Reels, appearance themes, and Data & storage cache controls.
-
-### Changed
-- New app logo and launcher icon (Play Gem with a gold crown).
-- The player's Up next is endless For you suggestions; there is no queue.
-- Landscape grids follow a width-based column rule; cards letterbox in the surface color.
-- Back navigation unwinds in visible steps and never exits the app unintentionally, with no exit toast.
-- Tapping the Home tab while already on Home jumps to the top without reloading.
-- Settings were simplified; a Haptics switch was added and notifications stay off.
-- The app no longer shows connectivity-lost banners or toasts; it shows cached content and refreshes quietly.
-- Default skip is ±10 seconds.
-
-### Removed
-- Home top-bar avatar (server switching stays in Settings).
-- The up-next/queue chip in the player action row.
-- The end-of-video countdown popup.
 
 [1.0.0]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0
 [1.0.0-beta.5]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.5

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/launch/launch_reveal.dart';
 import '../../app/router/push_transition.dart';
 
 import 'add_server_screen.dart';
@@ -77,6 +78,8 @@ List<RouteBase> connectionRoutes() => <RouteBase>[
             ...state.uri.queryParameters,
           },
           restorationId: state.pageKey.value,
+          // Owner 2026-10-18: no slide from the start gate.
+          instant: LaunchReveal.isHop(state.extra),
           child: const AddServerScreen(),
         ),
   ),
@@ -92,6 +95,8 @@ List<RouteBase> connectionRoutes() => <RouteBase>[
             ...state.uri.queryParameters,
           },
           restorationId: state.pageKey.value,
+          // Owner 2026-10-18: no slide from the start gate.
+          instant: LaunchReveal.isHop(state.extra),
           child: const ServerListScreen(),
         ),
     routes: <RouteBase>[

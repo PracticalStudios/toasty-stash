@@ -73,6 +73,7 @@ class HomeListState {
     this.savedPrefix = 0,
     this.savedAppendPageSize = homePageSize,
     this.keepScroll = false,
+    this.savedChecked = false,
   });
 
   final HomeListPhase phase;
@@ -119,6 +120,11 @@ class HomeListState {
   /// going to the top on the new [generation].
   final bool keepScroll;
 
+  /// For you, still loading: the device was checked and holds no saved
+  /// page, so the loading look is what a cold start shows first
+  /// (LaunchReveal, owner 2026-10-18).
+  final bool savedChecked;
+
   HomeListState copyWith({
     HomeListPhase? phase,
     List<BrowseItem>? items,
@@ -135,6 +141,7 @@ class HomeListState {
     List<BrowseKind>? kinds,
     int? savedPrefix,
     int? savedAppendPageSize,
+    bool? savedChecked,
   }) => HomeListState(
     phase: phase ?? this.phase,
     items: items ?? this.items,
@@ -150,6 +157,7 @@ class HomeListState {
     savedPrefix: savedPrefix ?? this.savedPrefix,
     savedAppendPageSize: savedAppendPageSize ?? this.savedAppendPageSize,
     keepScroll: keepScroll,
+    savedChecked: savedChecked ?? this.savedChecked,
   );
 }
 
@@ -518,7 +526,11 @@ class HomeForYouList extends HomeListNotifier {
     // The server was quicker, or the list was already replaced.
     if (state.phase != HomeListPhase.loading || state.items.isNotEmpty) return;
     final List<BrowseItem>? items = homeSnapshotItems(json);
-    if (items == null) return;
+    if (items == null) {
+      // Nothing saved: the loading look stays until the server answers.
+      state = state.copyWith(savedChecked: true);
+      return;
+    }
     _shown.addAll(items.map(homeCardIdentity));
     _cached = true;
     state = HomeListState(

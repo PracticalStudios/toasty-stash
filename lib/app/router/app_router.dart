@@ -15,6 +15,7 @@ import '../../features/reels/ui/reels_routes.dart';
 import '../../features/player/ui/player_route.dart';
 import '../../features/settings/settings_root_screen.dart';
 import '../../features/settings/settings_routes.dart';
+import '../launch/launch_reveal.dart';
 import '../shell/adaptive_shell.dart';
 import 'routes.dart';
 import 'push_transition.dart';
@@ -82,6 +83,8 @@ GoRouter buildAppRouter({
               context: context,
               key: state.pageKey,
               restorationId: 'shell-page',
+              // Owner 2026-10-18: no slide from the start gate.
+              instant: LaunchReveal.isHop(state.extra),
               child: AdaptiveShell(navigationShell: navigationShell),
             ),
         branches: <StatefulShellBranch>[

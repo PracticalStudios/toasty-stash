@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../app/launch/launch_reveal.dart';
 import '../../app/theme/tokens.dart';
 import '../foundation/motion.dart';
 
@@ -96,6 +97,7 @@ class LoadReveal extends StatefulWidget {
     this.animate = true,
     this.totalCap,
     this.fadeDuration = StashTokens.durImageFade,
+    this.onShown,
   }) : sliver = false;
 
   /// The sliver form: [placeholder] and [child] are slivers.
@@ -106,6 +108,7 @@ class LoadReveal extends StatefulWidget {
     this.animate = true,
     this.totalCap,
     this.fadeDuration = StashTokens.durImageFade,
+    this.onShown,
   }) : sliver = true;
 
   /// False: the reveal is a cut (no fade), e.g. a kind switch in Search
@@ -124,6 +127,10 @@ class LoadReveal extends StatefulWidget {
   /// min([StashTokens.durRevealCap], [totalCap] - waited), never negative.
   /// Null: the hold is always up to [StashTokens.durRevealCap].
   final Duration? totalCap;
+
+  /// Called once the content shows alone: its fade has finished, or it
+  /// was there from the first build. Again after each later arrival.
+  final VoidCallback? onShown;
 
   /// The loading look, shaped like [child] so nothing jumps.
   final Widget placeholder;
@@ -163,6 +170,11 @@ class LoadRevealState extends State<LoadReveal>
   LoadRevealPhase _phase = LoadRevealPhase.waiting;
   Duration? _holdStart;
 
+  /// Whether this arrival began while a cold start's splash was still held.
+  /// Decided in [_hold], so a release in the middle of the picture hold
+  /// (the launch cap) still ends in a cut.
+  bool _beganBehindSplash = false;
+
   /// Frame time the placeholder started to wait (null: not in a frame).
   Duration? _waitStart;
 
@@ -187,6 +199,7 @@ class LoadRevealState extends State<LoadReveal>
     if (widget.child != null) {
       _phase = LoadRevealPhase.shown;
       _fade.value = 1;
+      _shownAfterFrame();
     } else {
       _waitStart = _frameStamp();
     }
@@ -216,6 +229,7 @@ class LoadRevealState extends State<LoadReveal>
 
   void _hold() {
     _phase = LoadRevealPhase.holding;
+    _beganBehindSplash = LaunchReveal.holding;
     _members.clear();
     // The cap counts from the frame the content arrived in.
     _holdStart = _frameStamp();
@@ -276,7 +290,12 @@ class LoadRevealState extends State<LoadReveal>
     _clock.stop();
     _members.clear();
     setState(() => _phase = LoadRevealPhase.shown);
-    if (!widget.animate || StashMotion.reduced(context)) {
+    if (!widget.animate ||
+        StashMotion.reduced(context) ||
+        // An arrival that began behind a cold start's splash is a cut, even
+        // if the splash leaves mid-hold: nothing fades in after the reveal.
+        _beganBehindSplash) {
+      // Completes the fade at once: [_faded] reports the content shown.
       _fade.value = 1;
     } else {
       _fade.duration = widget.fadeDuration;
@@ -286,7 +305,18 @@ class LoadRevealState extends State<LoadReveal>
 
   void _faded(AnimationStatus status) {
     // The placeholder leaves the tree once the content fully shows.
-    if (status == AnimationStatus.completed && mounted) setState(() {});
+    if (status == AnimationStatus.completed && mounted) {
+      setState(() {});
+      _shownAfterFrame();
+    }
+  }
+
+  /// [LoadReveal.onShown] once the frame with the content alone is built.
+  void _shownAfterFrame() {
+    if (widget.onShown == null) return;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _phase == LoadRevealPhase.shown) widget.onShown?.call();
+    });
   }
 
   @override

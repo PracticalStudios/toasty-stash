@@ -39,6 +39,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/launch/launch_reveal.dart';
 import '../../../ui/foundation/surface.dart';
 import '../../../ui/media/media_card.dart' show MediaPosterLayer;
 import '../../../ui/media/media_card_scrub.dart'
@@ -126,6 +127,17 @@ class CardPreviewScopeState extends ConsumerState<CardPreviewScope>
   int passes = 0;
 
   @override
+  void initState() {
+    super.initState();
+    LaunchReveal.settled.addListener(_onLaunchSettled);
+  }
+
+  /// Owner 2026-10-18: no preview starts during a cold start's reveal.
+  void _onLaunchSettled() {
+    if (LaunchReveal.settled.value) _schedule();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final ValueListenable<TickerModeData> t = TickerMode.getValuesNotifier(
@@ -139,6 +151,7 @@ class CardPreviewScopeState extends ConsumerState<CardPreviewScope>
 
   @override
   void dispose() {
+    LaunchReveal.settled.removeListener(_onLaunchSettled);
     _settle?.cancel();
     _ticker?.removeListener(_onTicker);
     _lifecycle?.dispose();
@@ -340,7 +353,12 @@ class CardPreviewScopeState extends ConsumerState<CardPreviewScope>
     passes++;
     _fast = false;
     final Rect? view = _viewport();
-    if (!_shown || view == null || _quiet || !widget.autoplay) {
+    if (!_shown ||
+        view == null ||
+        _quiet ||
+        !widget.autoplay ||
+        // The cold start's reveal is still running (LaunchReveal).
+        !LaunchReveal.settled.value) {
       unawaited(p.release());
       return;
     }

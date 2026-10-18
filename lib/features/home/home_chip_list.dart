@@ -227,6 +227,13 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
     }
     _generation = s.generation;
     _afterBuild(s);
+    // Owner 2026-10-18: on a cold start the splash waits for For you to
+    // show the saved cards, or its loading look when nothing is saved.
+    if (widget.spec == null &&
+        s.phase == HomeListPhase.loading &&
+        s.savedChecked) {
+      LaunchReveal.readyAfterFrame('home-loading');
+    }
     final HomeRowSpec? spec = widget.spec;
     final String title = spec == null
         ? l.forYouLabel
@@ -381,6 +388,10 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
         // skeleton (Q3 C, 260 ms); cards further down fill in on their own.
         LoadReveal.sliver(
           placeholder: skeletonBody,
+          // The cold start's splash leaves once For you shows (no-op later).
+          onShown: widget.spec == null
+              ? () => LaunchReveal.ready('home-foryou')
+              : null,
           child: body == null ? null : KeyedSubtree(key: _items, child: body),
         ),
         if (s.phase == HomeListPhase.ready)

@@ -10741,13 +10741,13 @@ abstract class AppLocalizations {
   /// No description provided for @adminChangelog100Edit.
   ///
   /// In en, this message translates to:
-  /// **'Edit, create and delete for all eight kinds'**
+  /// **'Edit and delete for all eight kinds, and create for performers, studios, tags, groups, galleries and markers'**
   String get adminChangelog100Edit;
 
   /// No description provided for @adminChangelog100Settings.
   ///
   /// In en, this message translates to:
-  /// **'Server settings, view-only jobs and server log, statistics and this about page'**
+  /// **'Server settings, running and stopping server tasks, a view-only server log, statistics and this about page'**
   String get adminChangelog100Settings;
 
   /// No description provided for @adminChangelog100Offline.

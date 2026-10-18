@@ -8,6 +8,7 @@ import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/launch/launch_reveal.dart';
 import '../../app/router/nav_intents.dart';
 import '../../app/session/server_session.dart';
 import '../../app/session/session_providers.dart';
@@ -412,6 +413,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
                           : null,
                       onReshuffle: reshuffle,
                       rowsLoading: home.phase == HomePhase.loading,
+                      // The first arrival of the rows is their first
+                      // showing: no D245 join (owner 2026-10-18).
+                      rowsArrived: ready,
                       // D57.7–8: unreachable rows reload by themselves when
                       // the server answers; no Retry chip for that.
                       onRetryRows:

@@ -1,18 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show appBuildName;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import '../domain/app_update.dart';
 import '../state/whats_new_tag.dart';
 import 'admin_parts.dart';
 
 /// One release of this app and its notes.
 class AppRelease {
-  const AppRelease(this.version, this.notes, {this.inDevelopment = false});
+  const AppRelease(this.version, this.notes);
   final String version;
   final List<String Function(AppLocalizations l)> notes;
-  final bool inDevelopment;
+
+  /// True while the running app is older than this release or a pre-release
+  /// of it (1.0.0-beta.5 for the 1.0.0 card). False for the release itself,
+  /// newer builds, and when the running version is unknown.
+  bool isInDevelopment(String? runningVersion) {
+    final AppVersion? running = AppVersion.tryParse(runningVersion);
+    final AppVersion? card = AppVersion.tryParse(version);
+    if (running == null || card == null) return false;
+    return running.compareTo(card) < 0;
+  }
 }
 
 /// This app's own release notes, newest first. Add a release at the top
@@ -28,7 +39,7 @@ final List<AppRelease> appReleases = <AppRelease>[
     (AppLocalizations l) => l.adminChangelog100Edit,
     (AppLocalizations l) => l.adminChangelog100Settings,
     (AppLocalizations l) => l.adminChangelog100Offline,
-  ], inDevelopment: true),
+  ]),
 ];
 
 /// Changelog: one card per release (prototype `tools-ver`). Opening it
@@ -90,7 +101,7 @@ class _ChangelogViewState extends ConsumerState<ChangelogView> {
                                 style: t.titleMedium,
                               ),
                             ),
-                            if (r.inDevelopment)
+                            if (r.isInDevelopment(appBuildName))
                               StashChip(
                                 label: l.adminChangelogInDevelopment,
                                 small: true,
