@@ -6535,13 +6535,13 @@ abstract class AppLocalizations {
   /// No description provided for @playerSeekBackLabel.
   ///
   /// In en, this message translates to:
-  /// **'Back {seconds} s'**
+  /// **'−{seconds}'**
   String playerSeekBackLabel(int seconds);
 
   /// No description provided for @playerSeekForwardLabel.
   ///
   /// In en, this message translates to:
-  /// **'Forward {seconds} s'**
+  /// **'+{seconds}'**
   String playerSeekForwardLabel(int seconds);
 
   /// No description provided for @playerNext.

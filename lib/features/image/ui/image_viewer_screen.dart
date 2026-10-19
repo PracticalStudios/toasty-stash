@@ -45,6 +45,7 @@ import '../../feed/domain/feed_album_layout.dart'
 import '../../feed/engine/feed_engine.dart' show FeedSettings;
 import '../../feed/state/feed_controller.dart'
     show FeedControllerControls, feedControllerProvider;
+import '../../foryou/state/foryou_settings.dart' show forYouSettingsProvider;
 import '../../settings/prefs/app_preferences.dart'
     show PreloadImages, galleryLineTopProvider, preloadImagesProvider;
 import '../../settings/state/settings_providers.dart'
@@ -711,14 +712,7 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
     final ImageViewerController? c = _controllerFor(
       ref.watch(imageSourceProvider),
     );
-    if (ref.exists(feedControllerProvider)) {
-      // The grid follows the Feed's grid size and full resolution.
-      ref.watch(
-        feedControllerProvider.select(
-          (s) => (s.settings.gridSize, s.settings.theaterFullRes),
-        ),
-      );
-    }
+    _watchGridSettings();
     final bool gridOk = c != null && _gridAvailable(c);
     // D99: pinch in / swipe down on the fitted photo pull it to the grid.
     // With the details open (the tablet side pane leaves the photo in

@@ -7,7 +7,7 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-10-18
+## [1.0.0] - 2026-10-19
 
 First stable release. Toasty Stash is an Android app for phones and tablets that browses and plays a Stash server's library.
 
@@ -31,6 +31,9 @@ First stable release. Toasty Stash is an Android app for phones and tablets that
 
 ### Since 1.0.0-beta.5
 - Launch: the splash stays up until Home is ready behind it (at most 1.5 s longer) and then shows it in place, with no slide. First-run setup opens the same way. Home chips appear in place and the For you preview starts once the splash is gone.
+- Photo set grids: the full resolution switch and the grid size are one shared choice, the last one set in any photo set grid, whether the set was opened from Home, Feed or Browse, and they stay after a restart.
+- Photo viewer: switching from a single image to the grid before the thumbnails load no longer flashes a dark frame.
+- Double-tap seek: the marker and the screen reader show only the signed number again (+10, −10, adding up on repeated double taps), with no words.
 
 ## [1.0.0-beta.5] - 2026-10-17
 

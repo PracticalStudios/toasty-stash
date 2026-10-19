@@ -23,17 +23,36 @@ extension _ImageViewerModes on _ImageViewerScreenState {
   bool _gridAvailable(ImageViewerController c) =>
       c.images.list.galleryId != null && !c.images.list.isSingle;
 
-  /// The Feed's saved grid settings when the Feed runs (it always does
-  /// when a gallery post opened the viewer); defaults otherwise.
+  /// The Feed's saved grid settings: the running Feed's, else the saved
+  /// ones (a Home or Browse opener has no Feed running); defaults while
+  /// they load.
   FeedSettings get _feedSettings => ref.exists(feedControllerProvider)
       ? ref.read(feedControllerProvider).settings
-      : FeedSettings.defaults;
+      : ref.read(forYouSettingsProvider).settings;
 
   /// Photos per grid page: the user's grid size on every screen (D99.6A).
   int _gridSize() => resolvedGridSize(
     _gridSizeOverride ?? _feedSettings.gridSize,
     MediaQuery.sizeOf(context),
   );
+
+  /// The grid follows the grid size and full resolution of the running
+  /// Feed, else of the saved Feed settings (Home and Browse openers).
+  void _watchGridSettings() {
+    if (ref.exists(feedControllerProvider)) {
+      ref.watch(
+        feedControllerProvider.select(
+          (s) => (s.settings.gridSize, s.settings.theaterFullRes),
+        ),
+      );
+    } else {
+      ref.watch(
+        forYouSettingsProvider.select(
+          (v) => (v.settings.gridSize, v.settings.theaterFullRes),
+        ),
+      );
+    }
+  }
 
   bool get _gridFullRes => _fullResOverride ?? _feedSettings.theaterFullRes;
 
@@ -268,6 +287,8 @@ extension _ImageViewerModes on _ImageViewerScreenState {
     // a moved value is saved (this bypasses _setOverlay, which would do
     // it).
     _delayRow.collapse();
+    // Still on screen under the page (a quick way back): the move keeps it.
+    final ImageProvider<Object>? standIn = _standIn;
     _rebuildWith(() {
       _overlay.value = false;
       _turns.value = 0;
@@ -297,6 +318,7 @@ extension _ImageViewerModes on _ImageViewerScreenState {
         groundTo: 0,
         toSingle: false,
         turnsFrom: turns,
+        standIn: standIn,
       ),
       duration,
     );
@@ -513,10 +535,16 @@ extension _ImageViewerModes on _ImageViewerScreenState {
     }
   }
 
-  /// Saves a grid setting in the Feed's settings when the Feed runs; the
+  /// Saves a grid setting in the Feed's settings: in the running Feed, else
+  /// in the saved ones (the same path as Settings > Feed & Reels); the
   /// viewer keeps it for this visit either way.
   void _saveGridSetting(String key, Object value) {
-    if (!ref.exists(feedControllerProvider)) return;
+    if (!ref.exists(feedControllerProvider)) {
+      ref.read(forYouSettingsProvider.notifier).applySoon(<String, Object?>{
+        key: value,
+      });
+      return;
+    }
     ref.read(feedControllerProvider.notifier).applySettings(<String, Object?>{
       key: value,
     });

@@ -3690,12 +3690,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playerSeekBackLabel(int seconds) {
-    return 'Back $seconds s';
+    return '−$seconds';
   }
 
   @override
   String playerSeekForwardLabel(int seconds) {
-    return 'Forward $seconds s';
+    return '+$seconds';
   }
 
   @override

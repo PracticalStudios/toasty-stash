@@ -25,6 +25,21 @@ import '../../../ui/media/media_decode_memory.dart';
 import '../../../ui/ui.dart' show StashPicture;
 import 'viewer_flight.dart' show viewerFitRect;
 
+/// The stand-in's picture and fit, shared with the move to the grid
+/// ([ViewerFlightLayer]) so the crop never jumps: the decoded copy in
+/// memory if any; cover in the photo's own rect once its size is known,
+/// else contain in the window.
+Widget standInPhoto(ImageProvider<Object> image, ImageCard? card) {
+  final MediaFileInfo? f = card?.primaryFile;
+  final bool sized = f != null && f.width > 0 && f.height > 0;
+  return StashPicture(
+    image: MediaDecodeMemory.paintedOf(image) ?? image,
+    fit: sized ? BoxFit.cover : BoxFit.contain,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+  );
+}
+
 class ViewerOpenStandIn extends StatelessWidget {
   const ViewerOpenStandIn({
     super.key,
@@ -54,14 +69,7 @@ class ViewerOpenStandIn extends StatelessWidget {
     final bool sized = f != null && f.width > 0 && f.height > 0;
     // The decoded copy still in the image cache paints on this first frame
     // (no disk read); the given provider is the fallback.
-    final ImageProvider<Object> drawn =
-        MediaDecodeMemory.paintedOf(image) ?? image;
-    final Widget picture = StashPicture(
-      image: drawn,
-      fit: sized ? BoxFit.cover : BoxFit.contain,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-    );
+    final Widget picture = standInPhoto(image, c);
     return IgnorePointer(
       key: layerKey,
       child: sized

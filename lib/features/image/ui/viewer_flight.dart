@@ -25,6 +25,7 @@ import '../../../data/repos/entities/entity_repositories.dart';
 import '../../../ui/media/media_decode_memory.dart';
 import '../../../ui/ui.dart';
 import 'viewer_image.dart' show viewerDecodeProvider;
+import 'viewer_open_stand_in.dart' show standInPhoto;
 
 /// One move between the modes.
 class ViewerFlight {
@@ -37,6 +38,7 @@ class ViewerFlight {
     required this.groundTo,
     required this.toSingle,
     this.turnsFrom = 0,
+    this.standIn,
   });
 
   /// The photo's list position and card.
@@ -57,6 +59,11 @@ class ViewerFlight {
   /// Quarter turns the photo starts at (it was turned in single mode); it
   /// unturns on the way (D99 r1 P3-6).
   final int turnsFrom;
+
+  /// The tapped card's painted picture while the single view still showed
+  /// it as its stand-in (a quick way back to the grid): drawn under the
+  /// thumbnail so the photo never leaves its place bare (blip fix).
+  final ImageProvider<Object>? standIn;
 }
 
 /// Draws [flight] at [t] (0..1, already eased). With [live] (a pinch out
@@ -143,12 +150,21 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
     _dropAbandonedFull();
     final ImageProvider<Object>? thumb = _thumb;
     final ImageProvider<Object>? full = _fullDropped ? null : _full;
+    final ImageProvider<Object>? stand = widget.flight.standIn;
     final Widget photo = ClipRect(
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
           if (thumb == null)
-            const SizedBox.expand(key: ValueKey<String>('viewer-flight-thumb'))
+            // No thumbnail decode: the stand-in alone fills the place.
+            stand == null
+                ? const SizedBox.expand(
+                    key: ValueKey<String>('viewer-flight-thumb'),
+                  )
+                : KeyedSubtree(
+                    key: const ValueKey<String>('viewer-flight-thumb'),
+                    child: standInPhoto(stand, widget.flight.card),
+                  )
           else
             // Media rework step 3: each layer claims its own picture (the
             // flight's full photo is the flight's want; the single page under
@@ -158,6 +174,24 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
               key: const ValueKey<String>('viewer-flight-thumb'),
               image: thumb,
               fit: BoxFit.cover,
+              // The stand-in shows only until the thumbnail has painted (a
+              // translucent picture is never drawn twice).
+              frameBuilder:
+                  (BuildContext c, Widget child, int? frame, bool sync) =>
+                      stand == null || sync || frame != null
+                      ? child
+                      : Stack(
+                          fit: StackFit.expand,
+                          children: <Widget>[
+                            KeyedSubtree(
+                              key: const ValueKey<String>(
+                                'viewer-flight-stand-in',
+                              ),
+                              child: standInPhoto(stand, widget.flight.card),
+                            ),
+                            child,
+                          ],
+                        ),
             ),
           if (full != null)
             StashPicture(

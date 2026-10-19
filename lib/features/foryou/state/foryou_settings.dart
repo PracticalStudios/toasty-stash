@@ -61,6 +61,7 @@ const Set<String> feedOnlySettingKeys = <String>{
   'filterMode',
   'volume',
   'gridSize',
+  'theaterFullRes',
 };
 
 /// What the panel shows.
@@ -308,7 +309,45 @@ class ForYouSettingsController extends Notifier<ForYouSettingsView> {
   /// Ignored while the values load or were loaded for another server (W1).
   void apply(Map<String, Object?> partial) {
     if (partial.isEmpty) return;
+    _stamp(partial);
     _settings(<String, Object?>{'k': 'fyApply', 'p': partial});
+  }
+
+  /// Per key, the number of the latest edit made through [apply] /
+  /// [applySoon]: a late merge skips keys edited since.
+  final Map<String, int> _editSeq = <String, int>{};
+  int _editCount = 0;
+
+  Map<String, int> _stamp(Map<String, Object?> partial) => <String, int>{
+    for (final String k in partial.keys) k: _editSeq[k] = ++_editCount,
+  };
+
+  /// [apply] for a choice that must stick even when made before the values
+  /// have loaded (the photo set grid's toggles): while they load, with no
+  /// running Feed, the change is saved as an edit of the stored state
+  /// (queued behind the load's read in the server's write order, so only
+  /// these keys change and every other key keeps its stored value), then
+  /// shown. A failed save is kept under the server like any other edit.
+  /// Every other caller keeps [apply]'s ignore-while-loading rule.
+  void applySoon(Map<String, Object?> partial) {
+    if (partial.isEmpty) return;
+    if (_editable || !state.loading || _sink != null) return apply(partial);
+    final int run = _run;
+    final Map<String, int> mine = _stamp(partial);
+    _write(forYouSettingsEdit(<String, Object?>{'k': 'fyApply', 'p': partial}));
+    unawaited(
+      _writer.after(() async {
+        if (!ref.mounted || run != _run || state.loading) return;
+        // Never over a newer edit of the same key (a Settings apply that
+        // landed after the load and before this step).
+        final Map<String, Object?> late = <String, Object?>{
+          for (final MapEntry<String, Object?> e in partial.entries)
+            if (_editSeq[e.key] == mine[e.key]) e.key: e.value,
+        };
+        if (late.isEmpty) return;
+        state = state.copyWith(settings: state.settings.merge(late));
+      }),
+    );
   }
 
   /// Applies the settings change [data] ([forYouPartialOf]: the keys to
