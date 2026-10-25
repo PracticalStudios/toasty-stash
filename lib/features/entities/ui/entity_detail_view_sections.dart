@@ -15,13 +15,16 @@ extension _EntityDetailViewSections on _EntityDetailViewState {
   );
 
   /// About, include-children switch, related shelves, key facts, links,
-  /// custom fields, stash IDs and More (empty ones left out).
+  /// custom fields, stash IDs and More (empty ones left out). [block]: a
+  /// studio's About block (D251), which shows the description itself and
+  /// leaves the switch to the page.
   List<Widget> _sections(
     AppLocalizations l,
     EntityDetail d,
     EntityDetailActions actions,
     double gutter, {
     List<RelatedSpec>? shelves,
+    bool block = false,
   }) {
     final String? about = entityAbout(d);
     final bool hasChildren = _hasChildren(d);
@@ -33,7 +36,7 @@ extension _EntityDetailViewSections on _EntityDetailViewState {
     final List<StashIdLink> stashIds = entityStashIds(d);
     final List<EntityFact> facts = entityKeyFacts(l, d);
     return <Widget>[
-      if (about != null)
+      if (about != null && !block)
         EntitySection(
           key: const ValueKey<String>('entity-about-section'),
           title: d is TagEntity
@@ -44,7 +47,7 @@ extension _EntityDetailViewSections on _EntityDetailViewState {
           gutter: gutter,
           child: EntityAbout(text: about),
         ),
-      if (hasChildren)
+      if (hasChildren && !block)
         EntityIncludeChildrenRow(
           label: d is StudioEntity
               ? l.entityIncludeSubStudios

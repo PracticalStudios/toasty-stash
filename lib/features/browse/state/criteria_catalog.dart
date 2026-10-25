@@ -1,10 +1,6 @@
-import 'dart:convert';
-
 import '../domain/criterion.dart';
-import '../domain/criterion_modifier.dart';
 import '../domain/criterion_registry.dart';
 import '../domain/filter_entity.dart';
-import '../domain/object_filter.dart';
 import '../model/browse_kind.dart';
 
 /// How a criterion is edited in the Browse filter panel.
@@ -181,121 +177,6 @@ Criterion? favoriteCriterion(BrowseKind kind) => switch (kind) {
   BrowseKind.studio ||
   BrowseKind.tag => const BooleanCriterion(id: 'favorite', value: true),
   _ => null,
-};
-
-/// Quick chips per kind (prototype `quickChips` in js/filters.js).
-enum QuickChipId {
-  unorganized,
-  hasMarkers,
-  uhd,
-  resumable,
-  unplayed,
-  oCount,
-  favorites,
-  hasScenes,
-  hasChapters,
-}
-
-class QuickChip {
-  const QuickChip(this.id, this.criterion);
-
-  final QuickChipId id;
-  final Criterion criterion;
-
-  /// On when the filter holds exactly this criterion.
-  bool isOn(ObjectFilter filter) {
-    final Criterion? c = filter[criterion.id];
-    return c != null && _same(c, criterion);
-  }
-
-  /// Adds the criterion, or removes it when already on.
-  ObjectFilter toggle(ObjectFilter filter) => isOn(filter)
-      ? filter.without(criterion.id)
-      : filter.withCriterion(criterion);
-
-  static bool _same(Criterion a, Criterion b) =>
-      jsonEncode(a.toSavedJson()) == jsonEncode(b.toSavedJson());
-}
-
-const Criterion _unorganized = BooleanCriterion(id: 'organized', value: false);
-const Criterion _oCount = NumberCriterion(
-  id: 'o_counter',
-  isFloat: false,
-  modifier: CriterionModifier.greaterThan,
-  value: 0,
-);
-
-List<QuickChip> quickChips(BrowseKind kind) => switch (kind) {
-  BrowseKind.scene => const <QuickChip>[
-    QuickChip(QuickChipId.unorganized, _unorganized),
-    QuickChip(
-      QuickChipId.hasMarkers,
-      StringValueCriterion(id: 'has_markers', value: 'true'),
-    ),
-    // Shorter side above 1440p's range = 1920 and up (the prototype's "4K"
-    // label threshold).
-    QuickChip(
-      QuickChipId.uhd,
-      ResolutionCriterion(
-        id: 'resolution',
-        modifier: CriterionModifier.greaterThan,
-        label: '1440p',
-        value: 'QUAD_HD',
-      ),
-    ),
-    QuickChip(
-      QuickChipId.resumable,
-      NumberCriterion(
-        id: 'resume_time',
-        isFloat: false,
-        modifier: CriterionModifier.greaterThan,
-        value: 0,
-      ),
-    ),
-    QuickChip(
-      QuickChipId.unplayed,
-      NumberCriterion(
-        id: 'play_count',
-        isFloat: false,
-        modifier: CriterionModifier.equals,
-        value: 0,
-      ),
-    ),
-    QuickChip(QuickChipId.oCount, _oCount),
-  ],
-  BrowseKind.performer => const <QuickChip>[
-    QuickChip(
-      QuickChipId.favorites,
-      BooleanCriterion(id: 'filter_favorites', value: true),
-    ),
-    QuickChip(
-      QuickChipId.hasScenes,
-      NumberCriterion(
-        id: 'scene_count',
-        isFloat: false,
-        modifier: CriterionModifier.greaterThan,
-        value: 0,
-      ),
-    ),
-  ],
-  BrowseKind.gallery => const <QuickChip>[
-    QuickChip(QuickChipId.unorganized, _unorganized),
-    QuickChip(
-      QuickChipId.hasChapters,
-      StringValueCriterion(id: 'has_chapters', value: 'true'),
-    ),
-  ],
-  BrowseKind.image => const <QuickChip>[
-    QuickChip(QuickChipId.unorganized, _unorganized),
-    QuickChip(QuickChipId.oCount, _oCount),
-  ],
-  BrowseKind.studio || BrowseKind.tag => const <QuickChip>[
-    QuickChip(
-      QuickChipId.favorites,
-      BooleanCriterion(id: 'favorite', value: true),
-    ),
-  ],
-  BrowseKind.group || BrowseKind.marker => const <QuickChip>[],
 };
 
 /// Resolution choices in the editor: `ResolutionEnum` value and the label

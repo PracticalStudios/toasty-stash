@@ -1,7 +1,7 @@
-/// The Saved kind of the Reels picker page (D229; mockup
-/// `mockups/decisions/reels-filter-demo-2.html`, slides 5 and 13): the
-/// server's saved scene filters, one choice at a time (round marks, not
-/// ticks), each with a pin that keeps it in the quick-filter row.
+/// The saved-filter list of the Reels Filter window (D229, D253; mockup
+/// `mockups/decisions/reels-filter-prototype.html`): the server's saved
+/// scene filters, one choice at a time (round marks, not ticks). The pins
+/// went with the quick filters (D253 Q2 A).
 ///
 /// The list is the browse picker ([IdPicker]) fed from the saved filters
 /// the Reels screen holds, a page at a time, with the search matched by
@@ -133,25 +133,25 @@ class ReelsSavedPages {
   }
 }
 
-/// One saved filter: the round mark, its name (with "Active" under it
-/// while it is on) and its pin.
+/// One saved filter: the round mark and its name (with "Active" under it
+/// while it is on), then rename and delete (D253 prototype).
 class ReelsSavedRow extends StatelessWidget {
   const ReelsSavedRow({
     super.key,
     required this.id,
     required this.name,
     required this.active,
-    required this.pinned,
     required this.onSelect,
-    required this.onPin,
+    this.onRename,
+    this.onDelete,
   });
 
   final String id;
   final String name;
   final bool active;
-  final bool pinned;
   final VoidCallback onSelect;
-  final VoidCallback onPin;
+  final VoidCallback? onRename;
+  final VoidCallback? onDelete;
 
   /// One row is at least this tall (the tick rows next door are too).
   static const double minHeight = 56;
@@ -181,6 +181,7 @@ class ReelsSavedRow extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(
                     start: StashTokens.space4,
+                    end: StashTokens.space2,
                     top: StashTokens.space2,
                     bottom: StashTokens.space2,
                   ),
@@ -222,25 +223,23 @@ class ReelsSavedRow extends StatelessWidget {
             ),
           ),
         ),
-        Semantics(
-          container: true,
-          button: true,
-          label: pinned
-              ? l.reelsSavedPinnedA11y(name)
-              : l.reelsSavedNotPinnedA11y(name),
-          onTap: onPin,
-          excludeSemantics: true,
-          child: IconButton(
-            key: ValueKey<String>('reels-saved-pin-$id'),
-            onPressed: onPin,
-            icon: Icon(
-              pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-              size: StashTokens.iconSm,
-              color: pinned ? accent : p.textTertiary,
-            ),
+        if (onRename != null)
+          StashIconButton(
+            key: ValueKey<String>('reels-saved-rename-$id'),
+            icon: Icons.drive_file_rename_outline_rounded,
+            semanticLabel: l.browseSavedRename(name),
+            variant: StashIconButtonVariant.muted,
+            onPressed: onRename,
           ),
-        ),
-        const SizedBox(width: StashTokens.space2),
+        if (onDelete != null)
+          StashIconButton(
+            key: ValueKey<String>('reels-saved-delete-$id'),
+            icon: Icons.delete_outline_rounded,
+            semanticLabel: l.browseSavedDelete(name),
+            variant: StashIconButtonVariant.muted,
+            onPressed: onDelete,
+          ),
+        const SizedBox(width: StashTokens.space1),
       ],
     );
   }

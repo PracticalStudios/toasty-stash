@@ -26,22 +26,20 @@ String gallerySortOrderLabel(
   bool ascending, {
   bool spoken = false,
 }) => switch (key) {
-      'date' ||
-      'file_mod_time' ||
-      'updated_at' => ascending ? l.gallerySortOldest : l.gallerySortNewest,
-      'created_at' =>
-        ascending ? l.gallerySortFirstAdded : l.gallerySortRecentlyAdded,
-      'title' ||
-      'path' ||
-      'name' =>
-        spoken
-            ? (ascending ? l.gallerySortAzSpoken : l.gallerySortZaSpoken)
-            : (ascending ? l.gallerySortAz : l.gallerySortZa),
-      'filesize' ||
-      'file_count' => ascending ? l.gallerySortSmallest : l.gallerySortLargest,
-      'random' => l.gallerySortRandom,
-      _ => ascending ? l.gallerySortLowest : l.gallerySortHighest,
-    };
+  'date' ||
+  'file_mod_time' ||
+  'updated_at' => ascending ? l.gallerySortOldest : l.gallerySortNewest,
+  'created_at' =>
+    ascending ? l.gallerySortFirstAdded : l.gallerySortRecentlyAdded,
+  'title' || 'path' || 'name' =>
+    spoken
+        ? (ascending ? l.gallerySortAzSpoken : l.gallerySortZaSpoken)
+        : (ascending ? l.gallerySortAz : l.gallerySortZa),
+  'filesize' ||
+  'file_count' => ascending ? l.gallerySortSmallest : l.gallerySortLargest,
+  'random' => l.gallerySortRandom,
+  _ => ascending ? l.gallerySortLowest : l.gallerySortHighest,
+};
 
 /// Bubble text of [sort]: its plain-word order and a direction arrow
 /// ("Newest ↓", "A–Z ↑"); the random sort has no arrow.
@@ -194,22 +192,25 @@ class _GallerySortWindowState extends State<_GallerySortWindow> {
           BrowseSectionLabel(l.browseSortDirection),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: StashTokens.space4),
-            child: StashSegmented<SortDirection>(
-              segments: <StashSegment<SortDirection>>[
-                StashSegment<SortDirection>(
-                  value: SortDirection.asc,
-                  label: l.browseDirectionAsc,
-                  icon: Icons.arrow_upward_rounded,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StashSegmented<SortDirection>(
+                segments: <StashSegment<SortDirection>>[
+                  StashSegment<SortDirection>(
+                    value: SortDirection.asc,
+                    label: l.browseDirectionAsc,
+                    icon: Icons.arrow_upward_rounded,
+                  ),
+                  StashSegment<SortDirection>(
+                    value: SortDirection.desc,
+                    label: l.browseDirectionDesc,
+                    icon: Icons.arrow_downward_rounded,
+                  ),
+                ],
+                selected: _current.direction,
+                onChanged: (SortDirection d) => _apply(
+                  SortSpec(_current.key, d, randomSeed: _current.randomSeed),
                 ),
-                StashSegment<SortDirection>(
-                  value: SortDirection.desc,
-                  label: l.browseDirectionDesc,
-                  icon: Icons.arrow_downward_rounded,
-                ),
-              ],
-              selected: _current.direction,
-              onChanged: (SortDirection d) => _apply(
-                SortSpec(_current.key, d, randomSeed: _current.randomSeed),
               ),
             ),
           ),

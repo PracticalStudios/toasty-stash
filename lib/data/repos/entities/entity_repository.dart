@@ -126,12 +126,21 @@ class EntityNamesOperation {
     required String filterVariable,
     required String filterType,
     required this.imageField,
+    this.countField,
   }) : document = parseString(
          'query $operationName(\$filter: FindFilterType, '
          '\$$filterVariable: $filterType) { '
          '$root(filter: \$filter, $filterVariable: \$$filterVariable) '
          '{ count $list { id name $imageField } } }',
-       );
+       ),
+       documentWithCounts = countField == null
+           ? null
+           : parseString(
+               'query $operationName(\$filter: FindFilterType, '
+               '\$$filterVariable: $filterType) { '
+               '$root(filter: \$filter, $filterVariable: \$$filterVariable) '
+               '{ count $list { id name $imageField $countField } } }',
+             );
 
   final String operationName;
 
@@ -143,6 +152,27 @@ class EntityNamesOperation {
   /// group.
   final String imageField;
   final DocumentNode document;
+
+  /// The per-row scene count field (`scene_count`), asked only by a
+  /// caller that shows it (the Reels Filter window, D253); null for a
+  /// type without one. Browse's pickers never ask for it: the server
+  /// counts scenes for every row it returns.
+  final String? countField;
+
+  /// [document] with [countField] in each row; null without one.
+  final DocumentNode? documentWithCounts;
+
+  /// The per-row counts of an answer of [documentWithCounts], by id.
+  Map<String, int> readCounts(Map<String, dynamic> data) {
+    final Object? rows = (data[root] as Map<String, dynamic>?)?[list];
+    final String? field = countField;
+    if (rows is! List<Object?> || field == null) return const <String, int>{};
+    return <String, int>{
+      for (final Object? row in rows)
+        if (row case {'id': final String id})
+          if (row[field] case final int n) id: n,
+    };
+  }
 
   /// The rows of an answer, in server order. A row without an id or a
   /// name is left out; an answer without the list is a shape mismatch.
@@ -177,10 +207,14 @@ class EntityNamesOperation {
 /// A page of [EntityRepository.namesPage]: its rows, and how many rows
 /// match in all pages (null when the server did not say).
 class EntityNames {
-  const EntityNames(this.rows, {this.count});
+  const EntityNames(this.rows, {this.count, this.sceneCounts});
 
   final List<EntityRef> rows;
   final int? count;
+
+  /// Scene count per row id, when they were asked for
+  /// ([EntityRepository.namesPage] `withSceneCounts`); null otherwise.
+  final Map<String, int>? sceneCounts;
 }
 
 /// Read side of one entity type (P2.0): paged list with a memoized count,
@@ -244,6 +278,7 @@ class EntityRepository<C, D> {
     String? q,
     Map<String, dynamic>? filter,
     RequestAbortToken? cancel,
+    bool withSceneCounts = false,
   }) async {
     final EntityNamesOperation? op = _ops.names;
     if (op == null) {
@@ -251,6 +286,11 @@ class EntityRepository<C, D> {
         UnknownFailure('No names query for this type'),
       );
     }
+    // The row counts only for a caller that shows them (D253 Reels
+    // window), and only for a type that has them.
+    final DocumentNode? counted = withSceneCounts
+        ? op.documentWithCounts
+        : null;
     final Failure? bad = _pageArgumentFailure(page, perPage, direction);
     if (bad != null) return Err<EntityNames>(bad);
     final String? dir = direction?.toUpperCase();
@@ -258,7 +298,8 @@ class EntityRepository<C, D> {
     return runRawOperation<EntityNames>(
       client: _client,
       log: log,
-      document: op.document,
+      document: counted ?? op.document,
+      // The same operation name: only the rows' fields differ.
       operationName: op.operationName,
       variables: <String, dynamic>{
         'filter': <String, dynamic>{
@@ -271,8 +312,11 @@ class EntityRepository<C, D> {
         _ops.filterVariable: ?filter,
       },
       cancel: cancel,
-      map: (Map<String, dynamic> d) =>
-          EntityNames(op.read(d, media), count: op.readCount(d)),
+      map: (Map<String, dynamic> d) => EntityNames(
+        op.read(d, media),
+        count: op.readCount(d),
+        sceneCounts: counted == null ? null : op.readCounts(d),
+      ),
     );
   }
 

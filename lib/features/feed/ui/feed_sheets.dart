@@ -18,6 +18,7 @@ import '../../../ui/ui.dart';
 import '../../browse/domain/object_filter.dart';
 import '../../browse/model/browse_kind.dart';
 import '../../browse/ui/browse_sheet.dart';
+import '../../browse/ui/browse_sheets.dart' show showSavedFiltersSheetFor;
 import '../../browse/ui/filter_panel.dart';
 import '../../foryou/ui/foryou_settings_panel.dart';
 import '../../settings/catalog/setting_definitions.dart' show SettingsSectionId;
@@ -28,6 +29,7 @@ import '../engine/feed_engine.dart';
 import '../index/feed_index_sync.dart';
 import '../state/feed_controller.dart';
 import '../state/feed_view_state.dart';
+import 'feed_saved_filters.dart';
 
 // ---------------------------------------------------------------- settings
 
@@ -228,49 +230,59 @@ Future<void> showFeedFilterSheet(BuildContext context, WidgetRef ref) {
     context,
     title: l.feedFilterTitle,
     tall: true,
+    bodyFlows: true,
     body: (BuildContext sheet) =>
         _FilterBody(draft: draft, mode: st.settings.filterMode),
-    footer: (BuildContext sheet) => Row(
-      children: <Widget>[
-        Expanded(
-          child: StashButton(
-            key: const ValueKey<String>('feed-filter-clear'),
-            label: l.feedClearFilters,
-            variant: StashButtonVariant.text,
-            onPressed: () {
-              Navigator.of(sheet).pop();
-              ctl.setFilters(FeedFilters());
-            },
+    // Two even halves as before; a short window (under 480 dp tall) puts
+    // the footer in a sideways scroll with no width to share, so there the
+    // buttons sit at their own width (Expanded would throw).
+    footer: (BuildContext sheet) => LayoutBuilder(
+      builder: (BuildContext _, BoxConstraints box) => Row(
+        mainAxisSize: box.hasBoundedWidth ? MainAxisSize.max : MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            fit: box.hasBoundedWidth ? FlexFit.tight : FlexFit.loose,
+            child: StashButton(
+              key: const ValueKey<String>('feed-filter-clear'),
+              label: l.feedClearFilters,
+              variant: StashButtonVariant.text,
+              onPressed: () {
+                Navigator.of(sheet).pop();
+                ref.read(feedSavedPicksProvider.notifier).clear();
+                ctl.setFilters(FeedFilters());
+              },
+            ),
           ),
-        ),
-        const SizedBox(width: StashTokens.space2),
-        Expanded(
-          child: StashButton(
-            key: const ValueKey<String>('feed-filter-apply'),
-            label: l.feedApplyFilters,
-            variant: StashButtonVariant.filled,
-            onPressed: () {
-              Navigator.of(sheet).pop();
-              ctl.setFilters(draft.value);
-            },
+          const SizedBox(width: StashTokens.space2),
+          Flexible(
+            fit: box.hasBoundedWidth ? FlexFit.tight : FlexFit.loose,
+            child: StashButton(
+              key: const ValueKey<String>('feed-filter-apply'),
+              label: l.feedApplyFilters,
+              variant: StashButtonVariant.filled,
+              onPressed: () {
+                Navigator.of(sheet).pop();
+                ctl.setFilters(draft.value);
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   ).whenComplete(draft.dispose);
 }
 
-class _FilterBody extends StatefulWidget {
+class _FilterBody extends ConsumerStatefulWidget {
   const _FilterBody({required this.draft, required this.mode});
 
   final ValueNotifier<FeedFilters> draft;
   final FeedFilterMode mode;
 
   @override
-  State<_FilterBody> createState() => _FilterBodyState();
+  ConsumerState<_FilterBody> createState() => _FilterBodyState();
 }
 
-class _FilterBodyState extends State<_FilterBody> {
+class _FilterBodyState extends ConsumerState<_FilterBody> {
   late BrowseKind _kind = widget.mode == FeedFilterMode.galleries
       ? BrowseKind.gallery
       : BrowseKind.scene;
@@ -293,6 +305,15 @@ class _FilterBodyState extends State<_FilterBody> {
       valueListenable: widget.draft,
       builder: (BuildContext context, FeedFilters f, Widget? _) {
         final bool scenes = _kind == BrowseKind.scene;
+        final ObjectFilter criteria = scenes ? f.scenes : f.galleries;
+        // D161: the chip carries the name of the saved filter these
+        // criteria still equal.
+        final FeedSavedPick? pick = activeFeedPick(
+          ref.watch(feedSavedPicksProvider),
+          _kind,
+          criteria,
+          f.chipOf(scenesType: scenes),
+        );
         return SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -313,10 +334,16 @@ class _FilterBodyState extends State<_FilterBody> {
                     prefixIcon: const Icon(Icons.search_rounded),
                     isDense: true,
                   ),
+                  // D255: typing removes the search chip of every type
+                  // the box searches, for good (one search per request).
                   onChanged: (String v) => widget.draft.value = widget
                       .draft
                       .value
-                      .copyWith(search: v),
+                      .copyWith(search: v)
+                      .withoutChips(
+                        ofScenes: widget.mode != FeedFilterMode.galleries,
+                        ofGalleries: widget.mode != FeedFilterMode.scenes,
+                      ),
                 ),
               ),
               if (widget.mode == FeedFilterMode.all)
@@ -325,26 +352,42 @@ class _FilterBodyState extends State<_FilterBody> {
                     horizontal: StashTokens.space4,
                     vertical: StashTokens.space2,
                   ),
-                  child: StashSegmented<BrowseKind>(
-                    key: const ValueKey<String>('feed-filter-kind'),
-                    segments: <StashSegment<BrowseKind>>[
-                      StashSegment<BrowseKind>(
-                        value: BrowseKind.scene,
-                        label: l.feedModeScenes,
-                      ),
-                      StashSegment<BrowseKind>(
-                        value: BrowseKind.gallery,
-                        label: l.feedModeGalleries,
-                      ),
-                    ],
-                    selected: _kind,
-                    onChanged: (BrowseKind k) => setState(() => _kind = k),
+                  // D252: the outline hugs the two buttons, not the row.
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: StashSegmented<BrowseKind>(
+                      key: const ValueKey<String>('feed-filter-kind'),
+                      segments: <StashSegment<BrowseKind>>[
+                        StashSegment<BrowseKind>(
+                          value: BrowseKind.scene,
+                          label: l.feedModeScenes,
+                        ),
+                        StashSegment<BrowseKind>(
+                          value: BrowseKind.gallery,
+                          label: l.feedModeGalleries,
+                        ),
+                      ],
+                      selected: _kind,
+                      onChanged: (BrowseKind k) => setState(() => _kind = k),
+                    ),
                   ),
                 ),
               BrowseFilterPanel(
                 key: ValueKey<BrowseKind>(_kind),
                 kind: _kind,
-                filter: scenes ? f.scenes : f.galleries,
+                filter: criteria,
+                savedName: pick?.name,
+                searchChip: f.chipOf(scenesType: scenes),
+                onSearchRemoved: () => widget.draft.value = widget.draft.value
+                    .withChip(scenesType: scenes),
+                onSaved: () => showSavedFiltersSheetFor(
+                  context,
+                  FeedSavedHost(
+                    kind: _kind,
+                    draft: widget.draft,
+                    container: ProviderScope.containerOf(context),
+                  ),
+                ),
                 onChanged: (ObjectFilter next) => widget.draft.value = scenes
                     ? f.copyWith(scenes: next)
                     : f.copyWith(galleries: next),

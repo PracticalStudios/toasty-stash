@@ -245,15 +245,6 @@ abstract final class SettingsStrings {
     // D90 2b: the Settings row of the "Fill the screen" toggle.
     'reelsFillScreen' => l.reelsFillScreen,
     'feedGalleryOpen' => l.settingsFeedGalleryOpenLabel,
-    // D85.2 quick filter rows (Settings > Feed & Reels > Reels).
-    'reelsQuickFilters' => l.reelsQuickSettingsTitle,
-    'reelsShowPortrait' || 'reelsDefaultPortrait' => l.reelsQuickPortrait,
-    'reelsShowShort' || 'reelsDefaultShort' => l.reelsQuickShortName,
-    'reelsShowUnwatched' || 'reelsDefaultUnwatched' => l.reelsQuickUnwatched,
-    'reelsShowFavorites' || 'reelsDefaultFavorites' => l.reelsQuickFavorites,
-    'reelsShowRecent' || 'reelsDefaultRecent' => l.reelsQuickRecentName,
-    'reelsShortSeconds' => l.reelsQuickShortUnder,
-    'reelsRecentDays' => l.reelsQuickRecentWithin,
     'searchHistory' => l.setAppSearchHistoryLabel,
     'searchMinChars' => l.setAppSearchMinCharsLabel,
     'imageCacheMb' => l.setAppImageCacheMbLabel,

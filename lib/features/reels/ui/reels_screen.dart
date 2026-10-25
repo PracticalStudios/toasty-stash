@@ -63,10 +63,7 @@ import '../../player/service/player_service.dart';
 import '../../player/service/sprite_scrubber.dart';
 import '../../player/ui/player_accounting.dart';
 import '../../scene/ui/scene_format.dart';
-import '../../settings/catalog/setting_definitions.dart';
 import '../../settings/prefs/app_preferences.dart';
-import '../../settings/settings_routes.dart';
-import '../../settings/state/settings_providers.dart';
 import '../data/reels_source.dart';
 import '../domain/reels_domain.dart';
 import 'reels_chrome.dart';
@@ -75,8 +72,7 @@ import 'reels_hearts.dart';
 import 'reels_landing.dart';
 import 'reels_seek_feedback.dart';
 import 'reels_page.dart';
-import 'reels_picks_page.dart';
-import 'reels_picks_saved.dart';
+import 'reels_filter_window.dart';
 import 'reels_pinch.dart';
 import 'reels_play_pause.dart';
 import 'reels_players.dart';
@@ -126,6 +122,16 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     implements ReelsScreenHost {
   ReelsRuntime? _rt;
   PageController? _pager;
+
+  /// The last Filter or Sort tap made before the screen state existed
+  /// (a return to Reels, a slow start). It opens that window once the
+  /// screen is entered; leaving Reels or losing the server drops it.
+  ReelsIntent? _earlyTap;
+
+  /// When [_earlyTap] was made; a tap older than [_earlyTapMaxAgeMs] is
+  /// dropped (a window opening long after the tap would be a surprise).
+  int _earlyTapAtMs = 0;
+  static const int _earlyTapMaxAgeMs = 5000;
   bool _shown = false;
   AppLifecycleState? _life;
   ValueListenable<TickerModeData>? _ticker;
@@ -154,9 +160,9 @@ class _ReelsViewState extends ConsumerState<ReelsView>
   final LayerLink _sortLink = LayerLink();
   final LayerLink _filterLink = LayerLink();
 
-  /// The kind the picker page opens on (D229: "+N more" opens on the
-  /// kind of the first pick that did not fit).
-  ReelsPickerTab _picksTab = ReelsPickerTab.saved;
+  /// The Filter window, for system back (one view back, D253).
+  final GlobalKey<ReelsFilterWindowState> _filterWindow =
+      GlobalKey<ReelsFilterWindowState>();
   final GlobalKey _sortAnchor = GlobalKey(debugLabel: 'reels-sort-anchor');
   final GlobalKey _filterAnchor = GlobalKey(debugLabel: 'reels-filter-anchor');
 
@@ -207,6 +213,7 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     _noisy?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.removeListener(_syncLater);
+    _rt?.removeListener(_flushEarlyTap);
     if (_shown) _rt?.leaveScreen();
     _setEdgeToEdge();
     _pager?.dispose();
@@ -225,11 +232,16 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     }
   }
 
-  bool get _wantShown {
+  /// The tab is the one in view and the app is in front.
+  bool get _tabActive {
     final AppLifecycleState? life = _life;
     return mounted &&
         (_ticker?.value.enabled ?? false) &&
-        (life == null || life == AppLifecycleState.resumed) &&
+        (life == null || life == AppLifecycleState.resumed);
+  }
+
+  bool get _wantShown {
+    return _tabActive &&
         ref.read(reelsSourceProvider) != null &&
         ref.read(reelsPlayerFactoryProvider).value != null;
   }
@@ -240,8 +252,12 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     if (!identical(rt, _rt)) {
       // Server switch: the old runtime's screen goes away with it.
       if (_shown) _hide();
-      _rt = rt;
+      _rt?.removeListener(_flushEarlyTap);
+      _earlyTap = null;
+      _rt = rt..addListener(_flushEarlyTap);
     }
+    // A kept tap lives only while Reels is in view with a server.
+    if (!_tabActive || ref.read(reelsSourceProvider) == null) _earlyTap = null;
     final bool want = _wantShown;
     if (want && !_shown) {
       _show();
@@ -272,6 +288,7 @@ class _ReelsViewState extends ConsumerState<ReelsView>
 
   void _hide() {
     _shown = false;
+    _earlyTap = null;
     _rt?.leaveScreen();
     _setEdgeToEdge();
     final PageController? old = _pager;
@@ -405,6 +422,41 @@ class _ReelsViewState extends ConsumerState<ReelsView>
   // ------------------------------------------------------------ input
 
   void _dispatch(ReelsIntent i) => _rt?.dispatch(i);
+
+  /// A Filter or Sort tap. Before the screen state exists the overlay
+  /// cannot open, so the last such tap is kept and opens once the
+  /// screen is entered (no visible change on the pill meanwhile).
+  void _tapOrKeep(ReelsIntent i) {
+    final ReelsRuntime? rt = _rt;
+    if (rt != null && rt.state.screen != null) {
+      rt.dispatch(i);
+    } else if (_tabActive && ref.read(reelsSourceProvider) != null) {
+      _earlyTap = i;
+      _earlyTapAtMs = ref.read(reelsClockProvider)();
+    }
+  }
+
+  void _flushEarlyTap() {
+    if (_earlyTap == null) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _flushEarlyTap());
+      return;
+    }
+    final ReelsIntent? tap = _earlyTap;
+    final ReelsRuntime? rt = _rt;
+    if (tap == null ||
+        rt == null ||
+        !_shown ||
+        !_tabActive ||
+        rt.state.screen == null) {
+      return;
+    }
+    _earlyTap = null;
+    final int age = ref.read(reelsClockProvider)() - _earlyTapAtMs;
+    if (age > _earlyTapMaxAgeMs) return;
+    rt.dispatch(tap);
+  }
 
   /// D163: dispatches [i] and, if it paused or resumed the settled reel
   /// (the controller's own `isPaused` flipped), flashes the indicator for
@@ -648,7 +700,14 @@ class _ReelsViewState extends ConsumerState<ReelsView>
             builder: (BuildContext context, ReelsOverlay overlay) => PopScope(
               canPop: overlay == ReelsOverlay.none,
               onPopInvokedWithResult: (bool didPop, Object? _) {
-                if (!didPop) _dispatch(const ReelsSystemBack());
+                if (didPop) return;
+                // D253: back inside the Filter window goes one view back
+                // first, then closes the window.
+                if (overlay == ReelsOverlay.filter &&
+                    (_filterWindow.currentState?.back() ?? false)) {
+                  return;
+                }
+                _dispatch(const ReelsSystemBack());
               },
               child: Focus(
                 focusNode: _focus,

@@ -106,9 +106,6 @@ extension _ReelsGestures on ReelsController {
         _setOverlay(ReelsOverlay.none);
       case ReelsOverlay.filter:
         _setOverlay(ReelsOverlay.none);
-      case ReelsOverlay.picks:
-        // D197: the list page goes back to the Filter window it came from.
-        _setOverlay(ReelsOverlay.filter);
       case ReelsOverlay.none:
         _emit(const ReelsNavigateBack());
     }

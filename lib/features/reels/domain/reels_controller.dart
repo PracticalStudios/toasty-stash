@@ -8,11 +8,10 @@ import '../../player/domain/play_accounting.dart'
 import 'reels_effects.dart';
 import 'reels_intents.dart';
 import 'reels_picks.dart';
-import 'reels_pins.dart';
+import 'reels_picks_query.dart';
 import 'reels_pool_policy.dart';
 import 'reels_prefs.dart';
 import 'reels_progress.dart';
-import 'reels_quick_filters.dart';
 import 'reels_sort.dart';
 import 'reels_state.dart';
 
@@ -70,13 +69,16 @@ class ReelsController {
   List<ReelsEffect> _fx = [];
   int _nextEpoch = 1;
 
-  /// A quick-filter change arrived while a load ran: the full load is
-  /// repeated with the newest filter once it answers (D85.2; two quick
-  /// taps in a row must not lose the second one).
+  /// A filter change arrived while a load ran: the full load is repeated
+  /// with the newest filter once it answers (two taps in a row must not
+  /// lose the second one).
   bool _reloadRequested = false;
 
   /// A read of the saved filters is on the way (one at a time).
   bool _savedRead = false;
+
+  /// Another read of the saved filters was asked for while one ran.
+  bool _savedReadAgain = false;
 
   /// Settled page the last emitted preload pass was planned against. A
   /// settle against another page re-runs the pass (D84.12): a pass planned
@@ -120,7 +122,7 @@ class ReelsController {
   }
 
   /// Full load with the newest filter, or a repeat once the current load
-  /// answers (D85.2 quick toggles).
+  /// answers (the window's picks apply at once).
   void _requestReload() {
     if (_s.isLoading || _s.pendingFilterName != null) {
       _reloadRequested = true;
@@ -148,28 +150,22 @@ class ReelsController {
 
   void _persist() => _emit(ReelsPersistPrefs(_s.prefs));
 
-  /// The `scene_filter` of the next request (D85.2): the saved filter's
-  /// scene criteria with the active quick criteria merged in, narrowed by
-  /// the performer / studio / group picks (D197 Q3 A); null when none is
-  /// set (all scenes).
+  /// The `scene_filter` of the next request: the saved filter's scene
+  /// criteria as one block, narrowed by the window's picks (D197 Q3 A,
+  /// D253 Q3 B; `reels_picks_query.dart`); null when none is set (all
+  /// scenes).
   ObjectFilter? get effectiveSceneFilter {
     final ObjectFilter merged = _s.picks.narrow(
-      reelsQuickFilterSceneFilter(
-        _s.filter.sceneFilter ?? ObjectFilter(FilterEntity.scene),
-        _s.quickFilters,
-        _s.quickSettings,
-        now: DateTime.fromMillisecondsSinceEpoch(now()),
-      ),
+      _s.filter.sceneFilter ?? ObjectFilter(FilterEntity.scene),
+      now: DateTime.fromMillisecondsSinceEpoch(now()),
     );
     return merged.isEmpty ? null : merged;
   }
 
-  /// The `findScenes(ids:)` limit of the next request (D85.2): the liked
-  /// scene ids while Favorites is on, else null.
+  /// The `findScenes(ids:)` limit of the next request: the liked scene ids
+  /// while the Favorites row is on, else null.
   List<String>? get effectiveSceneIds =>
-      _s.quickFilters.contains(ReelsQuickFilter.favorites)
-      ? (List<String>.of(_s.likedSceneIds)..sort())
-      : null;
+      _s.picks.favorites ? (List<String>.of(_s.likedSceneIds)..sort()) : null;
 
   // ---------------------------------------------------------------------
   // Intent handling
@@ -365,11 +361,6 @@ class ReelsController {
         _selectAllScenes();
       case ReelsClearFilterBy():
         _clearFilterBy();
-      case ReelsSavedFilterPinToggled(:final id, :final name):
-        _s = _s.copyWith(pins: _s.pins.toggled(id, name));
-        _persist();
-      case ReelsPinnedFilterTapped(:final id):
-        _tapPinned(id);
       case ReelsToggleLoop():
         _s = _s.copyWith(loop: !_s.loop);
         _persist();
@@ -379,34 +370,20 @@ class ReelsController {
       case ReelsToggleFillScreen():
         _s = _s.copyWith(fillScreen: !_s.fillScreen);
         _persist();
-      case ReelsToggleQuickFilter(:final filter):
-        final next = <ReelsQuickFilter>{..._s.quickFilters};
-        if (!next.add(filter)) next.remove(filter);
-        _s = _s.copyWith(quickFilters: next);
+      case ReelsOpenSavedList():
+        _readSavedFilters();
+      case ReelsSavedFilterSaved(filter: final saved):
+        _s = _s.copyWith(
+          filter: ReelsFilter.fromSaved(saved),
+          picks: ReelsPicks(favorites: _s.picks.favorites),
+          resolvedSort: null,
+          pendingFilterName: null,
+        );
         _persist();
         _requestReload();
-      case ReelsClearQuickFilters():
-        if (_s.quickFilters.isEmpty) break;
-        _s = _s.copyWith(quickFilters: const <ReelsQuickFilter>{});
-        _persist();
-        _requestReload();
-      case ReelsQuickFilterSettingsChanged(:final settings):
-        final before = _s.quickSettings;
-        final active = <ReelsQuickFilter>{
-          for (final ReelsQuickFilter f in _s.quickFilters)
-            if (settings.shows(f)) f,
-        };
-        final bool activeChanged = active.length != _s.quickFilters.length;
-        final bool queryChanged =
-            (active.contains(ReelsQuickFilter.short) &&
-                before.shortSeconds != settings.shortSeconds) ||
-            (active.contains(ReelsQuickFilter.recent) &&
-                before.recentDays != settings.recentDays);
-        _s = _s.copyWith(quickSettings: settings, quickFilters: active);
-        _persist();
-        if (activeChanged || queryChanged) _requestReload();
-      case ReelsOpenPicks():
-        _setOverlay(ReelsOverlay.picks);
+        _readSavedFilters();
+      case ReelsSavedFilterDeleted(:final id):
+        if (_s.filter.savedFilterId == id) _selectAllScenes();
         _readSavedFilters();
       case ReelsPicksChanged(:final picks):
         if (picks == _s.picks) break;
@@ -420,9 +397,7 @@ class ReelsController {
         // a new like is already in it, an unlike leaves a stale row until
         // the next reload.
         final bool fill =
-            _s.quickFilters.contains(ReelsQuickFilter.favorites) &&
-            _s.sceneIds.isEmpty &&
-            sceneIds.isNotEmpty;
+            _s.picks.favorites && _s.sceneIds.isEmpty && sceneIds.isNotEmpty;
         _s = _s.copyWith(likedSceneIds: sceneIds);
         if (fill) _requestReload();
       case ReelsToggleMute():

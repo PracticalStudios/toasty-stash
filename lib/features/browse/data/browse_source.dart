@@ -119,9 +119,28 @@ abstract interface class AbortableCountSource implements BrowseSource {
 /// server named it (it may be Stash's generated default). The URL is for
 /// the row only: it is not saved with a filter and not part of equality.
 class PickerIdLabel extends IdLabel {
-  const PickerIdLabel(super.id, super.label, this.imageUrl);
+  const PickerIdLabel(super.id, super.label, this.imageUrl, {this.sceneCount});
 
   final String? imageUrl;
+
+  /// How many scenes the item has, when the read asked for it (the Reels
+  /// Filter window, D253); null otherwise.
+  final int? sceneCount;
+}
+
+/// A [PagedLookupSource] that can also give each row its scene count
+/// (`scene_count`) in the same answer. Only the Reels Filter window asks
+/// for it (D253 prototype: "N scenes" under each name); Browse's pickers
+/// read names alone, as the server counts scenes for every row.
+abstract interface class SceneCountLookupSource implements PagedLookupSource {
+  /// [PagedLookupSource.lookupPage] with [PickerIdLabel.sceneCount] set
+  /// on each row of a performer, studio, tag or group page.
+  Future<Result<LookupPage>> lookupPageWithSceneCounts(
+    FilterEntity target,
+    String q, {
+    required int page,
+    RequestAbortToken? cancel,
+  });
 }
 
 /// One page of an id picker's name search.
@@ -248,7 +267,7 @@ class SessionBrowseSource
         CountlessBrowseSource,
         KindTotalsSource,
         FilteredCountsSource,
-        PagedLookupSource {
+        SceneCountLookupSource {
   SessionBrowseSource(this.session, {this.coverStore});
 
   final ServerSession session;
@@ -518,6 +537,23 @@ class SessionBrowseSource
     namesOnly: true,
   );
 
+  @override
+  Future<Result<LookupPage>> lookupPageWithSceneCounts(
+    FilterEntity target,
+    String q, {
+    required int page,
+    RequestAbortToken? cancel,
+  }) => _lookup(
+    target,
+    q,
+    page: page,
+    perPage: LookupPage.pageSize,
+    cached: page <= 1,
+    cancel: cancel,
+    namesOnly: true,
+    withSceneCounts: true,
+  );
+
   Future<Result<LookupPage>> _lookup(
     FilterEntity target,
     String q, {
@@ -526,6 +562,7 @@ class SessionBrowseSource
     required bool cached,
     RequestAbortToken? cancel,
     bool namesOnly = false,
+    bool withSceneCounts = false,
   }) async {
     final BrowseKind? kind = BrowseKind.fromEntity(target);
     if (kind == null) {
@@ -540,6 +577,7 @@ class SessionBrowseSource
         perPage: perPage,
         cached: cached,
         cancel: cancel,
+        withSceneCounts: withSceneCounts,
       );
     }
     final String sort = switch (kind) {
@@ -586,6 +624,7 @@ class SessionBrowseSource
     required int perPage,
     required bool cached,
     RequestAbortToken? cancel,
+    bool withSceneCounts = false,
   }) async {
     Future<Result<EntityNames>> read() => _repo(kind).namesPage(
       page: page,
@@ -594,10 +633,11 @@ class SessionBrowseSource
       direction: 'ASC',
       q: q,
       cancel: cancel,
+      withSceneCounts: withSceneCounts,
     );
     final Result<EntityNames> r = cached
         ? await session.runCached(
-            'names:${kind.segment}:'
+            'names${withSceneCounts ? '+counts' : ''}:${kind.segment}:'
             '${jsonEncode(<String, Object?>{'page': page, 'per_page': perPage, 'q': q})}',
             read,
           )
@@ -605,7 +645,12 @@ class SessionBrowseSource
     LookupPage toPage(EntityNames n) => LookupPage(
       <IdLabel>[
         for (final EntityRef e in n.rows)
-          PickerIdLabel(e.id, e.name, e.imageUrl),
+          PickerIdLabel(
+            e.id,
+            e.name,
+            e.imageUrl,
+            sceneCount: n.sceneCounts?[e.id],
+          ),
       ],
       hasMore: n.rows.length >= perPage,
       total: n.count,

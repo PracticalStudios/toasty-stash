@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/session/server_capabilities.dart' show RatingSystem;
@@ -224,34 +223,3 @@ class SettingJump extends Notifier<String?> {
 
 final NotifierProvider<SettingJump, String?> settingJumpProvider =
     NotifierProvider<SettingJump, String?>(SettingJump.new);
-
-/// One "flash this anchor" request (D85.2 owner note: Reels > Filter >
-/// More filter settings opens Settings and the Reels quick-filter card
-/// briefly highlights). [seq] makes a repeated request a new value.
-@immutable
-class SettingsHighlightRequest {
-  const SettingsHighlightRequest(this.id, this.seq);
-  final String id;
-  final int seq;
-}
-
-/// The anchor whose card should flash, until its card consumes it.
-class SettingsHighlight extends Notifier<SettingsHighlightRequest?> {
-  int _seq = 0;
-
-  @override
-  SettingsHighlightRequest? build() => null;
-
-  void request(String id) => state = SettingsHighlightRequest(id, ++_seq);
-
-  /// The card [id] flashed; an older request is left alone.
-  void consumed(SettingsHighlightRequest request) {
-    if (identical(state, request)) state = null;
-  }
-}
-
-final NotifierProvider<SettingsHighlight, SettingsHighlightRequest?>
-settingsHighlightProvider =
-    NotifierProvider<SettingsHighlight, SettingsHighlightRequest?>(
-      SettingsHighlight.new,
-    );

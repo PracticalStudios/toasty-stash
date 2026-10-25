@@ -71,6 +71,7 @@ Future<void> showFilterSheet(
     context,
     title: l.browseFilterTitle(BrowseStrings.kindPlural(l, kind).toLowerCase()),
     tall: true,
+    bodyFlows: true,
     body: (BuildContext c) => SingleChildScrollView(
       child: ValueListenableBuilder<ObjectFilter>(
         valueListenable: draft,

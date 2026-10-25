@@ -21,7 +21,12 @@ class ReelsPickRow extends StatelessWidget {
     required this.picked,
     required this.onTap,
     this.image,
+    this.line,
   });
+
+  /// The small line under the name ("12 scenes", D253 prototype); none
+  /// when null.
+  final String? line;
 
   final String name;
 
@@ -156,11 +161,27 @@ class ReelsPickRow extends StatelessWidget {
                 ),
                 const SizedBox(width: StashTokens.space3),
                 Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyLarge,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      if (line case final String l)
+                        Text(
+                          l,
+                          key: const ValueKey<String>('reels-pick-line'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: p.textTertiary,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: StashTokens.space3),

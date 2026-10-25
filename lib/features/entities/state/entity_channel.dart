@@ -2,8 +2,10 @@
 /// chips, the endless list behind each content chip, and the chip each
 /// entity was left on.
 ///
-/// Chips: Videos, Galleries, Images, Markers, Groups (each only when it
-/// has content), then About. A content chip lists its related query
+/// Chips: Videos, Galleries, Images, Performers (studio pages only,
+/// D251 Q1 A), Markers, Groups (each only when it has content), then About
+/// (not on studio pages: their About is the folding block at the top,
+/// D251 Q2a A). A content chip lists its related query
 /// ([RelatedSpec]) page by page with Home's paging and memory window
 /// (B2-4: at most [homeWindowItems] cards per list). The page keeps every
 /// content chip's list while it is shown, so a chip's first page doubles
@@ -27,6 +29,7 @@ enum EntityChannelChip {
   videos,
   galleries,
   images,
+  performers,
   markers,
   groups,
   about;
@@ -40,12 +43,15 @@ enum EntityChannelChip {
     return null;
   }
 
-  /// The content chip a related section is listed under; null: the
-  /// section is a shelf in About (performers, sub-studios, sub-tags, ...).
-  static EntityChannelChip? of(RelatedSection s) => switch (s) {
+  /// The content chip [spec] is listed under; null: the section is a
+  /// shelf in About (sub-studios, sub-tags, a tag's or group's performers,
+  /// ...). A studio's performers are a chip (D251 Q1 A).
+  static EntityChannelChip? of(RelatedSpec spec) => switch (spec.section) {
     RelatedSection.scenes => videos,
     RelatedSection.galleries => galleries,
     RelatedSection.images => images,
+    RelatedSection.performers when spec.owner.kind == BrowseKind.studio =>
+      performers,
     RelatedSection.markers => markers,
     RelatedSection.groups => groups,
     _ => null,
@@ -70,7 +76,7 @@ splitChannelSpecs(List<RelatedSpec> specs) {
       <EntityChannelChip, RelatedSpec>{};
   final List<RelatedSpec> about = <RelatedSpec>[];
   for (final RelatedSpec s in specs) {
-    final EntityChannelChip? c = EntityChannelChip.of(s.section);
+    final EntityChannelChip? c = EntityChannelChip.of(s);
     if (c == null) {
       about.add(s);
     } else {

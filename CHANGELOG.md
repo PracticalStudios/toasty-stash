@@ -7,7 +7,7 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-10-19
+## [1.0.0] - 2026-10-25
 
 First stable release. Toasty Stash is an Android app for phones and tablets that browses and plays a Stash server's library.
 
@@ -34,6 +34,25 @@ First stable release. Toasty Stash is an Android app for phones and tablets that
 - Photo set grids: the full resolution switch and the grid size are one shared choice, the last one set in any photo set grid, whether the set was opened from Home, Feed or Browse, and they stay after a restart.
 - Photo viewer: switching from a single image to the grid before the thumbnails load no longer flashes a dark frame.
 - Double-tap seek: the marker and the screen reader show only the signed number again (+10, −10, adding up on repeated double taps), with no words.
+- Feed: picking a saved filter that has search text adds a search chip for that type (Scenes or Galleries) in the Filter window; typing in the search box removes it. Saving from the Feed keeps the search in effect.
+- Saved filters in the Feed and Browse: a name search box appears when a list has more than 10 filters.
+- Feed: saved filters. A Saved chip in the Filter window lists the server's saved filters, with separate lists for Scenes and Galleries; picking one applies its conditions, and the current Feed filter can be saved, renamed or deleted with the same dialogs as Browse.
+- Browse: the preset quick chips (Unorganized, Has markers, 4K, Unplayed, O-count and the rest) are removed. Active filters show in one row only when a filter is on, and the filter panel strip shows only the selected filters plus Saved. The Feed filter window works the same way.
+- Two- and three-button switches (Feed Scenes and Galleries, sort direction, Grid, List and Wall, and others) take only the width of their buttons.
+- Studio pages: a Performers chip after Images lists the studio's performers. About is a bordered row at the top of the page that opens and closes; it is closed each time the page opens, and the About chip is gone from studio pages. Tag, group and performer pages are unchanged.
+- Reels: the Filter window is rebuilt around one search field that finds titles, performers, studios, tags and groups. Title, Performers, Studios, Tags and Groups each open a list inside the window with includes, includes all and excludes, and names show their scene count. Length, Orientation, Favorites, Unwatched and Recently added follow, and More filters holds Rating, Resolution, Organized, Has markers, Interactive and Favorite performer. Active filters stay as chips, folded to two lines with +N more.
+- Reels: the current filter can be saved, and saved filters renamed or deleted, from the Filter window. Choosing a saved filter keeps the other filters; its own conditions are edited in Browse.
+- Browse: the Resumable quick filter. A saved filter that uses it still shows it as an applied condition that can be edited or removed.
+- Reels: the quick filters, their pins and the Reels quick filters card in Settings. A quick filter that was on before the update stays on as a normal filter.
+- Saved filters: the Save and Rename name dialog fits a phone in landscape with the keyboard up, and shows the name field when it opens.
+- Feed and Browse filter pages stay usable on a phone in landscape with the keyboard up: the page scrolls as one so the field and Apply can be reached.
+- Saved filters: after a rename or delete in one screen, the active saved filter name updates in the others.
+- Feed: on a library that has been fully shown, the Feed no longer gets stuck on "Nothing to show yet" after the For you style changes outside it; it starts over instead, and pull to refresh works on the empty screen.
+- Feed: the Filter window opens on a phone in landscape again.
+- Hub module settings: the sort row no longer runs off the screen at large text sizes.
+- Reels: a tap on Filter or Sort right after switching to Reels is no longer ignored; the window opens once Reels is ready, if that takes no longer than 5 seconds.
+- Reels: a length filter no longer stops Reels from loading. The old Under 60 s quick filter sent a length the server refused.
+- Reels: a title with % or _ in it matches only that title.
 
 ## [1.0.0-beta.5] - 2026-10-17
 

@@ -24,6 +24,9 @@ import '../../app/theme/tokens.dart';
 import '../buttons/stash_icon_button.dart';
 import '../foundation/tap_anchor.dart';
 import 'anchored_window.dart';
+import 'stash_window_compact.dart';
+
+part 'stash_window_anchor_layout.dart';
 
 /// What a window holds, which decides how it opens.
 enum StashWindowKind {
@@ -414,126 +417,6 @@ class _AnchoredWindowRoute<T> extends PopupRoute<T> {
   }
 }
 
-/// Places the window under its anchor (above it when it only fits there;
-/// over it, kept on screen, when it fits on neither side),
-/// lined up with the anchor's nearer side edge, always on screen with 8 dp
-/// margins, capped at [AnchoredWindowLook.maxHeightFraction] of the screen
-/// and the room on the chosen side. No anchor: centred. With
-/// [keepAnchorClear] the window is also capped to the room on the roomier
-/// side of the anchor (below when that is at least as roomy), so it never
-/// slides over the anchor; content past the cap scrolls inside.
-class _AnchorLayout extends SingleChildLayoutDelegate {
-  _AnchorLayout({
-    required this.anchor,
-    required this.room,
-    required this.maxWidth,
-    required this.dir,
-    this.keepAnchorClear = false,
-  });
-
-  final Rect? anchor;
-  final EdgeInsets room;
-  final double maxWidth;
-  final TextDirection dir;
-  final bool keepAnchorClear;
-
-  static const double _m = AnchoredWindowLook.margin;
-  static const double _gap = 6;
-  static const double _shortCap = 360;
-
-  double _below(Size s) =>
-      s.height - room.bottom - _m - (anchor!.bottom + _gap);
-  double _above(Size s) => anchor!.top - _gap - room.top - _m;
-
-  /// Width of the window on a screen [screenWidth] wide.
-  static double widthFor(
-    double screenWidth,
-    EdgeInsets room,
-    double maxWidth,
-  ) => math.max(0, math.min(maxWidth, screenWidth - room.horizontal - _m * 2));
-
-  /// Left edge of the window: lined up with the control's nearer side
-  /// edge (menus open inward), kept on screen with the margins.
-  static double leftFor({
-    required Rect anchor,
-    required double screenWidth,
-    required EdgeInsets room,
-    required double width,
-    required TextDirection dir,
-  }) {
-    final double minX = room.left + _m;
-    final double maxX = math.max(minX, screenWidth - room.right - _m - width);
-    final bool startHalf = dir == TextDirection.ltr
-        ? anchor.center.dx < screenWidth / 2
-        : anchor.center.dx > screenWidth / 2;
-    final double x = (dir == TextDirection.ltr) == startHalf
-        ? anchor.left
-        : anchor.right - width;
-    return x.clamp(minX, maxX);
-  }
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints c) {
-    final Size s = c.biggest;
-    final double width = widthFor(s.width, room, maxWidth);
-    // Capped at 60 % of the screen and the screen minus its margins; when
-    // it fits on neither side of the anchor it slides over the anchor
-    // rather than scrolling in a sliver (getPositionForChild).
-    // Short windows (landscape phones) still get 360 dp, so a short menu
-    // is not a scroll box.
-    double height = math.min(
-      math.max(s.height * AnchoredWindowLook.maxHeightFraction, _shortCap),
-      s.height - room.vertical - _m * 2,
-    );
-    if (keepAnchorClear && anchor != null) {
-      height = math.min(height, math.max(_below(s), _above(s)));
-    }
-    return BoxConstraints(
-      minWidth: width,
-      maxWidth: width,
-      maxHeight: math.max(0, height),
-    );
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size child) {
-    final Rect? a = anchor;
-    if (a == null) {
-      return Offset(
-        (size.width - child.width) / 2,
-        (size.height - child.height) / 2,
-      );
-    }
-    // A control in the start half lines the window up with its start
-    // edge, one in the end half with its end edge (menus open inward).
-    final double x = leftFor(
-      anchor: a,
-      screenWidth: size.width,
-      room: room,
-      width: child.width,
-      dir: dir,
-    );
-    final double below = _below(size);
-    final double above = _above(size);
-    final bool down = child.height <= below || below >= above;
-    final double y = down ? a.bottom + _gap : a.top - _gap - child.height;
-    final double minY = room.top + _m;
-    final double maxY = math.max(
-      minY,
-      size.height - room.bottom - _m - child.height,
-    );
-    return Offset(x, y.clamp(minY, maxY));
-  }
-
-  @override
-  bool shouldRelayout(_AnchorLayout old) =>
-      old.anchor != anchor ||
-      old.room != room ||
-      old.maxWidth != maxWidth ||
-      old.dir != dir ||
-      old.keepAnchorClear != keepAnchorClear;
-}
-
 class _DialogSurface extends StatelessWidget {
   const _DialogSurface({required this.child});
   final Widget child;
@@ -630,7 +513,7 @@ class _PanelSurface extends StatelessWidget {
 /// window or a dialog it is a compact title row and the window sizes to
 /// its content (the body scrolls inside the cap). With [showTitle] false
 /// the title is not drawn (it stays the window's screen-reader name).
-class StashWindowFrame extends StatelessWidget {
+class StashWindowFrame extends StatefulWidget {
   const StashWindowFrame({
     super.key,
     required this.title,
@@ -638,7 +521,14 @@ class StashWindowFrame extends StatelessWidget {
     this.footer,
     this.trailing,
     this.showTitle = true,
+    this.bodyFlows = false,
   });
+
+  /// A page whose body is a plain scroll view (a filter panel): when the
+  /// room is too small it takes its natural height inside the window's one
+  /// scroll, so a drag anywhere reaches the footer. Other bodies (lists)
+  /// keep a bounded 180 dp there and scroll on their own.
+  final bool bodyFlows;
 
   final String title;
   final Widget body;
@@ -647,7 +537,38 @@ class StashWindowFrame extends StatelessWidget {
   final bool showTitle;
 
   @override
+  State<StashWindowFrame> createState() => _StashWindowFrameState();
+}
+
+class _StashWindowFrameState extends State<StashWindowFrame> {
+  /// Holds the body wherever the layout puts it: when the room gets too
+  /// small the body moves into one scroll with the header and footer, and
+  /// moving it by this key keeps its state (text, focus, scroll).
+  final GlobalKey _bodyKey = GlobalKey(debugLabel: 'stash-window-body');
+  final GlobalKey _headKey = GlobalKey(debugLabel: 'stash-window-head');
+  final GlobalKey _footKey = GlobalKey(debugLabel: 'stash-window-foot');
+
+  /// Measured height of the header and the footer, last frame: a page goes
+  /// to one scroll only when these no longer leave [_minBody] for the body.
+  double _fixed = 0;
+  static const double _minBody = 64;
+
+  void _measure() {
+    final double h =
+        (_headKey.currentContext?.size?.height ?? 0) +
+        (_footKey.currentContext?.size?.height ?? 0);
+    if (mounted && (h - _fixed).abs() > 0.5) setState(() => _fixed = h);
+  }
+
+  String get title => widget.title;
+  Widget? get footer => widget.footer;
+  Widget? get trailing => widget.trailing;
+  bool get showTitle => widget.showTitle;
+
+  @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final Widget body = KeyedSubtree(key: _bodyKey, child: widget.body);
     final StashPalette p = StashPalette.of(context);
     final TextTheme t = Theme.of(context).textTheme;
     final StashWindowPlace place =
@@ -672,7 +593,7 @@ class StashWindowFrame extends StatelessWidget {
     // overflowing children out in what is left of the row, so the title
     // got a few dp and came out "View &…" (D140 review P2-2).
     final Widget? action = trailing;
-    final Widget header = full
+    Widget header = full
         ? Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(
               StashTokens.space1,
@@ -758,7 +679,7 @@ class StashWindowFrame extends StatelessWidget {
               ],
             ),
           );
-    final Widget? foot = footer == null
+    Widget? foot = footer == null
         ? null
         : DecoratedBox(
             decoration: BoxDecoration(
@@ -785,30 +706,57 @@ class StashWindowFrame extends StatelessWidget {
     final EdgeInsets keyboard = full
         ? MediaQuery.viewInsetsOf(context)
         : EdgeInsets.zero;
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard.bottom),
+    if (full) {
+      header = KeyedSubtree(key: _headKey, child: header);
+      if (foot != null) foot = KeyedSubtree(key: _footKey, child: foot);
+    }
+    final Widget framed = Column(
+      mainAxisSize: full ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        header,
+        if (full)
+          Expanded(
+            child: SafeArea(top: false, bottom: foot == null, child: body),
+          )
+        else
+          // Sized to the content up to the window's cap; content that
+          // does not fit (landscape phones, large text) scrolls.
+          Flexible(
+            child: SingleChildScrollView(
+              key: const ValueKey<String>('stash-window-scroll'),
+              primary: false,
+              child: body,
+            ),
+          ),
+        ?foot,
+        if (!full && foot == null) const SizedBox(height: StashTokens.space2),
+      ],
+    );
+    // Almost no room (a landscape phone with the keyboard up): the header,
+    // the body and the footer scroll as one piece, so nothing overflows and
+    // the body keeps its state.
+    final Widget compact = SingleChildScrollView(
+      primary: false,
       child: Column(
-        mainAxisSize: full ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           header,
-          if (full)
-            Expanded(
-              child: SafeArea(top: false, bottom: foot == null, child: body),
-            )
+          if (full && !widget.bodyFlows)
+            SizedBox(height: 180, child: body)
           else
-            // Sized to the content up to the window's cap; content that
-            // does not fit (landscape phones, large text) scrolls.
-            Flexible(
-              child: SingleChildScrollView(
-                key: const ValueKey<String>('stash-window-scroll'),
-                primary: false,
-                child: body,
-              ),
-            ),
+            body,
           ?foot,
           if (!full && foot == null) const SizedBox(height: StashTokens.space2),
         ],
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard.bottom),
+      child: StashWindowCompact(
+        framed: framed,
+        compact: compact,
+        below: full ? _fixed + _minBody : StashWindowCompact.tinyHeight,
       ),
     );
   }

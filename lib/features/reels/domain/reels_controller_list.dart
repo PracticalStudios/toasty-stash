@@ -33,13 +33,15 @@ extension _ReelsList on ReelsController {
       fillScreen: prefs.fillScreen,
       filter: filter,
       pendingFilterName: pending,
-      quickFilters: prefs.quickFilters,
-      quickSettings: prefs.quickSettings,
       picks: prefs.picks,
-      pins: prefs.pins,
       volume: prefs.volume,
       muted: prefs.muted,
     );
+    // D253: quick toggles that were on moved into the picks; one write
+    // removes the old keys. An old name-only store is written once its
+    // name is looked up ([_resolvePendingFilter]), not before, so the
+    // name is never lost.
+    if (prefs.migratedQuickFilters && pending == null) _persist();
     _readSavedFilters();
     _loadScenes();
   }

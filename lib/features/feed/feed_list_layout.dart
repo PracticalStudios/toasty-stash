@@ -23,9 +23,10 @@ extension _FeedListLayout on _FeedViewState {
       FeedPhase.empty => SliverFillRemaining(
         child: FeedEmptyBlock(
           constrained: st.constrained,
-          onClear: () => ref
-              .read(feedControllerProvider.notifier)
-              .setFilters(FeedFilters()),
+          onClear: () {
+            ref.read(feedSavedPicksProvider.notifier).clear();
+            ref.read(feedControllerProvider.notifier).setFilters(FeedFilters());
+          },
         ),
       ),
       FeedPhase.ready => SliverPadding(
@@ -52,8 +53,11 @@ extension _FeedListLayout on _FeedViewState {
           StashHaptics.light();
           ref.read(feedControllerProvider.notifier).shuffle();
         },
+        // Also from the empty state: a pull reloads with the shown history
+        // cleared (shuffle resets).
         notificationPredicate: (ScrollNotification n) =>
-            n.depth == 0 && st.phase == FeedPhase.ready,
+            n.depth == 0 &&
+            (st.phase == FeedPhase.ready || st.phase == FeedPhase.empty),
         edgeOffset: top,
         child: CustomScrollView(
           key: FeedView.listKey,

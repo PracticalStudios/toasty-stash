@@ -2,7 +2,6 @@ import '../../../core/result.dart' show Failure;
 import '../../browse/domain/browse_filter_domain.dart';
 import 'reels_prefs.dart';
 import 'reels_picks.dart';
-import 'reels_quick_filters.dart';
 import 'reels_sort.dart';
 import 'reels_state.dart';
 
@@ -317,67 +316,43 @@ final class ReelsToggleFillScreen extends ReelsIntent {
   const ReelsToggleFillScreen();
 }
 
-// ---- Quick filters (D85.2) ---------------------------------------------
+// ---- The Filter window's picks (D197, D229, D253) ----------------------
 
-/// One quick toggle in the Filter window turned on or off; the scene list
-/// reloads with the new query.
-final class ReelsToggleQuickFilter extends ReelsIntent {
-  const ReelsToggleQuickFilter(this.filter);
-  final ReelsQuickFilter filter;
+/// The Filter window's Saved list opened (D253): the saved filters are
+/// read again, so a filter renamed or deleted on the server shows as it
+/// is now.
+final class ReelsOpenSavedList extends ReelsIntent {
+  const ReelsOpenSavedList();
 }
 
-/// The Filter window's "Clear": every quick toggle off.
-final class ReelsClearQuickFilters extends ReelsIntent {
-  const ReelsClearQuickFilters();
+/// The window saved what it applies as a saved filter (D253: Saved list,
+/// "Save current filter"). The new saved filter becomes the active one,
+/// one block that already holds the picks, so the picks are cleared
+/// (Favorites stays: the app's likes cannot be saved on the server).
+final class ReelsSavedFilterSaved extends ReelsIntent {
+  const ReelsSavedFilterSaved(this.filter);
+  final SavedFilter filter;
 }
 
-/// Settings > Feed & Reels > Reels changed the quick-filter settings:
-/// which toggles the window shows, which are on by default, the Short
-/// threshold or the Recently-added window (D85.2 owner note). A hidden
-/// active toggle turns off; a new threshold or window reloads the list.
-final class ReelsQuickFilterSettingsChanged extends ReelsIntent {
-  const ReelsQuickFilterSettingsChanged(this.settings);
-  final ReelsQuickFilterSettings settings;
+/// A saved filter was deleted on the server from the window (D253). When
+/// it is the active one, it goes off (all scenes; the picks stay).
+final class ReelsSavedFilterDeleted extends ReelsIntent {
+  const ReelsSavedFilterDeleted(this.id);
+  final String id;
 }
 
-// ---- Performers, studios, groups (D197) --------------------------------
-
-/// The Filter window's "Add or search" row (D229; "+N more" too): the
-/// window gives way to the picker page (a side panel on tablets). The
-/// saved filters are read again, so a filter renamed or deleted on the
-/// server shows as it is now.
-final class ReelsOpenPicks extends ReelsIntent {
-  const ReelsOpenPicks();
-}
-
-/// The picks changed (a tick or an untick in the picker, a chip's cross
+/// The picks changed (a search suggestion, a tick, a row, a chip's cross
 /// in the Filter window); the scene list reloads with the new query. The
-/// page or window stays open.
+/// window stays open.
 final class ReelsPicksChanged extends ReelsIntent {
   const ReelsPicksChanged(this.picks);
   final ReelsPicks picks;
 }
 
-/// Clear under "Filter by" (D229): removes every pick and the active
-/// saved filter, pinned or not. The quick filters stay.
+/// Clear all under "Filter by" (D229, D253): removes every pick and the
+/// active saved filter.
 final class ReelsClearFilterBy extends ReelsIntent {
   const ReelsClearFilterBy();
-}
-
-/// The pin of a saved filter was tapped (the picker's Saved list, or the
-/// quick-filter row's Edit mode): pinned becomes unpinned and back.
-final class ReelsSavedFilterPinToggled extends ReelsIntent {
-  const ReelsSavedFilterPinToggled(this.id, this.name);
-  final String id;
-  final String name;
-}
-
-/// A pinned saved filter's chip in the quick-filter row was tapped
-/// (D229): a lit chip turns the saved filter off (all scenes), any other
-/// makes its saved filter the active one.
-final class ReelsPinnedFilterTapped extends ReelsIntent {
-  const ReelsPinnedFilterTapped(this.id);
-  final String id;
 }
 
 /// The app's like list changed (D36.6). [sceneIds] are the liked scene

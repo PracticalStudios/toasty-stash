@@ -333,9 +333,7 @@ class _BrowseGridScreenState extends ConsumerState<BrowseGridScreen>
           child: BrowseRevealSkeleton(
             key: const ValueKey<String>('browse-reveal-skeleton'),
             kind: kind,
-            list: widget.listId,
             skeletonTop: _standIn.skeletonTop ?? topInset + StashTokens.space3,
-            railTop: _standIn.railTop,
             hasMenu: hasMenu,
           ),
         ),
@@ -670,7 +668,6 @@ class _BrowseGridScreenState extends ConsumerState<BrowseGridScreen>
         key: _resultsKey(list),
         list: list,
         topInset: topInset,
-        showQuickChips: compact,
         holdReveal: false,
         onOpen: _onItem,
         onDetails: scenes || galleries ? _openDetail : null,

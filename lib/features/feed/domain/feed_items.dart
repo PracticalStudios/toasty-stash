@@ -4,6 +4,7 @@
 /// (FEED-PORT-SPEC §13, §14 display mapping).
 library;
 
+import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -143,15 +144,39 @@ enum FeedSort {
 /// What the stream shows besides the saved settings: the text search and
 /// the scene / gallery filters (kept for the app run, like the add-on's
 /// module memory, DIVERGENCES D47).
+///
+/// D255: a picked saved filter's search text is kept per type
+/// ([sceneChip], [galleryChip]; the Filter window strip's search chip).
+/// It is that type's search in every request, in place of [search]
+/// (Stash takes one search text per request), and never reaches the
+/// other type.
 @immutable
 class FeedFilters {
-  FeedFilters({this.search = '', ObjectFilter? scenes, ObjectFilter? galleries})
-    : scenes = scenes ?? ObjectFilter(FilterEntity.scene),
-      galleries = galleries ?? ObjectFilter(FilterEntity.gallery);
+  FeedFilters({
+    this.search = '',
+    ObjectFilter? scenes,
+    ObjectFilter? galleries,
+    String? sceneChip,
+    String? galleryChip,
+  }) : scenes = scenes ?? ObjectFilter(FilterEntity.scene),
+       galleries = galleries ?? ObjectFilter(FilterEntity.gallery),
+       sceneChip = _chip(sceneChip),
+       galleryChip = _chip(galleryChip);
 
   final String search;
   final ObjectFilter scenes;
   final ObjectFilter galleries;
+
+  /// The Scenes search chip's text (trimmed), or null when there is none.
+  final String? sceneChip;
+
+  /// The Galleries search chip's text (trimmed), or null when there is none.
+  final String? galleryChip;
+
+  static String? _chip(String? t) {
+    final String v = t?.trim() ?? '';
+    return v.isEmpty ? null : v;
+  }
 
   bool get hasFilters => !scenes.isEmpty || !galleries.isEmpty;
 
@@ -172,8 +197,37 @@ class FeedFilters {
     return m.isEmpty ? null : m;
   }
 
+  /// The typed search (the shared box), or null.
   String? get trimmedSearch => search.trim().isEmpty ? null : search.trim();
 
+  /// The search sent with scene requests: the chip, else the typed text.
+  String? get sceneQuery => sceneChip ?? trimmedSearch;
+
+  /// The search sent with gallery requests: the chip, else the typed text.
+  String? get galleryQuery => galleryChip ?? trimmedSearch;
+
+  /// The search chip of one type ([scenesType] true for Scenes).
+  String? chipOf({required bool scenesType}) =>
+      scenesType ? sceneChip : galleryChip;
+
+  /// Whether any search (typed or a chip) narrows the stream.
+  bool get hasSearch =>
+      trimmedSearch != null || sceneChip != null || galleryChip != null;
+
+  /// Searches in effect, for the toolbar badge: the typed text and each
+  /// chip count one each.
+  int get searchCount =>
+      (trimmedSearch == null ? 0 : 1) +
+      (sceneChip == null ? 0 : 1) +
+      (galleryChip == null ? 0 : 1);
+
+  /// The search part of the cache signature and the pool key: the typed
+  /// text alone while there is no chip (keys as before), else all three.
+  String? get searchKey => sceneChip == null && galleryChip == null
+      ? trimmedSearch
+      : jsonEncode(<String?>[trimmedSearch, sceneChip, galleryChip]);
+
+  /// A copy with the fields given changed; the search chips are kept.
   FeedFilters copyWith({
     String? search,
     ObjectFilter? scenes,
@@ -182,17 +236,47 @@ class FeedFilters {
     search: search ?? this.search,
     scenes: scenes ?? this.scenes,
     galleries: galleries ?? this.galleries,
+    sceneChip: sceneChip,
+    galleryChip: galleryChip,
   );
+
+  /// A copy with one type's search chip set to [text] (null or blank
+  /// removes it).
+  FeedFilters withChip({required bool scenesType, String? text}) => FeedFilters(
+    search: search,
+    scenes: scenes,
+    galleries: galleries,
+    sceneChip: scenesType ? text : sceneChip,
+    galleryChip: scenesType ? galleryChip : text,
+  );
+
+  /// A copy without the search chips of the types named.
+  FeedFilters withoutChips({bool ofScenes = true, bool ofGalleries = true}) =>
+      FeedFilters(
+        search: search,
+        scenes: scenes,
+        galleries: galleries,
+        sceneChip: ofScenes ? null : sceneChip,
+        galleryChip: ofGalleries ? null : galleryChip,
+      );
 
   @override
   bool operator ==(Object other) =>
       other is FeedFilters &&
       other.search == search &&
+      other.sceneChip == sceneChip &&
+      other.galleryChip == galleryChip &&
       _json(other.scenes) == _json(scenes) &&
       _json(other.galleries) == _json(galleries);
 
   @override
-  int get hashCode => Object.hash(search, _json(scenes), _json(galleries));
+  int get hashCode => Object.hash(
+    search,
+    sceneChip,
+    galleryChip,
+    _json(scenes),
+    _json(galleries),
+  );
 
   static String _json(ObjectFilter f) => f.toSavedJson().toString();
 }

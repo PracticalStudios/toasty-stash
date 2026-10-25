@@ -111,6 +111,10 @@ class FeedController extends Notifier<FeedViewState>
   int _gen = 0;
   int _page = 0;
   bool _loading = false;
+
+  /// The generation whose empty first page cleared the shown history
+  /// ([_recycleShown]; -1: none).
+  int _recycledGen = -1;
   Timer? _loadTimer;
   ({int gen, int page, Future<Result<FeedProducedPage>> page_})? _prefetch;
   final List<List<FeedItem>> _harvest = <List<FeedItem>>[];
@@ -367,9 +371,12 @@ class FeedController extends Notifier<FeedViewState>
     await _startSession(store, run);
     if (!_live(run)) return;
 
-    // After init the full signature must match the instant paint.
+    // After init the full signature must match the instant paint. A
+    // ranking control changed outside the Feed: the shown history goes
+    // too, as [_reset] does for a change made here.
     if (painted && instant != null && instant.signature != _signature()) {
       _instant?.clear();
+      _algo = _algo.copyWith(recentlyShown: const <String>[]);
       painted = false;
       state = state.copyWith(items: const <FeedItem>[], fromCache: false);
     }
@@ -409,25 +416,6 @@ class FeedController extends Notifier<FeedViewState>
   bool get _rankedUnconstrained =>
       FeedSort.parse(_algo.settings.sortValue).ranked && !state.constrained;
 
-  /// Light cards of saved pages; false when nothing is left to show.
-  bool _paint(List<List<FeedPost>> pages) {
-    final Set<String> hidden = state.hidden;
-    final NeverShowList never = NeverShowList.savedIn(_algo);
-    final List<FeedItem> items = <FeedItem>[
-      for (final List<FeedPost> pg in pages)
-        for (final FeedPost p in pg)
-          if (!hidden.contains(p.key) && !never.blocks(p)) FeedItem.light(p),
-    ];
-    if (items.isEmpty) return false;
-    state = state.copyWith(
-      phase: FeedPhase.ready,
-      items: items,
-      fromCache: true,
-      exhausted: false,
-    );
-    return true;
-  }
-
   /// How much of the index the ranked pages may use (D58.3): 1 once it is
   /// complete, the built share while it fills, 0 below the threshold.
   double get _indexShare {
@@ -444,7 +432,7 @@ class FeedController extends Notifier<FeedViewState>
       filterMode: s.filterMode.name,
       sceneFilter: f.sceneInput,
       galleryFilter: f.galleryInput,
-      search: f.trimmedSearch,
+      search: f.searchKey,
     );
   }
 
@@ -593,6 +581,7 @@ class FeedController extends Notifier<FeedViewState>
             if (!have.contains(i.key) && !state.hidden.contains(i.key)) i,
         ];
         if (value.items.isEmpty) {
+          if (first && _recycleShown(gen)) return _loadPage();
           state = state.copyWith(
             exhausted: true,
             loadingMore: false,
@@ -637,7 +626,7 @@ class FeedController extends Notifier<FeedViewState>
     _algo.settings,
     sceneFilter: state.filters.sceneInput,
     galleryFilter: state.filters.galleryInput,
-    search: state.filters.trimmedSearch,
+    search: state.filters.searchKey,
   );
 
   Future<Result<FeedProducedPage>> _produce(int page, {Set<String>? extra}) {

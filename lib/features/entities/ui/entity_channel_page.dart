@@ -21,6 +21,7 @@ import '../domain/entity_detail.dart';
 import '../domain/entity_related.dart';
 import '../state/entity_channel.dart';
 import '../state/entity_detail_controller.dart' show entityRelatedProvider;
+import 'entity_about_block.dart';
 import 'entity_channel_grid.dart';
 export 'entity_channel_skeleton.dart';
 import 'entity_channel_header.dart';
@@ -35,6 +36,12 @@ import 'entity_sections.dart' show EntityIncludeChildrenRow;
 /// has content) and About (everything the page showed before: identity
 /// links, description, the other shelves, facts, links, custom fields,
 /// stash IDs, More). A content chip shows its endless grid.
+///
+/// Studio pages (D251) add a Performers chip after Images and have no
+/// About chip: About is a folding block under the header
+/// ([EntityAboutBlock]), folded each time the page opens. A link that asks
+/// for the About chip opens the block; a studio with no content chips
+/// shows it open and no chip row.
 ///
 /// The selected chip is kept per entity (restoration and the session's
 /// [entityChannelChipsProvider]); pages under a pushed page stay built,
@@ -110,6 +117,13 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
 
   /// About's shelves are kept once About was shown.
   bool _aboutSeen = false;
+
+  /// A studio's About block is open (D251 Q2d A: folded when the page
+  /// opens, unless the entry asked for About). Not remembered.
+  late bool _aboutOpen = widget.initialChip == EntityChannelChip.about;
+
+  /// The About block, to bring its row back into view when it folds.
+  final GlobalKey _aboutBlock = GlobalKey();
 
   /// A chip was picked here: the list under the bar then fades in over
   /// 150 ms (D245 Q1), so a page that just opened does not fade twice.
@@ -246,6 +260,24 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     }
   }
 
+  /// Opens or folds a studio's About block. A fold from below the row (the
+  /// block's "less") brings the row back to the top of the view.
+  void _toggleAbout() {
+    final bool folding = _aboutOpen;
+    setState(() => _aboutOpen = !_aboutOpen);
+    if (!folding) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? c = _aboutBlock.currentContext;
+      if (!mounted || c == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          c,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ),
+      );
+    });
+  }
+
   /// Where the chip just picked should be put back (its remembered place),
   /// until the list can hold it; null when nothing is waiting.
   double? _restoreTo;
@@ -368,6 +400,7 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
         EntityChannelChip.videos => l.entityChipVideos,
         EntityChannelChip.galleries => l.browseKindGalleries,
         EntityChannelChip.images => l.browseKindImages,
+        EntityChannelChip.performers => l.browseKindPerformers,
         EntityChannelChip.markers => l.browseKindMarkers,
         EntityChannelChip.groups => l.browseKindGroups,
         EntityChannelChip.about => l.sceneSectionAbout,
@@ -376,6 +409,8 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
+    final EntityDetail d = widget.detail;
+    final bool studio = d is StudioEntity;
     final ({Map<EntityChannelChip, RelatedSpec> chips, List<RelatedSpec> about})
     split = splitChannelSpecs(<RelatedSpec>[
       for (final RelatedSpec s in widget.specs) _resolved(s),
@@ -402,7 +437,11 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
           break;
       }
     }
-    shownChips.add(EntityChannelChip.about);
+    // D251 Q2a A: a studio's About is the block under the header, not a
+    // chip; with no content chips the block shows open and no chip row.
+    if (!studio) shownChips.add(EntityChannelChip.about);
+    final bool noChips = studio && shownChips.isEmpty && !loading;
+    final bool aboutOpen = studio && (_aboutOpen || noChips);
 
     // The chip to show: the one picked here, else the one this entity was
     // left on, else the first with content. One that turns out empty
@@ -440,7 +479,7 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     _shown = chip;
     final RelatedSpec? spec = split.chips[chip];
     _shownSpec = spec;
-    if (chip == EntityChannelChip.about) _aboutSeen = true;
+    if (chip == EntityChannelChip.about || aboutOpen) _aboutSeen = true;
     if (_aboutSeen) {
       for (final RelatedSpec s in split.about) {
         ref.listen(entityRelatedProvider(s), (_, _) {});
@@ -448,7 +487,9 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
     }
     if (spec != null) {
       // A short first page: read on until the screen is full.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _onScroll(fromBuild: true));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _onScroll(fromBuild: true),
+      );
     }
     // D172: remember how tall this header is, for the next skeleton.
     final String headerKey = LoadShapeMemory.entityHeader(
@@ -457,9 +498,13 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
       MediaQuery.sizeOf(context).width,
       MediaQuery.textScalerOf(context).scale(1),
     );
-    WidgetsBinding.instance.addPostFrameCallback((Duration now) {
-      if (mounted) _rememberHeader(headerKey, now);
-    });
+    // An open About block is not the page's opening height (D251 Q2d A:
+    // it opens folded), so only the folded header is remembered.
+    if (!aboutOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration now) {
+        if (mounted) _rememberHeader(headerKey, now);
+      });
+    }
 
     final double width = MediaQuery.sizeOf(context).width;
     final bool wide = width >= EntityChannelLayout.wideMinWidth;
@@ -467,7 +512,6 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
         ? StashTokens.gutterCompact
         : StashTokens.gutterRoomy;
     final double barHeight = HomeChipBar.heightOf(context);
-    final EntityDetail d = widget.detail;
     final List<HomeChipSpec> chips = <HomeChipSpec>[
       for (final EntityChannelChip c in EntityChannelChip.values)
         if (shownChips.contains(c))
@@ -488,14 +532,16 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
         : sliver;
     final List<Widget> content = spec == null
         ? <Widget>[
-            listSwap(
-              SliverList(
-                key: const ValueKey<String>('entity-channel-about'),
-                delegate: SliverChildListDelegate(
-                  widget.about(split.about, gutter),
+            // A studio's About is the block above (D251).
+            if (!studio)
+              listSwap(
+                SliverList(
+                  key: const ValueKey<String>('entity-channel-about'),
+                  delegate: SliverChildListDelegate(
+                    widget.about(split.about, gutter),
+                  ),
                 ),
               ),
-            ),
           ]
         : <Widget>[
             if (widget.hasChildren)
@@ -528,42 +574,51 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
         SliverToBoxAdapter(
           child: KeyedSubtree(
             key: _header,
-            child: EntityChannelHeader(
-              detail: d,
-              actions: widget.actions,
+            child: _withAbout(
+              open: aboutOpen,
+              noChips: noChips,
+              shelves: split.about,
               wide: wide,
-              stats: _stats(l, split.chips, countOf),
-              description: entityAbout(d),
-              onMore: () => _select(EntityChannelChip.about),
-              showBack: widget.showBack,
-              onFlip: widget.onFlip,
+              header: EntityChannelHeader(
+                detail: d,
+                actions: widget.actions,
+                wide: wide,
+                stats: _stats(l, split.chips, countOf),
+                // D251 Q2b B: a studio's description is in the About row.
+                description: studio ? null : entityAbout(d),
+                onMore: () => _select(EntityChannelChip.about),
+                showBack: widget.showBack,
+                onFlip: widget.onFlip,
+              ),
             ),
           ),
         ),
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _ChipBarDelegate(
-            height: barHeight,
-            child: HomeChipBar.sections(
-              key: EntityChannelPage.chipBarKey,
-              chips: chips,
-              selected: chip.id,
-              chipKeyOf: EntityChannelPage.chipKey,
-              semanticLabel: l.entityChipsSemantic(d.name),
-              rowsLoading: loading,
-              actions: spec == null
-                  ? const <HomeChipAction>[]
-                  : EntityChannelActions.of(context, spec, widget.actions),
-              onSelect: (String id) {
-                final EntityChannelChip? c = EntityChannelChip.fromId(id);
-                if (c != null) _select(c);
-              },
+        if (!noChips)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _ChipBarDelegate(
+              height: barHeight,
+              child: HomeChipBar.sections(
+                key: EntityChannelPage.chipBarKey,
+                chips: chips,
+                selected: chip.id,
+                chipKeyOf: EntityChannelPage.chipKey,
+                semanticLabel: l.entityChipsSemantic(d.name),
+                rowsLoading: loading,
+                actions: spec == null
+                    ? const <HomeChipAction>[]
+                    : EntityChannelActions.of(context, spec, widget.actions),
+                onSelect: (String id) {
+                  final EntityChannelChip? c = EntityChannelChip.fromId(id);
+                  if (c != null) _select(c);
+                },
+              ),
             ),
           ),
-        ),
-        const SliverToBoxAdapter(
-          child: SizedBox(height: HomeChipBar.listTopGap),
-        ),
+        if (!noChips)
+          const SliverToBoxAdapter(
+            child: SizedBox(height: HomeChipBar.listTopGap),
+          ),
         ...content,
         SliverToBoxAdapter(
           child: SizedBox(
@@ -608,6 +663,56 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
         sliverKey: _items,
         child: refreshable,
       ),
+    );
+  }
+
+  /// [header], with a studio's About block under it (D251).
+  Widget _withAbout({
+    required bool open,
+    required bool noChips,
+    required List<RelatedSpec> shelves,
+    required bool wide,
+    required Widget header,
+  }) {
+    final EntityDetail d = widget.detail;
+    if (d is! StudioEntity) return header;
+    final AppLocalizations l = AppLocalizations.of(context);
+    // The header's own gutters, so the block lines up with its text.
+    final double gutter = wide
+        ? StashTokens.gutterRoomy
+        : StashTokens.gutterCompact;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        header,
+        EntityAboutBlock(
+          key: _aboutBlock,
+          summary: studioAboutSummary(l, d),
+          open: open,
+          onToggle: noChips ? null : _toggleAbout,
+          gutter: gutter,
+          wide: wide,
+          children: open
+              ? <Widget>[
+                  // With no chip row the switch has no grid to sit over.
+                  if (noChips && widget.hasChildren)
+                    EntityIncludeChildrenRow(
+                      label: l.entityIncludeSubStudios,
+                      value: widget.includeChildren,
+                      gutter: gutter,
+                      // Child content may bring chips; the block stays
+                      // open under the finger (Q2d A is only the opening).
+                      onChanged: (bool v) {
+                        setState(() => _aboutOpen = true);
+                        widget.onIncludeChildren?.call(v);
+                      },
+                    ),
+                  ...widget.about(shelves, gutter),
+                ]
+              : const <Widget>[],
+        ),
+      ],
     );
   }
 }

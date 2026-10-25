@@ -143,7 +143,6 @@ class _SearchKindListState extends ConsumerState<SearchKindList> {
           child: BrowseResults(
             key: ValueKey<BrowseListId>(_list),
             list: _list,
-            showQuickChips: false,
             hideSearchText: true,
             onOpen: _open,
             onDetails: media ? _details : null,

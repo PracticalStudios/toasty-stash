@@ -68,6 +68,45 @@ extension FeedControllerSession on FeedController {
     );
     if (_ref.mounted) _emit(_now.copyWith(dbState: db));
   }
+
+  /// Light cards of saved pages; false when nothing is left to show.
+  bool _paint(List<List<FeedPost>> pages) {
+    final Set<String> hidden = _now.hidden;
+    final NeverShowList never = NeverShowList.savedIn(_algo);
+    final List<FeedItem> items = <FeedItem>[
+      for (final List<FeedPost> pg in pages)
+        for (final FeedPost p in pg)
+          if (!hidden.contains(p.key) && !never.blocks(p)) FeedItem.light(p),
+    ];
+    if (items.isEmpty) return false;
+    _emit(
+      _now.copyWith(
+        phase: FeedPhase.ready,
+        items: items,
+        fromCache: true,
+        exhausted: false,
+      ),
+    );
+    return true;
+  }
+
+  /// An unfiltered ranked first page came back empty while the shown
+  /// history holds keys (a small library shown in full): the history is
+  /// cleared, as [_reset] does, and true asks for the page again. Once per
+  /// generation [gen], so an empty library, or one whose every item is
+  /// hidden, still ends on the empty state (DIVERGENCES D53).
+  bool _recycleShown(int gen) {
+    if (!_rankedUnconstrained ||
+        _algo.recentlyShown.isEmpty ||
+        _recycledGen == gen) {
+      return false;
+    }
+    _recycledGen = gen;
+    _algo = _algo.copyWith(recentlyShown: const <String>[]);
+    _pipeline?.reset(_constraints());
+    _markChanged();
+    return true;
+  }
 }
 
 /// The least wait between automatic retries started by a save.

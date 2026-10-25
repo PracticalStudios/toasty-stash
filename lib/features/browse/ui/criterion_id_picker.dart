@@ -48,6 +48,8 @@ class IdPicker extends ConsumerStatefulWidget {
     this.rowBuilder,
     this.pickRowBuilder,
     this.showPicked = true,
+    this.showSearch = true,
+    this.sceneCounts = false,
     this.pickedBelowSearch = false,
     this.loadingPlaceholder,
     this.emptyText,
@@ -92,6 +94,17 @@ class IdPicker extends ConsumerStatefulWidget {
 
   /// Show the picked names as removable chips above the search box.
   final bool showPicked;
+
+  /// Show the search box. Off for a short list that is read whole (the
+  /// Reels Filter window's saved filters, D253 prototype); the rows and
+  /// their states are the same.
+  final bool showSearch;
+
+  /// Ask the server for each row's scene count in the same answer
+  /// ([PickerIdLabel.sceneCount]), for a row that shows it (the Reels
+  /// Filter window, D253). Browse's pickers leave it off: the server
+  /// counts scenes for every row.
+  final bool sceneCounts;
 
   /// Put the picked chips under the search box and the count line (the
   /// Reels picker: the search box stays at the top of the page and the
@@ -311,6 +324,14 @@ class IdPickerState extends ConsumerState<IdPicker> {
     if (loader != null) return loader(q, page: page, cancel: cancel);
     final BrowseSource? src = _sourceNow;
     if (src == null) return null;
+    if (widget.sceneCounts && src is SceneCountLookupSource) {
+      return src.lookupPageWithSceneCounts(
+        widget.target,
+        q,
+        page: page,
+        cancel: cancel,
+      );
+    }
     return lookupPageOf(src, widget.target, q, page: page, cancel: cancel);
   }
 
@@ -658,7 +679,10 @@ class IdPickerState extends ConsumerState<IdPicker> {
           // [widget.selected]. The keys keep the box's place when the
           // chips appear.
           SliverList.list(
-            children: <Widget>[..._aboveSearch(l), _searchBox(l)],
+            children: <Widget>[
+              ..._aboveSearch(l),
+              if (widget.showSearch) _searchBox(l),
+            ],
           ),
           // The count line and, in the Reels picker, the picked chips:
           // in a sliver of their own, so the search box stays the last
@@ -701,7 +725,7 @@ class IdPickerState extends ConsumerState<IdPicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         ..._aboveSearch(l),
-        _searchBox(l),
+        if (widget.showSearch) _searchBox(l),
         ..._belowSearch(l),
         // D182 Q2 A: loading, error, no results and the list crossfade.
         _listSlot(

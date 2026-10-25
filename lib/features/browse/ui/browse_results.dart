@@ -21,7 +21,6 @@ import '../model/browse_item.dart';
 import '../model/browse_kind.dart';
 import '../state/browse_controller.dart';
 import '../state/browse_query.dart';
-import '../state/criteria_catalog.dart';
 import '../state/server_support.dart';
 import '../thumbs/card_preview_scope.dart';
 import '../wall/wall_layout.dart';
@@ -44,9 +43,10 @@ const double browseLoadMoreTrigger = 800;
 /// Offset after which the "back to top" button shows (prototype 600).
 const double browseBackToTopAfter = 600;
 
-/// The scrolling part of a Browse list: active-filter chips, quick chips
-/// (phones), then the grid or list with skeleton / empty / error / offline
-/// states, the paging footer and pull to refresh.
+/// The scrolling part of a Browse list: the active-filter chips (D252: the
+/// one chip row, shown only when something is on), then the grid or list
+/// with skeleton / empty / error / offline states, the paging footer and
+/// pull to refresh.
 ///
 /// Owns the scroll controller for its kind. The offset is remembered per
 /// kind ([BrowseScrollMemory]) so switching kinds or destinations comes
@@ -57,7 +57,6 @@ class BrowseResults extends ConsumerStatefulWidget {
     super.key,
     required this.list,
     required this.onOpen,
-    required this.showQuickChips,
     this.onDetails,
     this.onMenu,
     this.onWallMenu,
@@ -105,7 +104,6 @@ class BrowseResults extends ConsumerStatefulWidget {
 
   /// The "⋮" menu of a wall tile (scenes and markers); null: none.
   final void Function(BrowseItem item)? onWallMenu;
-  final bool showQuickChips;
 
   @override
   ConsumerState<BrowseResults> createState() => BrowseResultsState();
@@ -313,10 +311,6 @@ class BrowseResultsState extends ConsumerState<BrowseResults>
               hideText: widget.hideSearchText,
             ),
           ),
-          if (widget.showQuickChips && quickChips(widget.kind).isNotEmpty)
-            SliverToBoxAdapter(
-              child: _QuickRail(list: widget.list, gutter: gutter),
-            ),
           // D57.7–8: no note when the refresh only failed to reach the
           // server; the list stays and reloads when it answers.
           if (s.failure != null &&

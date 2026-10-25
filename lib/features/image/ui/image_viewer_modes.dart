@@ -486,28 +486,31 @@ extension _ImageViewerModes on _ImageViewerScreenState {
                     horizontal: StashTokens.space4,
                     vertical: StashTokens.space2,
                   ),
-                  child: StashSegmented<int>(
-                    key: const ValueKey<String>('feed-theater-grid-size'),
-                    // Owner 2026-10-17: four sizes only; a size never
-                    // picked shows the size in use (6 on phones, 9 on
-                    // tablets) as selected.
-                    segments: <StashSegment<int>>[
-                      for (final int g in feedGridSizes)
-                        StashSegment<int>(
-                          value: g,
-                          label: '$g',
-                          semanticLabel: l.feedGridSize(g),
-                        ),
-                    ],
-                    selected: resolvedGridSize(
-                      stored,
-                      MediaQuery.sizeOf(context),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: StashSegmented<int>(
+                      key: const ValueKey<String>('feed-theater-grid-size'),
+                      // Owner 2026-10-17: four sizes only; a size never
+                      // picked shows the size in use (6 on phones, 9 on
+                      // tablets) as selected.
+                      segments: <StashSegment<int>>[
+                        for (final int g in feedGridSizes)
+                          StashSegment<int>(
+                            value: g,
+                            label: '$g',
+                            semanticLabel: l.feedGridSize(g),
+                          ),
+                      ],
+                      selected: resolvedGridSize(
+                        stored,
+                        MediaQuery.sizeOf(context),
+                      ),
+                      onChanged: (int g) {
+                        _saveGridSetting('gridSize', g);
+                        _rebuildWith(() => _gridSizeOverride = g);
+                        setSheet(() {});
+                      },
                     ),
-                    onChanged: (int g) {
-                      _saveGridSetting('gridSize', g);
-                      _rebuildWith(() => _gridSizeOverride = g);
-                      setSheet(() {});
-                    },
                   ),
                 ),
                 ListTile(

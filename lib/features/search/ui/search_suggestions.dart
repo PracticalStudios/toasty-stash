@@ -389,18 +389,30 @@ class SearchSuggestionRow extends StatelessWidget {
     required this.suggestion,
     required this.query,
     required this.onTap,
-    required this.onFill,
+    this.onFill,
     this.line,
-  });
+    this.trailing,
+    this.semanticLabel,
+  }) : assert(onFill != null || trailing != null);
 
   final SearchSuggestion suggestion;
   final String query;
   final VoidCallback onTap;
-  final VoidCallback onFill;
+
+  /// The ↖ arrow (the name goes into the field); null when [trailing]
+  /// takes its place.
+  final VoidCallback? onFill;
 
   /// The line under the name, when it is not the kind line (a recently
   /// opened scene: "Scene · opened yesterday").
   final String? line;
+
+  /// In place of the ↖ (the Reels Filter window's tick on a picked name,
+  /// D253).
+  final Widget? trailing;
+
+  /// What the screen reader says, when it is not the name and the line.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -411,7 +423,7 @@ class SearchSuggestionRow extends StatelessWidget {
     final String line = this.line ?? searchKindLine(l, item);
     return _RowFrame(
       onTap: onTap,
-      semanticLabel: '${item.title}, $line',
+      semanticLabel: semanticLabel ?? '${item.title}, $line',
       minHeight: searchSuggestionRowHeight,
       leading: SearchThumb(item: item),
       body: Column(
@@ -429,11 +441,15 @@ class SearchSuggestionRow extends StatelessWidget {
           ),
         ],
       ),
-      trailing: _FillArrow(
-        key: ValueKey<String>('search-fill-${item.kind.segment}-${item.id}'),
-        onFill: onFill,
-        semanticLabel: l.searchFillSemantic(item.title),
-      ),
+      trailing:
+          trailing ??
+          _FillArrow(
+            key: ValueKey<String>(
+              'search-fill-${item.kind.segment}-${item.id}',
+            ),
+            onFill: onFill!,
+            semanticLabel: l.searchFillSemantic(item.title),
+          ),
     );
   }
 }

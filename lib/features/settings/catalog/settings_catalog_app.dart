@@ -316,18 +316,4 @@ const Map<String, SettingsSectionId> panelRows = <String, SettingsSectionId>{
   'reelsAutoAdvance': SettingsSectionId.feedReels,
   // D90 2b: the Settings row of the "Fill the screen" toggle.
   'reelsFillScreen': SettingsSectionId.feedReels,
-  // D85.2: the quick-filter rows in the same Reels part of the section.
-  'reelsQuickFilters': SettingsSectionId.feedReels,
-  'reelsShowPortrait': SettingsSectionId.feedReels,
-  'reelsShowShort': SettingsSectionId.feedReels,
-  'reelsShowUnwatched': SettingsSectionId.feedReels,
-  'reelsShowFavorites': SettingsSectionId.feedReels,
-  'reelsShowRecent': SettingsSectionId.feedReels,
-  'reelsDefaultPortrait': SettingsSectionId.feedReels,
-  'reelsDefaultShort': SettingsSectionId.feedReels,
-  'reelsDefaultUnwatched': SettingsSectionId.feedReels,
-  'reelsDefaultFavorites': SettingsSectionId.feedReels,
-  'reelsDefaultRecent': SettingsSectionId.feedReels,
-  'reelsShortSeconds': SettingsSectionId.feedReels,
-  'reelsRecentDays': SettingsSectionId.feedReels,
 };

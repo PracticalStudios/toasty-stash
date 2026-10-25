@@ -9,7 +9,6 @@ import '../domain/sort.dart';
 import '../folders/folder_filter.dart';
 import '../model/browse_item.dart';
 import '../model/browse_kind.dart';
-import '../state/criteria_catalog.dart';
 
 /// Every Browse label comes from the ARB file (ACCESSIBILITY-LOCALIZATION
 /// §2); these helpers pick the right key for a kind, sort key, criterion,
@@ -186,18 +185,6 @@ abstract final class BrowseStrings {
         CriterionModifier.between => l.browseModBetween,
         CriterionModifier.notBetween => l.browseModNotBetween,
       };
-
-  static String quickChip(AppLocalizations l, QuickChipId id) => switch (id) {
-    QuickChipId.unorganized => l.browseQuickUnorganized,
-    QuickChipId.hasMarkers => l.browseQuickHasMarkers,
-    QuickChipId.uhd => l.browseQuickUhd,
-    QuickChipId.resumable => l.browseQuickResumable,
-    QuickChipId.unplayed => l.browseQuickUnplayed,
-    QuickChipId.oCount => l.browseQuickOCount,
-    QuickChipId.favorites => l.browseQuickFavorites,
-    QuickChipId.hasScenes => l.browseQuickHasScenes,
-    QuickChipId.hasChapters => l.browseQuickHasChapters,
-  };
 
   static String gender(AppLocalizations l, String wire) => switch (wire) {
     'MALE' => l.browseGenderMale,

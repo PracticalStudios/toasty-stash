@@ -89,22 +89,25 @@ class _Body extends ConsumerWidget {
           BrowseSectionLabel(l.browseSortDirection),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: StashTokens.space4),
-            child: StashSegmented<SortDirection>(
-              segments: <StashSegment<SortDirection>>[
-                StashSegment<SortDirection>(
-                  value: SortDirection.asc,
-                  label: l.browseDirectionAsc,
-                  icon: Icons.arrow_upward_rounded,
-                ),
-                StashSegment<SortDirection>(
-                  value: SortDirection.desc,
-                  label: l.browseDirectionDesc,
-                  icon: Icons.arrow_downward_rounded,
-                ),
-              ],
-              selected: sort.direction,
-              onChanged: (SortDirection d) =>
-                  memory.rememberBrowse(kind, sort.withDirection(d)),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StashSegmented<SortDirection>(
+                segments: <StashSegment<SortDirection>>[
+                  StashSegment<SortDirection>(
+                    value: SortDirection.asc,
+                    label: l.browseDirectionAsc,
+                    icon: Icons.arrow_upward_rounded,
+                  ),
+                  StashSegment<SortDirection>(
+                    value: SortDirection.desc,
+                    label: l.browseDirectionDesc,
+                    icon: Icons.arrow_downward_rounded,
+                  ),
+                ],
+                selected: sort.direction,
+                onChanged: (SortDirection d) =>
+                    memory.rememberBrowse(kind, sort.withDirection(d)),
+              ),
             ),
           ),
           BrowseSectionLabel(l.browseSortBy),

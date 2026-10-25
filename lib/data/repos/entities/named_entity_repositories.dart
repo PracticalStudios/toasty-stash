@@ -18,6 +18,7 @@ class PerformerRepository
       filterVariable: 'performer_filter',
       filterType: 'PerformerFilterType',
       imageField: 'image_path',
+      countField: 'scene_count',
     ),
     listDocument: documentNodeQueryFindPerformersCards,
     listOperationName: 'FindPerformersCards',
@@ -94,6 +95,7 @@ class StudioRepository extends EntityRepository<StudioCard, StudioDetail> {
           filterVariable: 'studio_filter',
           filterType: 'StudioFilterType',
           imageField: 'image_path',
+          countField: 'scene_count',
         ),
         listDocument: documentNodeQueryFindStudiosCards,
         listOperationName: 'FindStudiosCards',
@@ -169,6 +171,7 @@ class TagRepository extends EntityRepository<TagCard, TagDetail> {
           filterVariable: 'tag_filter',
           filterType: 'TagFilterType',
           imageField: 'image_path',
+          countField: 'scene_count',
         ),
         listDocument: documentNodeQueryFindTagsCards,
         listOperationName: 'FindTagsCards',
@@ -248,6 +251,7 @@ class GroupRepository extends EntityRepository<GroupCard, GroupDetail> {
     String? q,
     Map<String, dynamic>? filter,
     RequestAbortToken? cancel,
+    bool withSceneCounts = false,
   }) async => super.namesPage(
     page: page,
     perPage: perPage,
@@ -258,6 +262,7 @@ class GroupRepository extends EntityRepository<GroupCard, GroupDetail> {
         ? await playlists!.withoutPlaylists(filter)
         : filter,
     cancel: cancel,
+    withSceneCounts: withSceneCounts,
   );
 
   @override
@@ -285,6 +290,7 @@ class GroupRepository extends EntityRepository<GroupCard, GroupDetail> {
           filterVariable: 'group_filter',
           filterType: 'GroupFilterType',
           imageField: 'front_image_path',
+          countField: 'scene_count',
         ),
         listDocument: documentNodeQueryFindGroupsCards,
         listOperationName: 'FindGroupsCards',

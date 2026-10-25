@@ -24,8 +24,11 @@ bool sameFilter(ObjectFilter a, ObjectFilter b) =>
 /// Criteria panel shared by the phone filter page, the tablet filter panel
 /// and the Feed's filter sheet (D90 1a B, chips on top, editors in place).
 ///
-/// One row of chips: Saved (when [onSaved] is given), what is on (tap to
-/// edit, x to remove), then the quick filters that are off. Under it the
+/// One row of chips (D252): Saved (when [onSaved] is given), the search
+/// chip (when [searchChip] is given, D255), then what is on (tap to edit,
+/// x to remove); with none of them the row is not drawn. No
+/// preset quick filters: a criterion one used to switch on reads as an
+/// ordinary chip like any other. Under it the
 /// kind's criteria grouped like the web UI, each a row whose editor opens
 /// right under it. Editing never leaves the panel: every valid edit calls
 /// [onChanged] with the new filter, and the caller decides when it applies
@@ -38,6 +41,8 @@ class BrowseFilterPanel extends ConsumerStatefulWidget {
     required this.onChanged,
     this.savedName,
     this.onSaved,
+    this.searchChip,
+    this.onSearchRemoved,
   });
 
   final BrowseKind kind;
@@ -50,6 +55,13 @@ class BrowseFilterPanel extends ConsumerStatefulWidget {
 
   /// Opens the saved filters. Null hides the Saved chip (Feed).
   final VoidCallback? onSaved;
+
+  /// A saved filter's search text shown as a chip after the Saved chip
+  /// (D255, the Feed); null shows none.
+  final String? searchChip;
+
+  /// The search chip's x.
+  final VoidCallback? onSearchRemoved;
 
   /// Editor grow / shrink under its row (the mock's 240 ms).
   static const Duration editorDuration = StashTokens.durState;
@@ -108,10 +120,6 @@ class _BrowseFilterPanelState extends ConsumerState<BrowseFilterPanel> {
     final ObjectFilter filter = widget.filter;
     // D31: criteria the server's release does not have are not offered.
     final ServerBrowseSupport support = ref.watch(serverBrowseSupportProvider);
-    final List<QuickChip> quick = <QuickChip>[
-      for (final QuickChip q in quickChips(kind))
-        if (support.acceptsCriterion(kind.entity, q.criterion.id)) q,
-    ];
     final List<CuratedCriterion> curated = <CuratedCriterion>[
       for (final CuratedCriterion c in curatedCriteria(kind))
         if (support.acceptsCriterion(kind.entity, c.id)) c,
@@ -130,6 +138,30 @@ class _BrowseFilterPanelState extends ConsumerState<BrowseFilterPanel> {
       for (final Criterion c in filter.criteria)
         if (!curatedIds.contains(c.id))
           if (editableFor(kind, c) case final CuratedCriterion e) e,
+    ];
+    final List<Widget> strip = <Widget>[
+      if (widget.onSaved != null)
+        FilterPanelChip(
+          key: const ValueKey<String>('filter-chip-saved'),
+          label: widget.savedName ?? l.browseFilterSavedChip,
+          saved: true,
+          onTap: widget.onSaved,
+          semanticLabel: widget.savedName == null
+              ? l.browseFilterSavedChip
+              : l.browseChipSaved(widget.savedName!),
+        ),
+      if (widget.searchChip case final String q)
+        FilterPanelChip(
+          key: const ValueKey<String>('filter-chip-search'),
+          label: q,
+          icon: Icons.search_rounded,
+          on: true,
+          semanticLabel: l.browseChipSearch(q),
+          removeKey: const ValueKey<String>('filter-chip-search-remove'),
+          removeLabel: l.browseChipRemove(l.browseChipSearch(q)),
+          onRemove: widget.onSearchRemoved,
+        ),
+      for (final Criterion c in filter.criteria) _appliedChip(l, c),
     ];
     final bool anyUnsupported = filter.criteria.any(
       (Criterion c) => !c.isSupported,
@@ -182,30 +214,12 @@ class _BrowseFilterPanelState extends ConsumerState<BrowseFilterPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _ChipStrip(
-          key: const ValueKey<String>('filter-strip'),
-          children: <Widget>[
-            if (widget.onSaved != null)
-              _FilterChip(
-                key: const ValueKey<String>('filter-chip-saved'),
-                label: widget.savedName ?? l.browseFilterSavedChip,
-                saved: true,
-                onTap: widget.onSaved,
-                semanticLabel: widget.savedName == null
-                    ? l.browseFilterSavedChip
-                    : l.browseChipSaved(widget.savedName!),
-              ),
-            for (final Criterion c in filter.criteria)
-              _appliedChip(context, l, c, quick),
-            for (final QuickChip q in quick)
-              if (!q.isOn(filter))
-                _FilterChip(
-                  key: ValueKey<String>('quick-${q.id.name}'),
-                  label: BrowseStrings.quickChip(l, q.id),
-                  onTap: () => widget.onChanged(q.toggle(filter)),
-                ),
-          ],
-        ),
+        // Nothing on and no Saved entry (Feed): no strip, no empty band.
+        if (strip.isNotEmpty)
+          _ChipStrip(
+            key: const ValueKey<String>('filter-strip'),
+            children: strip,
+          ),
         if (anyUnsupported)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(
@@ -233,33 +247,13 @@ class _BrowseFilterPanelState extends ConsumerState<BrowseFilterPanel> {
     );
   }
 
-  Widget _appliedChip(
-    BuildContext context,
-    AppLocalizations l,
-    Criterion c,
-    List<QuickChip> quick,
-  ) {
+  Widget _appliedChip(AppLocalizations l, Criterion c) {
     final BrowseKind kind = widget.kind;
     final ObjectFilter filter = widget.filter;
     final String label = BrowseStrings.criterionLabel(l, kind, c.id);
-    // A quick chip that is on reads by its own short name and a tap turns
-    // it off again.
-    for (final QuickChip q in quick) {
-      if (q.criterion.id == c.id && q.isOn(filter)) {
-        return _FilterChip(
-          key: ValueKey<String>('quick-${q.id.name}'),
-          label: BrowseStrings.quickChip(l, q.id),
-          on: true,
-          onTap: () => widget.onChanged(q.toggle(filter)),
-          removeKey: ValueKey<String>('applied-remove-${c.id}'),
-          removeLabel: l.browseChipRemove(label),
-          onRemove: () => widget.onChanged(filter.without(c.id)),
-        );
-      }
-    }
     final CuratedCriterion? editable = editableFor(kind, c);
     final bool unsupported = !c.isSupported;
-    return _FilterChip(
+    return FilterPanelChip(
       key: ValueKey<String>('applied-${c.id}'),
       label: BrowseStrings.criterionChip(l, kind, c),
       on: true,
@@ -302,10 +296,14 @@ class _ChipStrip extends StatelessWidget {
   }
 }
 
-/// A chip of the strip: neutral (a quick filter that is off), filled with
-/// an x (something that is on) or the Saved chip (bookmark, name, arrow).
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+/// A chip of the strip, in one of two looks: [on] (something that is on:
+/// filled, with an x, and an optional leading [icon]) or [saved] (the
+/// Saved chip: bookmark, name, arrow).
+/// Pass one of the two: there is no neutral look, since D252 the strip
+/// holds no chip that is off. The Reels Filter window uses the Saved chip
+/// too (D252: Browse's panel is its blueprint; D253).
+class FilterPanelChip extends StatelessWidget {
+  const FilterPanelChip({
     super.key,
     required this.label,
     this.on = false,
@@ -316,7 +314,12 @@ class _FilterChip extends StatelessWidget {
     this.onRemove,
     this.removeKey,
     this.removeLabel,
+    this.fill,
+    this.icon,
   });
+
+  /// Most a chip is wide; a longer label is cut with an ellipsis.
+  static const double maxWidth = 260;
 
   final String label;
   final bool on;
@@ -327,6 +330,13 @@ class _FilterChip extends StatelessWidget {
   final VoidCallback? onRemove;
   final Key? removeKey;
   final String? removeLabel;
+
+  /// The Saved chip's fill when it is not [StashPalette.fill] (a surface
+  /// whose own colour is that fill would hide it).
+  final Color? fill;
+
+  /// A leading icon (the Feed's search chip, D255).
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -347,11 +357,7 @@ class _FilterChip extends StatelessWidget {
         end: onRemove == null ? StashTokens.space3 : 0,
       ),
       decoration: BoxDecoration(
-        color: on
-            ? p.selectedFill
-            : saved
-            ? p.fill
-            : Colors.transparent,
+        color: on ? p.selectedFill : fill ?? p.fill,
         borderRadius: radius,
         border: Border.all(color: on ? p.selectedBorder : p.outline),
       ),
@@ -365,6 +371,10 @@ class _FilterChip extends StatelessWidget {
               size: StashTokens.iconSm - 2,
               color: iconInk,
             ),
+            const SizedBox(width: StashTokens.space1),
+          ],
+          if (icon case final IconData i) ...<Widget>[
+            Icon(i, size: StashTokens.iconSm - 2, color: iconInk),
             const SizedBox(width: StashTokens.space1),
           ],
           if (warning) ...<Widget>[
@@ -420,7 +430,7 @@ class _FilterChip extends StatelessWidget {
       ),
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 260),
+      constraints: const BoxConstraints(maxWidth: maxWidth),
       child: StashPressable(
         stateLayerScale: on ? p.filledStateLayerScale : 1,
         onTap: onTap,

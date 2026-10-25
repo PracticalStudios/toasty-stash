@@ -234,8 +234,8 @@ extension _ReelsChrome on _ReelsViewState {
             r.state.muted,
             r.state.filter.name,
             r.state.filter.isSaved,
-            // D197: picks narrow the list like the quick toggles.
-            r.state.quickFilters.isNotEmpty || !r.state.picks.isEmpty,
+            // D197, D253: the window's picks narrow the list.
+            !r.state.picks.isEmpty,
             r.state.sort.key,
             r.state.screen?.overlay ?? ReelsOverlay.none,
             r.state.sort,
@@ -296,7 +296,7 @@ extension _ReelsChrome on _ReelsViewState {
                                   reelsOrderText(l, v.$8) ??
                                       reelsSortName(l, v.$6),
                                 ),
-                                onTap: () => _dispatch(const ReelsOpenSort()),
+                                onTap: () => _tapOrKeep(const ReelsOpenSort()),
                               ),
                             ),
                             const SizedBox(width: StashTokens.space2),
@@ -312,7 +312,8 @@ extension _ReelsChrome on _ReelsViewState {
                                 active: active,
                                 open: v.$7 == ReelsOverlay.filter,
                                 semanticLabel: l.reelsFilterA11y(filterName),
-                                onTap: () => _dispatch(const ReelsOpenFilter()),
+                                onTap: () =>
+                                    _tapOrKeep(const ReelsOpenFilter()),
                               ),
                             ),
                           ],
@@ -475,20 +476,6 @@ extension _ReelsChrome on _ReelsViewState {
     },
   );
 
-  /// "More filter settings" in the Filter window (D85.2 owner note): opens
-  /// Settings at Feed & Reels, jumps to the quick-filter card and flashes
-  /// it. The app's existing settings jump/highlight plumbing is used, so
-  /// the same navigation works from any screen.
-  static const String _quickFiltersSetting = 'reelsQuickFilters';
-
-  void _openFilterSettings() {
-    _dispatch(const ReelsOverlayDismissed());
-    ref.read(focusedSettingProvider.notifier).set(_quickFiltersSetting);
-    ref.read(settingJumpProvider.notifier).jumpTo(_quickFiltersSetting);
-    ref.read(settingsHighlightProvider.notifier).request(_quickFiltersSetting);
-    SettingsRoutes.open(context, SettingsSectionId.feedReels);
-  }
-
   /// The Details page (a side panel on tablets) and the two anchored
   /// Reels windows (D60.4), drawn over everything (the app bar too) while
   /// Reels is on screen.
@@ -503,7 +490,6 @@ extension _ReelsChrome on _ReelsViewState {
           final bool detailsOpen = info;
           final bool sortOpen = v.overlay == ReelsOverlay.sort;
           final bool filterOpen = v.overlay == ReelsOverlay.filter;
-          final bool picksOpen = v.overlay == ReelsOverlay.picks;
           return Stack(
             children: <Widget>[
               ReelsSheetHost(
@@ -550,69 +536,24 @@ extension _ReelsChrome on _ReelsViewState {
                 onDismiss: () => _dispatch(const ReelsOverlayDismissed()),
                 child: filterOpen
                     ? ReelsFilterWindow(
+                        key: _filterWindow,
                         state: s,
-                        onAllScenes: () =>
-                            _dispatch(const ReelsAllScenesSelected()),
+                        onPicks: (ReelsPicks p) =>
+                            _dispatch(ReelsPicksChanged(p)),
+                        onClearAll: () => _dispatch(const ReelsClearFilterBy()),
+                        onSavedSelected: (SavedFilter f) =>
+                            _dispatch(ReelsSavedFilterSelected(f)),
+                        onOpenSaved: () =>
+                            _dispatch(const ReelsOpenSavedList()),
+                        onReloadSaved: () =>
+                            _dispatch(const ReelsReloadSavedFilters()),
+                        onSavedNew: (SavedFilter f) =>
+                            _dispatch(ReelsSavedFilterSaved(f)),
+                        onSavedDeleted: (String id) =>
+                            _dispatch(ReelsSavedFilterDeleted(id)),
                         onToggleLoop: () => _dispatch(const ReelsToggleLoop()),
                         onToggleAutoAdvance: () =>
                             _dispatch(const ReelsToggleAutoAdvance()),
-                        onToggleQuick: (ReelsQuickFilter f) =>
-                            _dispatch(ReelsToggleQuickFilter(f)),
-                        onClearQuick: () =>
-                            _dispatch(const ReelsClearQuickFilters()),
-                        onMoreSettings: _openFilterSettings,
-                        onOpenPicks: (ReelsPickKind? kind) {
-                          _picksTab = ReelsPickerTab.of(kind);
-                          _dispatch(const ReelsOpenPicks());
-                        },
-                        onPicksChanged: (ReelsPicks p) =>
-                            _dispatch(ReelsPicksChanged(p)),
-                        onClearFilterBy: () =>
-                            _dispatch(const ReelsClearFilterBy()),
-                        onPinned: (ReelsPinnedFilter pin) =>
-                            _dispatch(ReelsPinnedFilterTapped(pin.id)),
-                        onTogglePin: (ReelsPinnedFilter pin) => _dispatch(
-                          ReelsSavedFilterPinToggled(pin.id, pin.name),
-                        ),
-                        onQuickSettings: (ReelsQuickFilterSettings q) =>
-                            _dispatch(ReelsQuickFilterSettingsChanged(q)),
-                      )
-                    : null,
-              ),
-              // D197, D229: the picker page ("Filter by").
-              ReelsSheetHost(
-                open: picksOpen,
-                place: tablet ? ReelsSheetPlace.side : ReelsSheetPlace.page,
-                sheetKey: 'reels-picks-page',
-                shown: _shown,
-                onDismiss: () => _dispatch(const ReelsSystemBack()),
-                child: picksOpen
-                    ? ReelsPicksPage(
-                        picks: s.picks,
-                        side: tablet,
-                        initialTab: _picksTab,
-                        saved: ReelsSavedList(
-                          filters: s.savedFilters,
-                          loading: s.savedFiltersLoading,
-                          failure: s.savedFiltersFailure,
-                          reads: s.savedFiltersReads,
-                        ),
-                        isSavedActive: s.isSavedFilterSelected,
-                        savedActive: s.filter.isSaved,
-                        pins: s.pins,
-                        onSavedSelected: (SavedFilter f) =>
-                            _dispatch(ReelsSavedFilterSelected(f)),
-                        onTogglePin: (SavedFilter f) {
-                          final String? id = f.id;
-                          if (id == null) return;
-                          _dispatch(ReelsSavedFilterPinToggled(id, f.name));
-                        },
-                        onReloadSaved: () =>
-                            _dispatch(const ReelsReloadSavedFilters()),
-                        onClear: () => _dispatch(const ReelsClearFilterBy()),
-                        onChanged: (ReelsPicks p) =>
-                            _dispatch(ReelsPicksChanged(p)),
-                        onClose: () => _dispatch(const ReelsSystemBack()),
                       )
                     : null,
               ),

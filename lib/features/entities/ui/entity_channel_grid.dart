@@ -12,7 +12,6 @@ import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
 import '../../browse/domain/sort.dart';
 import '../../browse/model/browse_item.dart';
-import '../../browse/model/browse_kind.dart';
 import '../../browse/thumbs/card_thumb_scroll_follow.dart';
 import '../../browse/thumbs/card_thumb_warmup.dart';
 import '../../browse/ui/browse_card.dart' show galleryGridDelegate;
@@ -226,9 +225,10 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
     );
     final bool recent = RecentRowCard.usedFor(spec.kind);
     final bool menus = cardHasMenu(spec.kind);
-    // D97.1: a gallery chip is the portrait 2:3 card grid (2 per row on
-    // phones), like every other gallery grid.
-    final bool gallery = spec.kind == BrowseKind.gallery;
+    // D97.1 / D113.6: a gallery chip, and a studio's Performers chip
+    // (D251 Q1 A), is the portrait 2:3 card grid of Browse (2 per row on
+    // phones).
+    final bool portrait = spec.kind.portraitCard;
     final ItemStack stack = ItemStack.active(ref.read(appRouterProvider));
 
     Widget grid(int count, IndexedWidgetBuilder item) => SliverPadding(
@@ -236,7 +236,7 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
       sliver: SliverWidthBuilder(
         // D130 Q2 B: one column fits each card to its text.
         builder: (BuildContext c, double width) => mediaCardSliver(
-          gridDelegate: gallery
+          gridDelegate: portrait
               ? galleryGridDelegate(c, width: width, hasMenu: menus)
               : mediaGridDelegate(c, width: width, hasMenu: menus),
           itemCount: count,
@@ -266,7 +266,7 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
         );
         return width != null
             ? RecentRowSkeleton(width: width, breathing: false)
-            : SkeletonMediaCard(kind: spec.kind.mediaKind, portrait: gallery);
+            : SkeletonMediaCard(kind: spec.kind.mediaKind, portrait: portrait);
       }
       final ItemInList inList = ItemInList(
         item: kept,
@@ -295,6 +295,7 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
           card: inList,
           stack: stack,
           value: n == null ? null : l.sceneGroupIndex(n),
+          portrait: portrait,
         ),
       );
     }
@@ -315,7 +316,7 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
             (BuildContext c, int i) => SkeletonMediaCard(
               key: i == 0 ? EntityChannelGrid._loadingKey : null,
               kind: spec.kind.mediaKind,
-              portrait: gallery,
+              portrait: portrait,
             ),
           );
     final Widget? items = switch (s.phase) {

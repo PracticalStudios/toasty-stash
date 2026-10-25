@@ -20,16 +20,19 @@ class IconStylePanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          StashSegmented<int>(
-            key: const ValueKey<String>('settings-icon-style'),
-            segments: <StashSegment<int>>[
-              StashSegment<int>(value: 0, label: l.setAppIconStyleToast),
-              StashSegment<int>(value: 1, label: l.setAppIconStyleClassic),
-            ],
-            selected: toast ? 0 : 1,
-            onChanged: (int value) => ref
-                .read(appPreferencesProvider.notifier)
-                .set('iconStyle', value),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StashSegmented<int>(
+              key: const ValueKey<String>('settings-icon-style'),
+              segments: <StashSegment<int>>[
+                StashSegment<int>(value: 0, label: l.setAppIconStyleToast),
+                StashSegment<int>(value: 1, label: l.setAppIconStyleClassic),
+              ],
+              selected: toast ? 0 : 1,
+              onChanged: (int value) => ref
+                  .read(appPreferencesProvider.notifier)
+                  .set('iconStyle', value),
+            ),
           ),
         ],
       ),

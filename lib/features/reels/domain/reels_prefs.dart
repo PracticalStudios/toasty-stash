@@ -1,6 +1,5 @@
 import '../../browse/domain/browse_filter_domain.dart';
 import 'reels_picks.dart';
-import 'reels_pins.dart';
 import 'reels_quick_filters.dart';
 import 'reels_sort.dart';
 
@@ -26,10 +25,8 @@ class ReelsPrefs {
     this.filterName,
     this.filterId,
     this.filterCriteriaJson,
-    this.quickFilters = const <ReelsQuickFilter>{},
-    this.quickSettings = const ReelsQuickFilterSettings(),
     this.picks = ReelsPicks.none,
-    this.pins = ReelsPins.none,
+    this.migratedQuickFilters = false,
     this.volume = defaultVolume,
     this.muted = false,
   });
@@ -54,23 +51,21 @@ class ReelsPrefs {
   /// (D17; `{}` for all scenes).
   static const String keyFilterCriteria = 'reels_filter_criteria';
 
-  /// The active quick filters (D85.2) as wire names; absent means the
-  /// server never chose, and the settings' defaults apply.
+  /// The D85.2 quick filters (gone since D253 Q2 A): read once to move
+  /// the toggles that were on into their rows, then removed by the next
+  /// write ([toStored] writes null). Nothing else reads them.
   static const String keyQuickFilters = 'reels_quick_filters';
-
-  /// Quick-filter settings (D85.2): hidden toggles, default-on toggles,
-  /// Short threshold and Recently-added window.
   static const String keyQuickHidden = 'reels_quick_hidden';
   static const String keyQuickDefaults = 'reels_quick_defaults';
   static const String keyQuickShortSeconds = 'reels_quick_short_seconds';
   static const String keyQuickRecentDays = 'reels_quick_recent_days';
 
-  /// Performers, studios, groups and tags picked (D197, D229) as JSON
-  /// text; absent when nothing is picked.
+  /// What the Filter window narrows by (D197, D229, D253) as JSON text;
+  /// absent when nothing is set.
   static const String keyPicks = 'reels_picks';
 
-  /// Saved filters pinned to the quick-filter row (D229) as JSON text;
-  /// absent when nothing is pinned.
+  /// Saved filters pinned to the quick-filter row (D229; gone with the
+  /// quick filters, D253 Q2 A). Removed by the next write.
   static const String keyPins = 'reels_pinned_filters';
 
   /// Reels' own volume, [minVolume]..1: the last level that was not
@@ -106,19 +101,12 @@ class ReelsPrefs {
   /// Null only in stores written before D17.
   final String? filterCriteriaJson;
 
-  /// Active quick filters (D85.2); empty = none.
-  final Set<ReelsQuickFilter> quickFilters;
-
-  /// Quick-filter settings (D85.2). [quickFilters] resolves to
-  /// [ReelsQuickFilterSettings.defaultOn] at [ReelsPrefs.read] when the
-  /// server has never stored a selection.
-  final ReelsQuickFilterSettings quickSettings;
-
-  /// Performers, studios, groups and tags picked (D197, D229).
+  /// What the Filter window narrows by (D197, D229, D253).
   final ReelsPicks picks;
 
-  /// Saved filters pinned to the quick-filter row (D229).
-  final ReelsPins pins;
+  /// [read] moved quick toggles that were on into [picks] (D253): the
+  /// prefs should be written once, so the old keys go.
+  final bool migratedQuickFilters;
 
   /// Last non-zero level, [minVolume]..1.
   final double volume;
@@ -154,13 +142,17 @@ class ReelsPrefs {
     final criteria = stored[keyFilterCriteria];
     final volume = stored[keyVolume];
     final muted = stored[keyMuted];
-    final quickSettings = ReelsQuickFilterSettings.fromStored(<String, Object?>{
-      'hidden': stored[keyQuickHidden],
-      'defaults': stored[keyQuickDefaults],
-      'short_seconds': stored[keyQuickShortSeconds],
-      'recent_days': stored[keyQuickRecentDays],
-    });
-    final Object? quickRaw = stored[keyQuickFilters];
+    // D253 migration: the quick toggles that were on become row values.
+    final Set<ReelsQuickFilter> quickOn = reelsStoredQuickFilters(
+      active: stored[keyQuickFilters],
+      defaults: stored[keyQuickDefaults],
+    );
+    final ReelsPicks picks = reelsMigrateQuickFilters(
+      ReelsPicks.fromStored(stored[keyPicks]),
+      quickOn,
+      shortSeconds: stored[keyQuickShortSeconds],
+      recentDays: stored[keyQuickRecentDays],
+    );
     return ReelsPrefs(
       sort: sort,
       loop: loop is bool ? loop : true,
@@ -169,18 +161,8 @@ class ReelsPrefs {
       filterName: name is String ? name : null,
       filterId: id is String ? id : null,
       filterCriteriaJson: criteria is String ? criteria : null,
-      // A stored list (even empty) is the server's own choice; a store
-      // without the key has never chosen, so the defaults apply (D85.2).
-      quickFilters: quickRaw is List
-          ? <ReelsQuickFilter>{
-              for (final Object? v in quickRaw)
-                if (ReelsQuickFilter.fromWire(v) case final ReelsQuickFilter f)
-                  f,
-            }
-          : quickSettings.defaultOn,
-      quickSettings: quickSettings,
-      picks: ReelsPicks.fromStored(stored[keyPicks]),
-      pins: ReelsPins.fromStored(stored[keyPins]),
+      picks: picks,
+      migratedQuickFilters: quickOn.isNotEmpty || _hasOldKeys(stored),
       volume: volume is num && volume.isFinite
           ? volume.toDouble().clamp(minVolume, 1.0)
           : defaultVolume,
@@ -188,8 +170,19 @@ class ReelsPrefs {
     );
   }
 
-  /// Copy with the given values; sets are kept as they are when not
-  /// given (the Settings panel edits one value at a time).
+  /// Whether [stored] still holds a key of the quick filters or pins that
+  /// nothing reads any more.
+  static bool _hasOldKeys(Map<String, Object?> stored) => <String>[
+    keyQuickFilters,
+    keyQuickHidden,
+    keyQuickDefaults,
+    keyQuickShortSeconds,
+    keyQuickRecentDays,
+    keyPins,
+  ].any(stored.containsKey);
+
+  /// Copy with the given values (the Settings panel edits one value at a
+  /// time).
   ReelsPrefs copyWith({
     SortSpec? sort,
     bool? loop,
@@ -198,10 +191,7 @@ class ReelsPrefs {
     Object? filterName = _unset,
     Object? filterId = _unset,
     Object? filterCriteriaJson = _unset,
-    Set<ReelsQuickFilter>? quickFilters,
-    ReelsQuickFilterSettings? quickSettings,
     ReelsPicks? picks,
-    ReelsPins? pins,
     double? volume,
     bool? muted,
   }) => ReelsPrefs(
@@ -216,10 +206,8 @@ class ReelsPrefs {
     filterCriteriaJson: identical(filterCriteriaJson, _unset)
         ? this.filterCriteriaJson
         : filterCriteriaJson as String?,
-    quickFilters: quickFilters ?? this.quickFilters,
-    quickSettings: quickSettings ?? this.quickSettings,
     picks: picks ?? this.picks,
-    pins: pins ?? this.pins,
+    migratedQuickFilters: migratedQuickFilters,
     volume: volume ?? this.volume,
     muted: muted ?? this.muted,
   );
@@ -237,13 +225,14 @@ class ReelsPrefs {
     keyFilterName: filterName,
     keyFilterId: filterId,
     keyFilterCriteria: filterCriteriaJson,
-    keyQuickFilters: <String>[for (final f in quickFilters) f.wire],
-    keyQuickHidden: <String>[for (final f in quickSettings.hidden) f.wire],
-    keyQuickDefaults: <String>[for (final f in quickSettings.defaultOn) f.wire],
-    keyQuickShortSeconds: quickSettings.shortSeconds,
-    keyQuickRecentDays: quickSettings.recentDays,
+    // D253: the quick filters and pins are gone; null removes their keys.
+    keyQuickFilters: null,
+    keyQuickHidden: null,
+    keyQuickDefaults: null,
+    keyQuickShortSeconds: null,
+    keyQuickRecentDays: null,
     keyPicks: picks.toStored(),
-    keyPins: pins.toStored(),
+    keyPins: null,
     keyVolume: volume,
     keyMuted: muted,
   };
@@ -258,10 +247,7 @@ class ReelsPrefs {
       other.filterName == filterName &&
       other.filterId == filterId &&
       other.filterCriteriaJson == filterCriteriaJson &&
-      other.quickSettings == quickSettings &&
-      _sameFilters(other.quickFilters, quickFilters) &&
       other.picks == picks &&
-      other.pins == pins &&
       other.volume == volume &&
       other.muted == muted;
 
@@ -274,10 +260,7 @@ class ReelsPrefs {
     filterName,
     filterId,
     filterCriteriaJson,
-    quickSettings,
-    Object.hashAllUnordered(quickFilters),
     picks,
-    pins,
     volume,
     muted,
   );
@@ -286,16 +269,12 @@ class ReelsPrefs {
   String toString() =>
       'ReelsPrefs($sort, loop=$loop, auto=$autoAdvance, fill=$fillScreen, '
       'filter=$filterName, '
-      'id=$filterId, criteria=$filterCriteriaJson, quick=$quickFilters, '
-      'quickSettings=$quickSettings, picks=$picks, pins=$pins, '
+      'id=$filterId, criteria=$filterCriteriaJson, picks=$picks, '
       'volume=$volume, '
       'muted=$muted)';
 }
 
 const Object _unset = Object();
-
-bool _sameFilters(Set<ReelsQuickFilter> a, Set<ReelsQuickFilter> b) =>
-    a.length == b.length && a.every(b.contains);
 
 /// Double-tap / arrow-key seek amounts from the app's playback settings
 /// (REELS-PORT-SPEC §8; `ReelsPage.kt:131-132`; `StashPreference.kt:221-256`;

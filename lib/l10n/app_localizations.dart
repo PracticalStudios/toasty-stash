@@ -3976,60 +3976,6 @@ abstract class AppLocalizations {
   /// **'Clear all'**
   String get browseClearAll;
 
-  /// No description provided for @browseQuickUnorganized.
-  ///
-  /// In en, this message translates to:
-  /// **'Unorganized'**
-  String get browseQuickUnorganized;
-
-  /// No description provided for @browseQuickHasMarkers.
-  ///
-  /// In en, this message translates to:
-  /// **'Has markers'**
-  String get browseQuickHasMarkers;
-
-  /// No description provided for @browseQuickUhd.
-  ///
-  /// In en, this message translates to:
-  /// **'4K'**
-  String get browseQuickUhd;
-
-  /// No description provided for @browseQuickResumable.
-  ///
-  /// In en, this message translates to:
-  /// **'Resumable'**
-  String get browseQuickResumable;
-
-  /// No description provided for @browseQuickUnplayed.
-  ///
-  /// In en, this message translates to:
-  /// **'Unplayed'**
-  String get browseQuickUnplayed;
-
-  /// No description provided for @browseQuickOCount.
-  ///
-  /// In en, this message translates to:
-  /// **'O-count > 0'**
-  String get browseQuickOCount;
-
-  /// No description provided for @browseQuickFavorites.
-  ///
-  /// In en, this message translates to:
-  /// **'Favorites'**
-  String get browseQuickFavorites;
-
-  /// No description provided for @browseQuickHasScenes.
-  ///
-  /// In en, this message translates to:
-  /// **'Has scenes'**
-  String get browseQuickHasScenes;
-
-  /// No description provided for @browseQuickHasChapters.
-  ///
-  /// In en, this message translates to:
-  /// **'Has chapters'**
-  String get browseQuickHasChapters;
-
   /// No description provided for @browseLoading.
   ///
   /// In en, this message translates to:
@@ -14524,6 +14470,18 @@ abstract class AppLocalizations {
   /// **'More about {name}'**
   String entityDescriptionMoreSemantic(String name);
 
+  /// Link at the end of a studio page's open About block (D251 Q2a A); a tap folds the block back into its About row.
+  ///
+  /// In en, this message translates to:
+  /// **'less'**
+  String get entityAboutLess;
+
+  /// One part of the folded About row's line on a studio page with no description (D251), which lists what the block holds, for example Aliases, parent studio, details.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases'**
+  String get entityAboutPartAliases;
+
   /// Shown under the chips of a performer, studio, tag or group page when the selected chip has no items (D52.3).
   ///
   /// In en, this message translates to:
@@ -16276,35 +16234,17 @@ abstract class AppLocalizations {
   /// **'{name}, {state}'**
   String forYouCustomizeStyle(String name, String state);
 
-  /// Reels (D85.2): section over the quick-filter chips in the Filter window.
-  ///
-  /// In en, this message translates to:
-  /// **'Quick filters'**
-  String get reelsQuickFilters;
-
   /// Reels (D85.2): Filter window action that turns every quick filter off.
   ///
   /// In en, this message translates to:
   /// **'Clear'**
   String get reelsQuickClear;
 
-  /// Reels (D85.2): quick filter that keeps portrait videos.
-  ///
-  /// In en, this message translates to:
-  /// **'Portrait only'**
-  String get reelsQuickPortrait;
-
   /// Reels (D85.2): quick filter that keeps videos shorter than the threshold.
   ///
   /// In en, this message translates to:
   /// **'Under {seconds} s'**
   String reelsQuickShort(String seconds);
-
-  /// Reels (D85.2): name of the Short quick filter in Settings.
-  ///
-  /// In en, this message translates to:
-  /// **'Short videos'**
-  String get reelsQuickShortName;
 
   /// Reels (D85.2): quick filter that keeps scenes with no plays.
   ///
@@ -16318,65 +16258,11 @@ abstract class AppLocalizations {
   /// **'Favorites'**
   String get reelsQuickFavorites;
 
-  /// Reels (D85.2): quick filter that keeps scenes added within the window.
-  ///
-  /// In en, this message translates to:
-  /// **'Added in the last {days} days'**
-  String reelsQuickRecent(String days);
-
   /// Reels (D85.2): name of the Recently added quick filter in Settings.
   ///
   /// In en, this message translates to:
   /// **'Recently added'**
   String get reelsQuickRecentName;
-
-  /// Reels (D197): picker page action that removes every performer, studio, group and tag pick and the active saved filter.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear'**
-  String get reelsPicksClear;
-
-  /// Reels (D85.2): last row of the Filter window that opens the Reels settings.
-  ///
-  /// In en, this message translates to:
-  /// **'More filter settings'**
-  String get reelsMoreFilterSettings;
-
-  /// Settings (D85.2): card over the quick-filter visibility switches.
-  ///
-  /// In en, this message translates to:
-  /// **'Quick filters in Reels'**
-  String get reelsQuickSettingsTitle;
-
-  /// Settings (D85.2): row that picks the Short threshold.
-  ///
-  /// In en, this message translates to:
-  /// **'Short videos under'**
-  String get reelsQuickShortUnder;
-
-  /// Settings (D85.2): row that picks the Recently-added window.
-  ///
-  /// In en, this message translates to:
-  /// **'Recently added within'**
-  String get reelsQuickRecentWithin;
-
-  /// Settings (D85.2): card over the default-on quick-filter switches.
-  ///
-  /// In en, this message translates to:
-  /// **'On by default'**
-  String get reelsQuickDefaultsTitle;
-
-  /// Settings (D85.2): seconds value, e.g. '60 s'.
-  ///
-  /// In en, this message translates to:
-  /// **'{seconds} s'**
-  String reelsSettingsSeconds(String seconds);
-
-  /// Settings (D85.2): days value, e.g. '30 days'.
-  ///
-  /// In en, this message translates to:
-  /// **'{days} days'**
-  String reelsSettingsDays(String days);
 
   /// Search (D87, S5): the search field's hint.
   ///
@@ -19108,12 +18994,6 @@ abstract class AppLocalizations {
   /// **'Technical details'**
   String get adminAboutTechnicalDetails;
 
-  /// D109 Q6: Settings > Feed & Reels row (and its page title) for the Reels quick-filter switches and thresholds.
-  ///
-  /// In en, this message translates to:
-  /// **'Reels quick filters'**
-  String get settingsReelsQuickFilters;
-
   /// D109 M10 C: Settings > Feed & Reels group heading for the photo viewer (holds the gallery line choice).
   ///
   /// In en, this message translates to:
@@ -19738,18 +19618,6 @@ abstract class AppLocalizations {
   /// **'Filter by'**
   String get reelsFilterBy;
 
-  /// Reels (D229): Filter window row that opens the picker page.
-  ///
-  /// In en, this message translates to:
-  /// **'Add or search'**
-  String get reelsFilterByAdd;
-
-  /// Reels (D229): TalkBack label of the Add or search row, with how many items are picked.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{Add or search} =1{Add or search, 1 picked} other{Add or search, {count} picked}}'**
-  String reelsFilterByAddA11y(int count);
-
   /// Reels (D229): TalkBack label of Clear under Filter by, which removes the picks and the active saved filter.
   ///
   /// In en, this message translates to:
@@ -19768,76 +19636,16 @@ abstract class AppLocalizations {
   /// **'{count} more picked. Show all.'**
   String reelsFilterByMoreA11y(int count);
 
-  /// Reels (D229): TalkBack label of a picked chip; kind is Performers, Studios, Groups or Tags.
-  ///
-  /// In en, this message translates to:
-  /// **'{kind}: {name}. Tap to remove.'**
-  String reelsFilterByPickRemove(String kind, String name);
-
-  /// Reels (D229): TalkBack label of the active saved filter's chip under Filter by.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved filter: {name}. Tap to remove.'**
-  String reelsFilterBySavedRemove(String name);
-
-  /// Reels (D229): TalkBack label of a pinned saved filter's chip in the quick-filter row.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved filter: {name}'**
-  String reelsSavedChipA11y(String name);
-
-  /// Reels (D229): opens the edit mode of the quick-filter row.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get reelsQuickEdit;
-
-  /// Reels (D229): TalkBack label of Edit next to Quick filters.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit the quick filters'**
-  String get reelsQuickEditA11y;
-
-  /// Reels (D229): leaves the edit mode of the quick-filter row.
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get reelsQuickEditDone;
-
-  /// Reels (D229): edit-mode section listing the pinned saved filters.
-  ///
-  /// In en, this message translates to:
-  /// **'Saved filters in the row'**
-  String get reelsQuickEditPinned;
-
-  /// Reels (D229): edit-mode line about hiding an active quick filter.
-  ///
-  /// In en, this message translates to:
-  /// **'Switching off a chip that is on also turns its filter off.'**
-  String get reelsQuickEditHint;
-
-  /// Reels (D229): edit-mode line about the pinned saved filters.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the pin to unpin a saved filter. Pin more in the picker.'**
-  String get reelsQuickEditPinHint;
-
-  /// Reels (D229): shown in place of the chips when every quick filter is hidden and no saved filter is pinned.
-  ///
-  /// In en, this message translates to:
-  /// **'No quick filters are shown. Tap Edit to choose.'**
-  String get reelsQuickNoneShown;
-
   /// Reels (D229): kind chip of the picker page that lists the server's saved filters.
   ///
   /// In en, this message translates to:
   /// **'Saved'**
   String get reelsKindSaved;
 
-  /// Reels (D229): line over the picker's saved-filter list.
+  /// Reels (D229, D253): line over the saved-filter list in the Filter window (D229 wording).
   ///
   /// In en, this message translates to:
-  /// **'One saved filter at a time. Tap the pin to keep one in the quick filters.'**
+  /// **'One saved filter at a time'**
   String get reelsSavedNote;
 
   /// Reels (D229): small line under the saved filter that is on.
@@ -19888,24 +19696,6 @@ abstract class AppLocalizations {
   /// **'No saved scene filters on this server yet.'**
   String get reelsSavedNone;
 
-  /// Reels (D229): TalkBack label of the pin of a pinned saved filter.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}, pinned. Tap to unpin.'**
-  String reelsSavedPinnedA11y(String name);
-
-  /// Reels (D229): TalkBack label of the pin of a saved filter that is not pinned.
-  ///
-  /// In en, this message translates to:
-  /// **'{name}, not pinned. Tap to pin to the quick filters.'**
-  String reelsSavedNotPinnedA11y(String name);
-
-  /// Reels (D229): TalkBack label of a kind chip of the picker page, with how many of that kind are picked.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{{kind}} =1{{kind}, 1 picked} other{{kind}, {count} picked}}'**
-  String reelsPickerKindA11y(int count, String kind);
-
   /// D240 Q3 B: what a screen reader says for a size shown as '1920 × 1080'.
   ///
   /// In en, this message translates to:
@@ -19941,6 +19731,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Z to A'**
   String get gallerySortZaSpoken;
+
+  /// Reels Filter window (D253): action on the Filter by heading that removes every filter and the saved filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get reelsFilterClearAll;
+
+  /// Reels Filter window (D253 Q6 A): hint of the search field on top of the window, after the search icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get reelsFilterSearchHint;
+
+  /// Reels Filter window (D253): first suggestion row; adds the typed text as a Title filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Title contains “{text}”'**
+  String reelsFilterTitleContains(String text);
+
+  /// Reels Filter window (D253 Q2 A): row that sets the video length.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get reelsFilterLength;
+
+  /// Reels Filter window (D253): line under the Favorites switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked in this app'**
+  String get reelsFilterFavoritesSub;
+
+  /// Reels Filter window (D253): row that opens the less used filters.
+  ///
+  /// In en, this message translates to:
+  /// **'More filters'**
+  String get reelsFilterMore;
+
+  /// Reels Filter window (D253): line under More filters.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating, resolution and {count} more'**
+  String reelsFilterMoreSub(int count);
+
+  /// Reels Filter window (D253): title of the saved-filter list inside the window.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved filters'**
+  String get reelsFilterSavedTitle;
+
+  /// Reels Filter window (D253 Q3 B): line under the chips while a saved filter is on and nothing was added to it.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” applies as one block. Edit its own conditions in Browse.'**
+  String reelsFilterBlock(String name);
+
+  /// Reels Filter window (D253 Q3 B): line under the chips while filters were added on top of the saved filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed since saved'**
+  String get reelsFilterChanged;
+
+  /// Reels Filter window (D253): Length choice that sets no length.
+  ///
+  /// In en, this message translates to:
+  /// **'Any length'**
+  String get reelsFilterAnyLength;
+
+  /// Reels Filter window (D253): Length choice, e.g. 'Under 3 min'.
+  ///
+  /// In en, this message translates to:
+  /// **'Under {minutes} min'**
+  String reelsFilterUnderMinutes(String minutes);
+
+  /// Reels Filter window (D253): Length choice with From and To fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom range'**
+  String get reelsFilterCustomRange;
+
+  /// Reels Filter window (D253): line under Custom range.
+  ///
+  /// In en, this message translates to:
+  /// **'From and To, in seconds'**
+  String get reelsFilterCustomRangeSub;
+
+  /// Reels Filter window (D253): chip of a custom length range.
+  ///
+  /// In en, this message translates to:
+  /// **'Length: {from} to {to} s'**
+  String reelsFilterLengthRange(String from, String to);
+
+  /// Reels Filter window (D253): chip of a custom length with only From set.
+  ///
+  /// In en, this message translates to:
+  /// **'Length: {from} s or more'**
+  String reelsFilterLengthFrom(String from);
+
+  /// Reels Filter window (D253): chip of a custom length with only To set.
+  ///
+  /// In en, this message translates to:
+  /// **'Length: up to {to} s'**
+  String reelsFilterLengthTo(String to);
+
+  /// Reels Filter window (D253): Orientation choice that sets none.
+  ///
+  /// In en, this message translates to:
+  /// **'Any orientation'**
+  String get reelsFilterAnyOrientation;
+
+  /// Reels Filter window (D253): Recently added choice that sets none.
+  ///
+  /// In en, this message translates to:
+  /// **'Any time'**
+  String get reelsFilterAnyTime;
+
+  /// Reels Filter window (D253): Recently added choice and chip, e.g. 'Last 30 days'.
+  ///
+  /// In en, this message translates to:
+  /// **'Last {days} days'**
+  String reelsFilterLastDays(String days);
+
+  /// Reels Filter window (D253): row under the Rating stars that removes the rating filter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear rating'**
+  String get reelsFilterClearRating;
+
+  /// Reels Filter window (D253): Resolution condition that keeps the size and bigger.
+  ///
+  /// In en, this message translates to:
+  /// **'at least'**
+  String get reelsFilterAtLeast;
+
+  /// Reels Filter window (D253): Resolution choice that sets none.
+  ///
+  /// In en, this message translates to:
+  /// **'Any resolution'**
+  String get reelsFilterAnyResolution;
+
+  /// Reels Filter window (D253): Resolution row that shows the less used sizes.
+  ///
+  /// In en, this message translates to:
+  /// **'More sizes'**
+  String get reelsFilterMoreSizes;
+
+  /// Reels Filter window (D253): line under More sizes while they are folded.
+  ///
+  /// In en, this message translates to:
+  /// **'144p, 240p, 540p, 1920p, 5K to 8K, Huge'**
+  String get reelsFilterMoreSizesSub;
+
+  /// Reels Filter window (D253): line under the 1920p size (Stash counts 1920p inside 4K).
+  ///
+  /// In en, this message translates to:
+  /// **'Part of 4K'**
+  String get reelsFilterPartOf4k;
+
+  /// Reels Filter window (D253): Resolution line while no size is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash compares the shorter side of the video.'**
+  String get reelsFilterResolutionNote;
+
+  /// Reels Filter window (D253): Resolution line for at least.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {size}: the shorter side is {min} or more.'**
+  String reelsFilterResAtLeast(String size, String min);
+
+  /// Reels Filter window (D253): Resolution line for is.
+  ///
+  /// In en, this message translates to:
+  /// **'Is {size}: the shorter side is {min} to {max}.'**
+  String reelsFilterResIs(String size, String min, String max);
+
+  /// Reels Filter window (D253): Resolution line for is not.
+  ///
+  /// In en, this message translates to:
+  /// **'Is not {size}: the shorter side is under {min} or over {max}.'**
+  String reelsFilterResIsNot(String size, String min, String max);
+
+  /// Reels Filter window (D253): Resolution line for less than.
+  ///
+  /// In en, this message translates to:
+  /// **'Less than {size}: the shorter side is under {min}.'**
+  String reelsFilterResLess(String size, String min);
+
+  /// Reels Filter window (D253): hint of the field in the Title editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Title contains'**
+  String get reelsFilterTitleHint;
+
+  /// Reels Filter window (D253): Title editor row that adds the typed text.
+  ///
+  /// In en, this message translates to:
+  /// **'Add “{text}”'**
+  String reelsFilterTitleAdd(String text);
+
+  /// Reels Filter window (D253): Title editor row for typed text that is already added; a tap removes it.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{text}”'**
+  String reelsFilterTitleAdded(String text);
+
+  /// Reels Filter window (D253): Title editor line for includes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes whose title has any of these'**
+  String get reelsFilterTitleAny;
+
+  /// Reels Filter window (D253): Title editor line for includes all.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes whose title has all of these'**
+  String get reelsFilterTitleAll;
+
+  /// Reels Filter window (D253): Title editor line for excludes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes whose title has none of these'**
+  String get reelsFilterTitleNone;
+
+  /// Reels Filter window (D253): Title editor line while no title is added.
+  ///
+  /// In en, this message translates to:
+  /// **'Each one matches anywhere in the title, upper or lower case.'**
+  String get reelsFilterTitleHelp;
+
+  /// Reels Filter window (D253): chip of one title.
+  ///
+  /// In en, this message translates to:
+  /// **'“{text}”'**
+  String reelsFilterChipTitle(String text);
+
+  /// Reels Filter window (D253): chip of an excluded title, performer, studio, tag or group.
+  ///
+  /// In en, this message translates to:
+  /// **'Not {name}'**
+  String reelsFilterChipNot(String name);
+
+  /// Reels Filter window (D253): chip of a filter with a value, e.g. 'Rating: greater than 3 stars'.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String reelsFilterChipValue(String label, String value);
+
+  /// Reels Filter window (D253): chip after all the chips once +N more was tapped; folds them to two lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get reelsFilterShowLess;
+
+  /// Reels Filter window (D253): arrow on a sub-view's heading that goes back one view.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get reelsFilterBack;
+
+  /// Reels Filter window (D253): TalkBack label of a chip; a tap opens its editor.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}: {name}. Tap to edit.'**
+  String reelsFilterChipA11y(String kind, String name);
+
+  /// Reels Filter window (D253): TalkBack label of a row whose filter is set (the dot).
+  ///
+  /// In en, this message translates to:
+  /// **'{row}, in use'**
+  String reelsFilterRowInUse(String row);
+
+  /// Reels Filter window (D253): TalkBack label of a search suggestion that is already a filter; a tap removes it.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, picked'**
+  String reelsFilterPickedA11y(String label);
 }
 
 class _AppLocalizationsDelegate

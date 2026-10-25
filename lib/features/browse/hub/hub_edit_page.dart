@@ -464,24 +464,27 @@ class _HubPickerBodyState extends ConsumerState<HubPickerBody> {
               StashTokens.space4,
               0,
             ),
-            child: StashSegmented<BrowseKind>(
-              key: const ValueKey<String>('hub-pick-target'),
-              segments: <StashSegment<BrowseKind>>[
-                StashSegment<BrowseKind>(
-                  value: BrowseKind.tag,
-                  label: BrowseStrings.kindPlural(l, BrowseKind.tag),
-                ),
-                StashSegment<BrowseKind>(
-                  value: BrowseKind.studio,
-                  label: BrowseStrings.kindPlural(l, BrowseKind.studio),
-                ),
-              ],
-              selected: _target,
-              onChanged: (BrowseKind k) {
-                if (k == _target) return;
-                _target = k;
-                unawaited(_search(_q.text));
-              },
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StashSegmented<BrowseKind>(
+                key: const ValueKey<String>('hub-pick-target'),
+                segments: <StashSegment<BrowseKind>>[
+                  StashSegment<BrowseKind>(
+                    value: BrowseKind.tag,
+                    label: BrowseStrings.kindPlural(l, BrowseKind.tag),
+                  ),
+                  StashSegment<BrowseKind>(
+                    value: BrowseKind.studio,
+                    label: BrowseStrings.kindPlural(l, BrowseKind.studio),
+                  ),
+                ],
+                selected: _target,
+                onChanged: (BrowseKind k) {
+                  if (k == _target) return;
+                  _target = k;
+                  unawaited(_search(_q.text));
+                },
+              ),
             ),
           ),
         Padding(

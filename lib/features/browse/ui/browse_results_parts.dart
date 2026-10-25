@@ -1,4 +1,4 @@
-// The Browse list's chips (active filters, quick filters), inline retry
+// The Browse list's chips (active filters), inline retry
 // and paging footer; split out of browse_results.dart by job (B2-10).
 part of 'browse_results.dart';
 
@@ -309,43 +309,6 @@ class _EnterChipState extends State<_EnterChip>
     scale: CurvedAnimation(parent: _c, curve: StashTokens.springPop),
     child: FadeTransition(opacity: _c, child: widget.child),
   );
-}
-
-/// Phone quick-filter rail (prototype `.quick-rail`).
-class _QuickRail extends ConsumerWidget {
-  const _QuickRail({required this.list, required this.gutter});
-  final BrowseListId list;
-  BrowseKind get kind => list.kind;
-  final double gutter;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AppLocalizations l = AppLocalizations.of(context);
-    final BrowseQuery q = ref.watch(
-      browseListProvider(list).select((BrowseListState s) => s.query),
-    );
-    final BrowseController ctl = ref.read(browseListProvider(list).notifier);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: EdgeInsets.fromLTRB(gutter, StashTokens.space2, gutter, 0),
-      child: Row(
-        children: <Widget>[
-          for (final QuickChip chip in quickChips(kind))
-            Padding(
-              padding: const EdgeInsetsDirectional.only(
-                end: StashTokens.space2,
-              ),
-              child: StashChip(
-                key: ValueKey<String>('rail-${chip.id.name}'),
-                label: BrowseStrings.quickChip(l, chip.id),
-                selected: chip.isOn(q.filter),
-                onSelected: (_) => ctl.setFilter(chip.toggle(q.filter)),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 class _InlineRetry extends StatelessWidget {

@@ -6,6 +6,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../ui/ui.dart';
 import '../../browse/model/browse_kind.dart';
 import '../../home/ui/home_chip_bar.dart';
+import 'entity_about_block.dart';
 import 'entity_channel_header.dart';
 
 /// The loading look of a performer, studio, tag or group page (D172): the
@@ -45,6 +46,9 @@ class EntityChannelSkeleton extends StatelessWidget {
         ? StashTokens.gutterRoomy
         : StashTokens.gutterCompact;
     final bool performer = kind == BrowseKind.performer;
+    // D251: a studio has no description line in its header; its folded
+    // About row sits under the header instead.
+    final bool studio = kind == BrowseKind.studio;
     final bool small = performer && !wide;
     final TextStyle? nameStyle = wide
         ? (performer ? t.headlineSmall : t.headlineMedium)
@@ -62,7 +66,7 @@ class EntityChannelSkeleton extends StatelessWidget {
       bar(nameStyle, performer ? 0.8 : 0.6),
       bar(muted, 0.5, top: performer ? 0 : StashTokens.space1),
       bar(muted, 0.7, top: performer ? StashTokens.space1 / 2 : 0),
-      bar(muted, 0.9, top: performer ? 0 : StashTokens.space2),
+      if (!studio) bar(muted, 0.9, top: performer ? 0 : StashTokens.space2),
     ];
     const Widget buttons = SizedBox(
       height: StashTokens.minTouchTarget,
@@ -248,6 +252,23 @@ class EntityChannelSkeleton extends StatelessWidget {
       );
     }
     final double? held = headerHeight;
+    if (studio && held == null) {
+      // The remembered height already holds the row (it is measured with
+      // the folded block).
+      header = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          header,
+          Padding(
+            padding: EdgeInsets.fromLTRB(gutter, 0, gutter, StashTokens.space2),
+            child: SkeletonBox(
+              height: EntityAboutBlock.foldedRowHeight(context),
+              radius: StashTokens.radiusMd,
+            ),
+          ),
+        ],
+      );
+    }
     if (held != null) {
       // Clipped or padded to the remembered height; the shapes stay at the
       // top, as the real header's content does.

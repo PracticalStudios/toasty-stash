@@ -34,6 +34,8 @@ int? entityChipCount(
           withChildren ? detail.galleryCountAll : c.galleryCount,
         EntityChannelChip.images =>
           withChildren ? detail.imageCountAll : c.imageCount,
+        EntityChannelChip.performers =>
+          withChildren ? detail.performerCountAll : c.performerCount,
         EntityChannelChip.groups =>
           withChildren ? detail.groupCountAll : c.groupCount,
         _ => null,

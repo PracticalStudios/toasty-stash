@@ -116,7 +116,7 @@ class FeedViewState {
   FeedSort get sort => FeedSort.parse(settings.sortValue);
 
   /// Search or filters applied.
-  bool get constrained => filters.trimmedSearch != null || filters.hasFilters;
+  bool get constrained => filters.hasSearch || filters.hasFilters;
 
   FeedViewState copyWith({
     FeedPhase? phase,

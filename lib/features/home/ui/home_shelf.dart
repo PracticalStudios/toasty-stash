@@ -24,6 +24,7 @@ class HomeRowCard extends ConsumerWidget {
     this.hooks = ItemOpenHooks.none,
     this.likes = true,
     this.value,
+    this.portrait,
   });
 
   final ItemInList card;
@@ -37,6 +38,10 @@ class HomeRowCard extends ConsumerWidget {
   /// group's scene number, "Scene 3").
   final String? value;
 
+  /// The tall 2:3 cover; null: galleries only (D97.1). A studio page's
+  /// Performers chip asks for it (D251 Q1 A, the Browse performer card).
+  final bool? portrait;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AppLocalizations l = AppLocalizations.of(context);
@@ -47,7 +52,7 @@ class HomeRowCard extends ConsumerWidget {
       item: item,
       // D97.1: the portrait 2:3 gallery card is the gallery card everywhere,
       // not only the Browse grid.
-      portrait: item.kind == BrowseKind.gallery,
+      portrait: portrait ?? item.kind == BrowseKind.gallery,
       sortKey: card.query.sort.key,
       value: value,
       onTap: () => ItemOpen.tap(context, ref, card, stack, hooks: hooks),

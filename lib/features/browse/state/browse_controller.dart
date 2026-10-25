@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/session/session_providers.dart' show activeServerProvider;
 import '../../../core/result.dart';
 import '../../settings/prefs/app_preferences.dart';
 import '../../player/queue/play_queue_holder.dart' show PlayListSource;
@@ -24,6 +25,7 @@ import 'card_favorites.dart';
 import 'criteria_catalog.dart';
 import 'library_counts.dart';
 import 'masonry_memory.dart';
+import 'saved_filter_changes.dart';
 import 'sort_memory.dart';
 
 export 'browse_list_state.dart';
@@ -142,6 +144,7 @@ class BrowseController extends Notifier<BrowseListState>
       _epoch++;
       _searchTimer?.cancel();
     });
+    _followSavedChanges();
     return BrowseListState(query: BrowseQuery(kind: kind));
   }
 

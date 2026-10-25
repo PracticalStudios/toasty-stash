@@ -319,8 +319,23 @@ class _AnchoredWindowHostState extends State<AnchoredWindowHost>
     final TextDirection dir = Directionality.of(context);
     final Alignment target = AlignmentDirectional.bottomEnd.resolve(dir);
     final Alignment follower = AlignmentDirectional.topEnd.resolve(dir);
-    final double maxHeight =
-        screen.height * AnchoredWindowLook.maxHeightFraction;
+    // While the keyboard is up (a window with a search field), the window
+    // also stops above it, so its rows never sit under the keys.
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final Rect? anchor = keyboard > 0 ? _pill() : null;
+    final double maxHeight = math.min(
+      screen.height * AnchoredWindowLook.maxHeightFraction,
+      anchor == null
+          ? double.infinity
+          : math.max(
+              AnchoredWindowLook.rowMinHeight,
+              screen.height -
+                  keyboard -
+                  anchor.bottom -
+                  AnchoredWindowLook.anchorGap.dy -
+                  AnchoredWindowLook.margin,
+            ),
+    );
     // Expanded so the barrier covers the whole screen; the window itself
     // is a loose child placed by the follower.
     return SizedBox.expand(

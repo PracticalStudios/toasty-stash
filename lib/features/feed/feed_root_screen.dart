@@ -46,6 +46,7 @@ import 'state/feed_providers.dart';
 import 'state/feed_thumb_band.dart';
 import 'state/feed_view_state.dart';
 import 'ui/feed_gallery_card.dart';
+import 'ui/feed_saved_filters.dart' show feedSavedPicksProvider;
 import 'ui/feed_scene_card.dart';
 import 'ui/feed_states.dart';
 import 'ui/feed_toolbar.dart';

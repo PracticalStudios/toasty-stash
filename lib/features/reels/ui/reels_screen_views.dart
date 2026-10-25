@@ -125,12 +125,9 @@ class _OverlayView {
       s.savedFiltersLoading,
       s.savedFiltersFailure,
       s.savedFiltersReads,
-      s.pins,
       s.filter.savedFilterId,
       s.loop,
       s.autoAdvance,
-      s.quickFilters,
-      s.quickSettings,
       s.picks,
       s.sceneDetailId,
     ], o == ReelsOverlay.info && s.sceneDetailId == null && r.infoMissing);

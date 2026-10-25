@@ -68,14 +68,17 @@ class HubModuleSettingsBody extends ConsumerWidget {
       children: <Widget>[
         if (m.kind.hasCardCount) ...<Widget>[
           _Heading(l.browseHubSetCards),
-          StashSegmented<int>(
-            key: const ValueKey<String>('hub-settings-cards'),
-            segments: <StashSegment<int>>[
-              for (final int n in hubCardCountOptions)
-                StashSegment<int>(value: n, label: '$n'),
-            ],
-            selected: m.cardCount,
-            onChanged: (int n) => _apply(ref, m.copyWith(cards: n)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StashSegmented<int>(
+              key: const ValueKey<String>('hub-settings-cards'),
+              segments: <StashSegment<int>>[
+                for (final int n in hubCardCountOptions)
+                  StashSegment<int>(value: n, label: '$n'),
+              ],
+              selected: m.cardCount,
+              onChanged: (int n) => _apply(ref, m.copyWith(cards: n)),
+            ),
           ),
         ],
         if (m.kind.hasSort) ...<Widget>[
@@ -88,17 +91,20 @@ class HubModuleSettingsBody extends ConsumerWidget {
         ],
         if (m.kind.hasTimeRange) ...<Widget>[
           _Heading(l.browseHubSetTimeRange),
-          StashSegmented<HubTimeRange>(
-            key: const ValueKey<String>('hub-settings-range'),
-            segments: <StashSegment<HubTimeRange>>[
-              for (final HubTimeRange r in HubTimeRange.values)
-                StashSegment<HubTimeRange>(
-                  value: r,
-                  label: HubStrings.rangeLabel(l, r),
-                ),
-            ],
-            selected: m.range ?? HubTimeRange.all,
-            onChanged: (HubTimeRange r) => _apply(ref, m.copyWith(range: r)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StashSegmented<HubTimeRange>(
+              key: const ValueKey<String>('hub-settings-range'),
+              segments: <StashSegment<HubTimeRange>>[
+                for (final HubTimeRange r in HubTimeRange.values)
+                  StashSegment<HubTimeRange>(
+                    value: r,
+                    label: HubStrings.rangeLabel(l, r),
+                  ),
+              ],
+              selected: m.range ?? HubTimeRange.all,
+              onChanged: (HubTimeRange r) => _apply(ref, m.copyWith(range: r)),
+            ),
           ),
         ],
         const SizedBox(height: StashTokens.space5),
@@ -322,25 +328,39 @@ class _SortRow extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(horizontal: StashTokens.space4),
         decoration: BoxDecoration(color: p.raised, borderRadius: radius),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                HubStrings.sortOptionLabel(l, module.kind, current.key),
-                style: t.bodyLarge,
+        child: LayoutBuilder(
+          builder: (BuildContext _, BoxConstraints box) => Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  HubStrings.sortOptionLabel(l, module.kind, current.key),
+                  style: t.bodyLarge,
+                ),
               ),
-            ),
-            Text(
-              HubStrings.sortDirectionLabel(l, current.key, current.direction),
-              style: t.bodySmall?.copyWith(color: p.textMuted),
-            ),
-            const SizedBox(width: StashTokens.space2),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: StashTokens.iconSm,
-              color: p.textMuted,
-            ),
-          ],
+              // Outside the flex split, so it hugs the end edge; at large
+              // text it is capped at half the row and cut with an ellipsis
+              // instead of pushing the row past its edge.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                child: Text(
+                  HubStrings.sortDirectionLabel(
+                    l,
+                    current.key,
+                    current.direction,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(color: p.textMuted),
+                ),
+              ),
+              const SizedBox(width: StashTokens.space2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: StashTokens.iconSm,
+                color: p.textMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );

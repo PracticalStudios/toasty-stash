@@ -233,7 +233,7 @@ class FeedPipeline {
         s,
         sceneFilter: f.sceneInput,
         galleryFilter: f.galleryInput,
-        search: f.trimmedSearch,
+        search: f.searchKey,
       );
 
   /// Index rows of a partial index ([share] of a candidate page); a read
@@ -330,7 +330,7 @@ class FeedPipeline {
           perPage: size,
           sort: sort,
           direction: 'DESC',
-          q: filters.trimmedSearch,
+          q: filters.sceneQuery,
           filter: filters.sceneInput,
         );
         if (r case Err<EntityPage<SceneCard>>(:final Failure failure)) {
@@ -351,7 +351,7 @@ class FeedPipeline {
           perPage: size,
           sort: sort,
           direction: 'DESC',
-          q: filters.trimmedSearch,
+          q: filters.galleryQuery,
           filter: filters.galleryInput,
         );
         if (r case Err<EntityPage<GalleryCard>>(:final Failure failure)) {
@@ -417,7 +417,7 @@ class FeedPipeline {
             perPage: per,
             sort: key,
             direction: dir,
-            q: filters.trimmedSearch,
+            q: filters.sceneQuery,
             filter: filters.sceneInput,
           );
     final Future<Result<EntityPage<GalleryCard>>>? galleries =
@@ -428,7 +428,7 @@ class FeedPipeline {
             perPage: per,
             sort: key,
             direction: dir,
-            q: filters.trimmedSearch,
+            q: filters.galleryQuery,
             filter: filters.galleryInput,
           );
     final Result<EntityPage<SceneCard>>? sr = await scenes;

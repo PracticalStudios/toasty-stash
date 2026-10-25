@@ -2151,33 +2151,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseClearAll => 'Clear all';
 
   @override
-  String get browseQuickUnorganized => 'Unorganized';
-
-  @override
-  String get browseQuickHasMarkers => 'Has markers';
-
-  @override
-  String get browseQuickUhd => '4K';
-
-  @override
-  String get browseQuickResumable => 'Resumable';
-
-  @override
-  String get browseQuickUnplayed => 'Unplayed';
-
-  @override
-  String get browseQuickOCount => 'O-count > 0';
-
-  @override
-  String get browseQuickFavorites => 'Favorites';
-
-  @override
-  String get browseQuickHasScenes => 'Has scenes';
-
-  @override
-  String get browseQuickHasChapters => 'Has chapters';
-
-  @override
   String browseLoading(String kind) {
     return 'Loading $kind…';
   }
@@ -8488,6 +8461,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get entityAboutLess => 'less';
+
+  @override
+  String get entityAboutPartAliases => 'Aliases';
+
+  @override
   String get entityNoContent => 'Nothing to show yet';
 
   @override
@@ -9537,21 +9516,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get reelsQuickFilters => 'Quick filters';
-
-  @override
   String get reelsQuickClear => 'Clear';
-
-  @override
-  String get reelsQuickPortrait => 'Portrait only';
 
   @override
   String reelsQuickShort(String seconds) {
     return 'Under $seconds s';
   }
-
-  @override
-  String get reelsQuickShortName => 'Short videos';
 
   @override
   String get reelsQuickUnwatched => 'Unwatched';
@@ -9560,40 +9530,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reelsQuickFavorites => 'Favorites';
 
   @override
-  String reelsQuickRecent(String days) {
-    return 'Added in the last $days days';
-  }
-
-  @override
   String get reelsQuickRecentName => 'Recently added';
-
-  @override
-  String get reelsPicksClear => 'Clear';
-
-  @override
-  String get reelsMoreFilterSettings => 'More filter settings';
-
-  @override
-  String get reelsQuickSettingsTitle => 'Quick filters in Reels';
-
-  @override
-  String get reelsQuickShortUnder => 'Short videos under';
-
-  @override
-  String get reelsQuickRecentWithin => 'Recently added within';
-
-  @override
-  String get reelsQuickDefaultsTitle => 'On by default';
-
-  @override
-  String reelsSettingsSeconds(String seconds) {
-    return '$seconds s';
-  }
-
-  @override
-  String reelsSettingsDays(String days) {
-    return '$days days';
-  }
 
   @override
   String get searchHintLibrary => 'Search your library';
@@ -11343,9 +11280,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminAboutTechnicalDetails => 'Technical details';
 
   @override
-  String get settingsReelsQuickFilters => 'Reels quick filters';
-
-  @override
   String get setGroupPhotoViewerLabel => 'Photo viewer';
 
   @override
@@ -11745,21 +11679,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reelsFilterBy => 'Filter by';
 
   @override
-  String get reelsFilterByAdd => 'Add or search';
-
-  @override
-  String reelsFilterByAddA11y(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Add or search, $count picked',
-      one: 'Add or search, 1 picked',
-      zero: 'Add or search',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get reelsFilterByClearA11y => 'Clear the picks and the saved filter';
 
   @override
@@ -11773,50 +11692,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String reelsFilterByPickRemove(String kind, String name) {
-    return '$kind: $name. Tap to remove.';
-  }
-
-  @override
-  String reelsFilterBySavedRemove(String name) {
-    return 'Saved filter: $name. Tap to remove.';
-  }
-
-  @override
-  String reelsSavedChipA11y(String name) {
-    return 'Saved filter: $name';
-  }
-
-  @override
-  String get reelsQuickEdit => 'Edit';
-
-  @override
-  String get reelsQuickEditA11y => 'Edit the quick filters';
-
-  @override
-  String get reelsQuickEditDone => 'Done';
-
-  @override
-  String get reelsQuickEditPinned => 'Saved filters in the row';
-
-  @override
-  String get reelsQuickEditHint =>
-      'Switching off a chip that is on also turns its filter off.';
-
-  @override
-  String get reelsQuickEditPinHint =>
-      'Tap the pin to unpin a saved filter. Pin more in the picker.';
-
-  @override
-  String get reelsQuickNoneShown =>
-      'No quick filters are shown. Tap Edit to choose.';
-
-  @override
   String get reelsKindSaved => 'Saved';
 
   @override
-  String get reelsSavedNote =>
-      'One saved filter at a time. Tap the pin to keep one in the quick filters.';
+  String get reelsSavedNote => 'One saved filter at a time';
 
   @override
   String get reelsSavedActive => 'Active';
@@ -11911,28 +11790,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reelsSavedNone => 'No saved scene filters on this server yet.';
 
   @override
-  String reelsSavedPinnedA11y(String name) {
-    return '$name, pinned. Tap to unpin.';
-  }
-
-  @override
-  String reelsSavedNotPinnedA11y(String name) {
-    return '$name, not pinned. Tap to pin to the quick filters.';
-  }
-
-  @override
-  String reelsPickerKindA11y(int count, String kind) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$kind, $count picked',
-      one: '$kind, 1 picked',
-      zero: '$kind',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String spokenDimensions(String width, String height) {
     return '$width by $height';
   }
@@ -11957,4 +11814,185 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gallerySortZaSpoken => 'Z to A';
+
+  @override
+  String get reelsFilterClearAll => 'Clear all';
+
+  @override
+  String get reelsFilterSearchHint => 'Search';
+
+  @override
+  String reelsFilterTitleContains(String text) {
+    return 'Title contains “$text”';
+  }
+
+  @override
+  String get reelsFilterLength => 'Length';
+
+  @override
+  String get reelsFilterFavoritesSub => 'Liked in this app';
+
+  @override
+  String get reelsFilterMore => 'More filters';
+
+  @override
+  String reelsFilterMoreSub(int count) {
+    return 'Rating, resolution and $count more';
+  }
+
+  @override
+  String get reelsFilterSavedTitle => 'Saved filters';
+
+  @override
+  String reelsFilterBlock(String name) {
+    return '“$name” applies as one block. Edit its own conditions in Browse.';
+  }
+
+  @override
+  String get reelsFilterChanged => 'Changed since saved';
+
+  @override
+  String get reelsFilterAnyLength => 'Any length';
+
+  @override
+  String reelsFilterUnderMinutes(String minutes) {
+    return 'Under $minutes min';
+  }
+
+  @override
+  String get reelsFilterCustomRange => 'Custom range';
+
+  @override
+  String get reelsFilterCustomRangeSub => 'From and To, in seconds';
+
+  @override
+  String reelsFilterLengthRange(String from, String to) {
+    return 'Length: $from to $to s';
+  }
+
+  @override
+  String reelsFilterLengthFrom(String from) {
+    return 'Length: $from s or more';
+  }
+
+  @override
+  String reelsFilterLengthTo(String to) {
+    return 'Length: up to $to s';
+  }
+
+  @override
+  String get reelsFilterAnyOrientation => 'Any orientation';
+
+  @override
+  String get reelsFilterAnyTime => 'Any time';
+
+  @override
+  String reelsFilterLastDays(String days) {
+    return 'Last $days days';
+  }
+
+  @override
+  String get reelsFilterClearRating => 'Clear rating';
+
+  @override
+  String get reelsFilterAtLeast => 'at least';
+
+  @override
+  String get reelsFilterAnyResolution => 'Any resolution';
+
+  @override
+  String get reelsFilterMoreSizes => 'More sizes';
+
+  @override
+  String get reelsFilterMoreSizesSub =>
+      '144p, 240p, 540p, 1920p, 5K to 8K, Huge';
+
+  @override
+  String get reelsFilterPartOf4k => 'Part of 4K';
+
+  @override
+  String get reelsFilterResolutionNote =>
+      'Stash compares the shorter side of the video.';
+
+  @override
+  String reelsFilterResAtLeast(String size, String min) {
+    return 'At least $size: the shorter side is $min or more.';
+  }
+
+  @override
+  String reelsFilterResIs(String size, String min, String max) {
+    return 'Is $size: the shorter side is $min to $max.';
+  }
+
+  @override
+  String reelsFilterResIsNot(String size, String min, String max) {
+    return 'Is not $size: the shorter side is under $min or over $max.';
+  }
+
+  @override
+  String reelsFilterResLess(String size, String min) {
+    return 'Less than $size: the shorter side is under $min.';
+  }
+
+  @override
+  String get reelsFilterTitleHint => 'Title contains';
+
+  @override
+  String reelsFilterTitleAdd(String text) {
+    return 'Add “$text”';
+  }
+
+  @override
+  String reelsFilterTitleAdded(String text) {
+    return 'Added “$text”';
+  }
+
+  @override
+  String get reelsFilterTitleAny => 'Scenes whose title has any of these';
+
+  @override
+  String get reelsFilterTitleAll => 'Scenes whose title has all of these';
+
+  @override
+  String get reelsFilterTitleNone => 'Scenes whose title has none of these';
+
+  @override
+  String get reelsFilterTitleHelp =>
+      'Each one matches anywhere in the title, upper or lower case.';
+
+  @override
+  String reelsFilterChipTitle(String text) {
+    return '“$text”';
+  }
+
+  @override
+  String reelsFilterChipNot(String name) {
+    return 'Not $name';
+  }
+
+  @override
+  String reelsFilterChipValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get reelsFilterShowLess => 'Show less';
+
+  @override
+  String get reelsFilterBack => 'Back';
+
+  @override
+  String reelsFilterChipA11y(String kind, String name) {
+    return '$kind: $name. Tap to edit.';
+  }
+
+  @override
+  String reelsFilterRowInUse(String row) {
+    return '$row, in use';
+  }
+
+  @override
+  String reelsFilterPickedA11y(String label) {
+    return '$label, picked';
+  }
 }

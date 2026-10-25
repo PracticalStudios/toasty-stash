@@ -134,6 +134,18 @@ class _BrowseSearchSuggestionsState
       });
     }
     if (q.isEmpty) return;
+    // Text that changed while the field has no focus was not typed: a
+    // saved filter or a chip set it. The list already answers for it, so
+    // no name read runs (it would be one more list call with no criteria).
+    if (!widget.focusNode.hasFocus) {
+      if (mounted && _rows.isNotEmpty) {
+        setState(() {
+          _rows = const <SearchSuggestion>[];
+          _rowsFor = '';
+        });
+      }
+      return;
+    }
     _debounce = Timer(searchSuggestionDebounce, () => _lookup(q, _generation));
   }
 

@@ -136,23 +136,26 @@ class _SortSheetBody extends ConsumerWidget {
           BrowseSectionLabel(l.browseSortDirection),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: StashTokens.space4),
-            child: StashSegmented<SortDirection>(
-              segments: <StashSegment<SortDirection>>[
-                StashSegment<SortDirection>(
-                  key: const ValueKey<String>('sort-direction-asc'),
-                  value: SortDirection.asc,
-                  label: l.browseDirectionAsc,
-                  icon: Icons.arrow_upward_rounded,
-                ),
-                StashSegment<SortDirection>(
-                  key: const ValueKey<String>('sort-direction-desc'),
-                  value: SortDirection.desc,
-                  label: l.browseDirectionDesc,
-                  icon: Icons.arrow_downward_rounded,
-                ),
-              ],
-              selected: sort.direction,
-              onChanged: ctl.setDirection,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: StashSegmented<SortDirection>(
+                segments: <StashSegment<SortDirection>>[
+                  StashSegment<SortDirection>(
+                    key: const ValueKey<String>('sort-direction-asc'),
+                    value: SortDirection.asc,
+                    label: l.browseDirectionAsc,
+                    icon: Icons.arrow_upward_rounded,
+                  ),
+                  StashSegment<SortDirection>(
+                    key: const ValueKey<String>('sort-direction-desc'),
+                    value: SortDirection.desc,
+                    label: l.browseDirectionDesc,
+                    icon: Icons.arrow_downward_rounded,
+                  ),
+                ],
+                selected: sort.direction,
+                onChanged: ctl.setDirection,
+              ),
             ),
           ),
           BrowseSectionLabel(l.browseSortBy),
@@ -210,30 +213,33 @@ class _ViewSection extends ConsumerWidget {
         Padding(
           key: const ValueKey<String>('view-sort-view'),
           padding: const EdgeInsets.symmetric(horizontal: StashTokens.space4),
-          child: StashSegmented<BrowseViewMode>(
-            segments: <StashSegment<BrowseViewMode>>[
-              StashSegment<BrowseViewMode>(
-                key: const ValueKey<String>('view-grid'),
-                value: BrowseViewMode.grid,
-                label: l.browseViewGrid,
-                icon: Icons.grid_view_rounded,
-              ),
-              StashSegment<BrowseViewMode>(
-                key: const ValueKey<String>('view-list'),
-                value: BrowseViewMode.list,
-                label: l.browseViewList,
-                icon: Icons.view_list_rounded,
-              ),
-              if (list.kind.hasWall)
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: StashSegmented<BrowseViewMode>(
+              segments: <StashSegment<BrowseViewMode>>[
                 StashSegment<BrowseViewMode>(
-                  key: const ValueKey<String>('view-wall'),
-                  value: BrowseViewMode.wall,
-                  label: l.browseViewWall,
-                  icon: Icons.dashboard_rounded,
+                  key: const ValueKey<String>('view-grid'),
+                  value: BrowseViewMode.grid,
+                  label: l.browseViewGrid,
+                  icon: Icons.grid_view_rounded,
                 ),
-            ],
-            selected: view,
-            onChanged: ref.read(browseListProvider(list).notifier).setView,
+                StashSegment<BrowseViewMode>(
+                  key: const ValueKey<String>('view-list'),
+                  value: BrowseViewMode.list,
+                  label: l.browseViewList,
+                  icon: Icons.view_list_rounded,
+                ),
+                if (list.kind.hasWall)
+                  StashSegment<BrowseViewMode>(
+                    key: const ValueKey<String>('view-wall'),
+                    value: BrowseViewMode.wall,
+                    label: l.browseViewWall,
+                    icon: Icons.dashboard_rounded,
+                  ),
+              ],
+              selected: view,
+              onChanged: ref.read(browseListProvider(list).notifier).setView,
+            ),
           ),
         ),
       ],

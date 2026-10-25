@@ -12,6 +12,7 @@ import '../model/browse_kind.dart';
 import '../state/browse_controller.dart';
 import 'browse_sheet.dart';
 import 'browse_strings.dart';
+import 'saved_filters_host.dart';
 import '../../connection/auth_recovery.dart';
 
 // The Sort, View and "View & sort" sheets moved out (D140); callers that
@@ -109,6 +110,12 @@ Future<void> showSavedFiltersSheet(
   BuildContext context,
   WidgetRef ref,
   BrowseListId list,
+) => showSavedFiltersSheetFor(context, BrowseListSavedHost(list));
+
+/// The same sheet for any [host] (D161: the Feed's Filter window).
+Future<void> showSavedFiltersSheetFor(
+  BuildContext context,
+  SavedFiltersHost host,
 ) {
   final AppLocalizations l = AppLocalizations.of(context);
   return showBrowseSheet<void>(
@@ -116,23 +123,38 @@ Future<void> showSavedFiltersSheet(
     title: l.browseSavedTitle,
     // Room for the name beside its pin, rename and delete buttons.
     maxWidth: 400,
-    body: (BuildContext c) => _SavedFiltersBody(list: list),
+    body: (BuildContext c) => _SavedFiltersBody(host: host),
   );
 }
 
-class _SavedFiltersBody extends ConsumerWidget {
-  const _SavedFiltersBody({required this.list});
-  final BrowseListId list;
-  BrowseKind get kind => list.kind;
+class _SavedFiltersBody extends ConsumerStatefulWidget {
+  const _SavedFiltersBody({required this.host});
+  final SavedFiltersHost host;
+
+  /// D255 Q2 C: a list longer than this gets the name search field.
+  static const int searchAbove = 10;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SavedFiltersBody> createState() => _SavedFiltersBodyState();
+}
+
+class _SavedFiltersBodyState extends ConsumerState<_SavedFiltersBody> {
+  /// The name search (D255 Q2 C); it narrows the rows only while shown.
+  final TextEditingController _name = TextEditingController();
+
+  SavedFiltersHost get host => widget.host;
+  BrowseKind get kind => host.kind;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
-    final BrowseController ctl = ref.read(browseListProvider(list).notifier);
-    final String? activeId = ref.watch(
-      browseListProvider(list)
-          .select((BrowseListState s) => s.query.savedFilterId),
-    );
+    final String? activeId = host.watchActiveId(ref);
     final AsyncValue<Result<List<SavedFilter>>> saved = ref.watch(
       browseSavedFiltersProvider(kind),
     );
@@ -142,7 +164,7 @@ class _SavedFiltersBody extends ConsumerWidget {
         label: l.browseSavedSaveCurrent,
         icon: Icons.save_outlined,
         selected: false,
-        onTap: () => promptSaveCurrent(context, ref, list),
+        onTap: () => promptSaveCurrent(context, ref, host),
       ),
     ];
     switch (saved) {
@@ -157,7 +179,35 @@ class _SavedFiltersBody extends ConsumerWidget {
             ),
           );
         }
+        // D255 Q2 C: over 10 filters, a name search under the Save row
+        // narrows the rows live, in any case.
+        final bool searchable = value.length > _SavedFiltersBody.searchAbove;
+        final String needle = searchable ? _name.text.trim().toLowerCase() : '';
+        if (searchable) {
+          rows.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: StashTokens.space4,
+                vertical: StashTokens.space2,
+              ),
+              child: TextField(
+                key: const ValueKey<String>('saved-name-search'),
+                controller: _name,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: l.browseSearchHint,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  isDense: true,
+                ),
+                onChanged: (String _) => setState(() {}),
+              ),
+            ),
+          );
+        }
         for (final SavedFilter f in value) {
+          if (needle.isNotEmpty && !f.name.toLowerCase().contains(needle)) {
+            continue;
+          }
           final bool active = f.id == activeId;
           rows.add(
             BrowseOptionRow(
@@ -169,35 +219,36 @@ class _SavedFiltersBody extends ConsumerWidget {
               onTap: () {
                 Navigator.of(context).pop();
                 if (active) {
-                  ctl.clearSaved();
+                  host.clearActive(ref);
                 } else {
-                  ctl.applySaved(f);
+                  host.apply(ref, f);
                 }
               },
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  StashIconButton(
-                    key: ValueKey<String>('saved-default-${f.id}'),
-                    icon: Icons.push_pin_outlined,
-                    semanticLabel: l.browseSavedSetDefault(f.name),
-                    small: true,
-                    onPressed: () => setSavedAsDefault(context, ref, list, f),
-                  ),
+                  if (host.canSetDefault)
+                    StashIconButton(
+                      key: ValueKey<String>('saved-default-${f.id}'),
+                      icon: Icons.push_pin_outlined,
+                      semanticLabel: l.browseSavedSetDefault(f.name),
+                      small: true,
+                      onPressed: () => setSavedAsDefault(context, ref, f),
+                    ),
                   StashIconButton(
                     key: ValueKey<String>('saved-rename-${f.id}'),
                     icon: Icons.drive_file_rename_outline_rounded,
                     semanticLabel: l.browseSavedRename(f.name),
                     small: true,
                     onPressed: () =>
-                        promptRenameSaved(context, ref, list, f, value),
+                        promptRenameSaved(context, ref, host, f, value),
                   ),
                   StashIconButton(
                     key: ValueKey<String>('saved-delete-${f.id}'),
                     icon: Icons.delete_outline_rounded,
                     semanticLabel: l.browseSavedDelete(f.name),
                     small: true,
-                    onPressed: () => confirmDeleteSaved(context, ref, list, f),
+                    onPressed: () => confirmDeleteSaved(context, ref, host, f),
                   ),
                 ],
               ),
@@ -257,15 +308,14 @@ class _SavedFiltersBody extends ConsumerWidget {
 Future<void> promptSaveCurrent(
   BuildContext context,
   WidgetRef ref,
-  BrowseListId list,
+  SavedFiltersHost host,
 ) async {
   final AppLocalizations l = AppLocalizations.of(context);
-  final BrowseKind kind = list.kind;
-  final BrowseListState s = ref.read(browseListProvider(list));
+  final BrowseKind kind = host.kind;
+  final String initial = host.activeName(ref) ?? '';
   final String? name = await showDialog<String>(
     context: context,
-    builder: (BuildContext c) =>
-        _SaveNameDialog(kind: kind, initial: s.query.savedFilterName ?? ''),
+    builder: (BuildContext c) => _SaveNameDialog(kind: kind, initial: initial),
   );
   if (name == null || !context.mounted) return;
   final Result<List<SavedFilter>> existing = await ref.read(
@@ -299,9 +349,11 @@ Future<void> promptSaveCurrent(
     );
     if (replace != true || !context.mounted) return;
   }
-  final Result<SavedFilter> r = await ref
-      .read(browseListProvider(list).notifier)
-      .saveCurrent(name, overwriteId: overwriteId);
+  final Result<SavedFilter> r = await host.saveCurrent(
+    ref,
+    name,
+    overwriteId: overwriteId,
+  );
   if (!context.mounted) return;
   showStashToast(
     context,
@@ -321,7 +373,6 @@ Future<void> promptSaveCurrent(
 Future<void> setSavedAsDefault(
   BuildContext context,
   WidgetRef ref,
-  BrowseListId list,
   SavedFilter f,
 ) async {
   final AppLocalizations l = AppLocalizations.of(context);
@@ -345,7 +396,7 @@ Future<void> setSavedAsDefault(
 Future<void> promptRenameSaved(
   BuildContext context,
   WidgetRef ref,
-  BrowseListId list,
+  SavedFiltersHost host,
   SavedFilter f,
   List<SavedFilter> all,
 ) async {
@@ -357,16 +408,14 @@ Future<void> promptRenameSaved(
   final String? name = await showDialog<String>(
     context: context,
     builder: (BuildContext c) => _SaveNameDialog(
-      kind: list.kind,
+      kind: host.kind,
       initial: f.name,
       rename: true,
       taken: taken,
     ),
   );
   if (name == null || name == f.name || !context.mounted) return;
-  final Result<SavedFilter> r = await ref
-      .read(browseListProvider(list).notifier)
-      .renameSaved(f, name);
+  final Result<SavedFilter> r = await host.renameSaved(ref, f, name);
   if (!context.mounted) return;
   showStashToast(
     context,
@@ -404,12 +453,68 @@ class _SaveNameDialogState extends State<_SaveNameDialog> {
   late final TextEditingController _text = TextEditingController(
     text: widget.initial,
   );
+  final GlobalKey _fieldKey = GlobalKey();
   String? _error;
+
+  /// The keyboard height at the last build; a change brings the field
+  /// back into view.
+  double _keyboard = 0;
+  bool _wasCompact = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
 
   @override
   void dispose() {
     _text.dispose();
     super.dispose();
+  }
+
+  /// Brings the name field into view (it can start below the visible part
+  /// of the scrolling dialog at large text, or under the keyboard).
+  void _reveal() {
+    _stable = 0;
+    if (_settling) return;
+    _settling = true;
+    _settle();
+  }
+
+  bool _settling = false;
+  int _stable = 0;
+  int _ticks = 0;
+  Rect? _lastRect;
+
+  /// Brings the field into view, then looks again each frame until its
+  /// place on screen has not moved for a few frames in a row (the
+  /// keyboard, the dialog's inset padding and the window behind settle
+  /// at their own pace after a rotation), instead of trusting timers.
+  void _settle() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final BuildContext? c = _fieldKey.currentContext;
+      final RenderObject? box = c?.findRenderObject();
+      if (!mounted || c == null || box is! RenderBox || !box.attached) {
+        _settling = false;
+        return;
+      }
+      Scrollable.ensureVisible(
+        c,
+        alignment: 0.5,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      final Rect rect = box.localToGlobal(Offset.zero) & box.size;
+      _stable = rect == _lastRect ? _stable + 1 : 0;
+      _lastRect = rect;
+      if (_stable >= 4 || ++_ticks > 90) {
+        _settling = false;
+        _ticks = 0;
+        return;
+      }
+      WidgetsBinding.instance.scheduleFrame();
+      _settle();
+    });
   }
 
   void _submit() {
@@ -429,17 +534,32 @@ class _SaveNameDialogState extends State<_SaveNameDialog> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(
-        widget.rename ? l.browseSavedRenameTitle : l.browseSavedSaveTitle,
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(l.browseSavedFor(BrowseStrings.kindPlural(l, widget.kind))),
-          const SizedBox(height: StashTokens.space3),
-          TextField(
+    final MediaQueryData mq = MediaQuery.of(context);
+    if (mq.viewInsets.bottom != _keyboard) {
+      _keyboard = mq.viewInsets.bottom;
+      _reveal();
+    }
+    // A short window (a landscape phone, a keyboard up, large text): the
+    // title, the field and the buttons scroll together, so the field is
+    // never pushed out by the buttons that stay in view.
+    final double room = mq.size.height - mq.viewInsets.bottom;
+    final bool compact = room < 340 * mq.textScaler.scale(1).clamp(1.0, 2.0);
+    if (compact != _wasCompact) {
+      _wasCompact = compact;
+      _reveal();
+    }
+    final String title = widget.rename
+        ? l.browseSavedRenameTitle
+        : l.browseSavedSaveTitle;
+    final Widget body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(l.browseSavedFor(BrowseStrings.kindPlural(l, widget.kind))),
+        const SizedBox(height: StashTokens.space3),
+        KeyedSubtree(
+          key: _fieldKey,
+          child: TextField(
             key: const ValueKey<String>('saved-name-field'),
             controller: _text,
             autofocus: true,
@@ -450,23 +570,57 @@ class _SaveNameDialogState extends State<_SaveNameDialog> {
             ),
             onSubmitted: (_) => _submit(),
           ),
-        ],
-      ),
-      actions: <Widget>[
-        StashButton(
-          label: l.browseCancel,
-          variant: StashButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        StashButton(
-          key: const ValueKey<String>('saved-name-save'),
-          label: widget.rename
-              ? l.browseSavedRenameAction
-              : l.browseSavedSaveAction,
-          variant: StashButtonVariant.filled,
-          onPressed: _submit,
         ),
       ],
+    );
+    final List<Widget> actions = <Widget>[
+      StashButton(
+        label: l.browseCancel,
+        variant: StashButtonVariant.text,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      StashButton(
+        key: const ValueKey<String>('saved-name-save'),
+        label: widget.rename
+            ? l.browseSavedRenameAction
+            : l.browseSavedSaveAction,
+        variant: StashButtonVariant.filled,
+        onPressed: _submit,
+      ),
+    ];
+    if (!compact) {
+      return AlertDialog(
+        // Scrolls when the keyboard or a large text scale leaves too little
+        // height (the app's other dialogs do the same).
+        scrollable: true,
+        title: Text(title),
+        content: body,
+        actions: actions,
+      );
+    }
+    final ThemeData theme = Theme.of(context);
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 40,
+        vertical: StashTokens.space2,
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(title, style: theme.textTheme.headlineSmall),
+          const SizedBox(height: StashTokens.space3),
+          body,
+          const SizedBox(height: StashTokens.space2),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: StashTokens.space2,
+            children: actions,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -475,7 +629,7 @@ class _SaveNameDialogState extends State<_SaveNameDialog> {
 Future<void> confirmDeleteSaved(
   BuildContext context,
   WidgetRef ref,
-  BrowseListId list,
+  SavedFiltersHost host,
   SavedFilter f,
 ) async {
   final AppLocalizations l = AppLocalizations.of(context);
@@ -502,9 +656,7 @@ Future<void> confirmDeleteSaved(
     ),
   );
   if (ok != true || !context.mounted) return;
-  final Result<bool> r = await ref
-      .read(browseListProvider(list).notifier)
-      .deleteSaved(id);
+  final Result<bool> r = await host.deleteSaved(ref, id);
   if (!context.mounted) return;
   showStashToast(
     context,

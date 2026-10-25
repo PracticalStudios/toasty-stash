@@ -19,9 +19,8 @@ import '../data/image_source.dart';
 /// by the viewer's sort sheet and the gallery grid's sort bubble (D72.4),
 /// so both list exactly the same sorts.
 List<SortOptionDef> imageSortOptions(BuildContext context, AppLocalizations l) {
-  final ServerBrowseSupport support = ProviderScope.containerOf(
-    context,
-  ).read(serverBrowseSupportProvider);
+  final ServerBrowseSupport support = ProviderScope.containerOf(context)
+      .read(serverBrowseSupportProvider);
   return SortCatalog.forEntity(FilterEntity.image)
       .where(
         (SortOptionDef o) =>
@@ -29,13 +28,14 @@ List<SortOptionDef> imageSortOptions(BuildContext context, AppLocalizations l) {
       )
       .toList()
     ..sort(
-      (SortOptionDef a, SortOptionDef b) => BrowseStrings.sortLabel(
-        l,
-        BrowseKind.image,
-        a.key,
-      ).toLowerCase().compareTo(
-        BrowseStrings.sortLabel(l, BrowseKind.image, b.key).toLowerCase(),
-      ),
+      (SortOptionDef a, SortOptionDef b) =>
+          BrowseStrings.sortLabel(
+            l,
+            BrowseKind.image,
+            a.key,
+          ).toLowerCase().compareTo(
+            BrowseStrings.sortLabel(l, BrowseKind.image, b.key).toLowerCase(),
+          ),
     );
 }
 
@@ -65,23 +65,26 @@ Future<SortSpec?> showImageSortSheet(
               padding: const EdgeInsets.symmetric(
                 horizontal: StashTokens.space4,
               ),
-              child: StashSegmented<SortDirection>(
-                segments: <StashSegment<SortDirection>>[
-                  StashSegment<SortDirection>(
-                    value: SortDirection.asc,
-                    label: l.browseDirectionAsc,
-                    icon: Icons.arrow_upward_rounded,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: StashSegmented<SortDirection>(
+                  segments: <StashSegment<SortDirection>>[
+                    StashSegment<SortDirection>(
+                      value: SortDirection.asc,
+                      label: l.browseDirectionAsc,
+                      icon: Icons.arrow_upward_rounded,
+                    ),
+                    StashSegment<SortDirection>(
+                      value: SortDirection.desc,
+                      label: l.browseDirectionDesc,
+                      icon: Icons.arrow_downward_rounded,
+                    ),
+                  ],
+                  selected: current.direction,
+                  onChanged: (SortDirection d) => Navigator.of(context).pop(
+                    SortSpec(current.key, d, randomSeed: current.randomSeed),
                   ),
-                  StashSegment<SortDirection>(
-                    value: SortDirection.desc,
-                    label: l.browseDirectionDesc,
-                    icon: Icons.arrow_downward_rounded,
-                  ),
-                ],
-                selected: current.direction,
-                onChanged: (SortDirection d) => Navigator.of(
-                  context,
-                ).pop(SortSpec(current.key, d, randomSeed: current.randomSeed)),
+                ),
               ),
             ),
             BrowseSectionLabel(l.browseSortBy),

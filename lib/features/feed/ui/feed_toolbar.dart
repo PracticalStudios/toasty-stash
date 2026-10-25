@@ -163,9 +163,9 @@ class _FeedToolbarState extends ConsumerState<FeedToolbar> {
     final FeedController ctl = ref.read(feedControllerProvider.notifier);
     final bool enabled = st.phase != FeedPhase.idle;
     final double barHeight = FeedToolbar.controlsHeight(context);
-    // A search text counts as one criterion (it now sits in the window).
-    final int filterCount =
-        st.filters.criteriaCount + (st.filters.trimmedSearch == null ? 0 : 1);
+    // A search text counts as one criterion (it now sits in the window);
+    // so does each type's search chip (D255).
+    final int filterCount = st.filters.criteriaCount + st.filters.searchCount;
     final String sortName = feedSortLabel(l, st.sort);
     // D132.3 option B: below 600 dp the Sort button becomes a 40 dp sort
     // icon in the fixed group (outside the scrolling strip); tablets and

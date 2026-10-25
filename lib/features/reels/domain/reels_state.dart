@@ -3,19 +3,17 @@ import 'dart:convert';
 import '../../../core/result.dart' show Failure;
 import '../../browse/domain/browse_filter_domain.dart';
 import 'reels_picks.dart';
-import 'reels_pins.dart';
 import 'reels_pool_policy.dart';
 import 'reels_prefs.dart';
 import 'reels_progress.dart';
-import 'reels_quick_filters.dart';
 import 'reels_sort.dart';
 
 /// Which layer covers the page. D60.4 replaces the single "Filter & sort"
 /// sheet with two anchored windows under their own pills: [sort] and
-/// [filter]; [info] is the Details sheet; [picks] is the picker page
-/// (D197, D229: performers, studios, groups, tags and the saved filters),
-/// opened from the filter window.
-enum ReelsOverlay { none, info, sort, filter, picks }
+/// [filter]; [info] is the Details sheet. Since D253 every filter view
+/// (the kinds, the rows, the saved filters) opens inside the Filter
+/// window; there is no picker page.
+enum ReelsOverlay { none, info, sort, filter }
 
 /// The scene filter Reels queries with.
 ///
@@ -356,13 +354,9 @@ class ReelsState {
     this.savedFiltersLoading = false,
     this.savedFiltersFailure,
     this.savedFiltersReads = 0,
-    this.pins = ReelsPins.none,
-    this.pendingPinId,
     this.loop = true,
     this.autoAdvance = true,
     this.fillScreen = false,
-    this.quickFilters = const <ReelsQuickFilter>{},
-    this.quickSettings = const ReelsQuickFilterSettings(),
     this.picks = ReelsPicks.none,
     this.likedSceneIds = const <String>{},
     this.sceneDetailId,
@@ -406,7 +400,7 @@ class ReelsState {
   final int nextRequestId;
 
   /// Saved filters of mode SCENES: read at the start and again each time
-  /// the picker page opens (D229).
+  /// the Filter window's Saved list opens (D229, D253).
   final List<SavedFilter> savedFilters;
 
   /// The saved filters are being read and none has arrived yet (the
@@ -423,31 +417,18 @@ class ReelsState {
   /// values as before (a failure again) still reaches its waiting page.
   final int savedFiltersReads;
 
-  /// Saved filters pinned to the quick-filter row (D229). Persisted per
-  /// server.
-  final ReelsPins pins;
-
-  /// A pinned chip tapped before its saved filter was known: applied when
-  /// the saved filters arrive, dropped when they fail.
-  final String? pendingPinId;
   final bool loop;
   final bool autoAdvance;
 
   /// D90 2a: true = edge to edge, false = fitted with even margins.
   final bool fillScreen;
 
-  /// Active quick filters (D85.2); empty = off. Persisted per server.
-  final Set<ReelsQuickFilter> quickFilters;
-
-  /// The D85.2 settings of the quick filters (Settings > Feed & Reels).
-  final ReelsQuickFilterSettings quickSettings;
-
-  /// Performers, studios, groups and tags picked (D197, D229); they
-  /// narrow the saved filter and the quick toggles. Persisted per server.
+  /// What the Filter window narrows by (D197, D229, D253); it narrows the
+  /// saved filter. Persisted per server.
   final ReelsPicks picks;
 
   /// Scene ids of the app's like list (D36.6), fed by the screen; the
-  /// Favorites quick filter sends them as `findScenes(ids:)`.
+  /// Favorites row sends them as `findScenes(ids:)`.
   final Set<String> likedSceneIds;
 
   /// Scene whose full detail the info overlay holds; null shows
@@ -484,10 +465,7 @@ class ReelsState {
     filterName: filter.name,
     filterId: filter.savedFilterId,
     filterCriteriaJson: filter.criteriaJson,
-    quickFilters: quickFilters,
-    quickSettings: quickSettings,
     picks: picks,
-    pins: pins,
     volume: volume,
     muted: muted,
   );
@@ -503,22 +481,9 @@ class ReelsState {
     return filter.name == f.name;
   }
 
-  /// The pin of the active saved filter, or null when no saved filter is
-  /// on or the active one is not pinned (D229: a pinned active filter
-  /// lights up in the quick-filter row and is not shown under "Filter
-  /// by").
-  ReelsPinnedFilter? get activePin {
-    if (!filter.isSaved) return null;
-    final String? id = filter.savedFilterId;
-    for (final ReelsPinnedFilter p in pins.items) {
-      if (id != null ? p.id == id : p.name == filter.name) return p;
-    }
-    return null;
-  }
-
-  /// The active saved filter shows as a chip under "Filter by" (D229):
-  /// one is on and it is not pinned.
-  bool get showsSavedChip => filter.isSaved && activePin == null;
+  /// Something narrows the list: a saved filter or a pick (the pill's
+  /// dot).
+  bool get narrows => filter.isSaved || !picks.isEmpty;
 
   ReelsState copyWith({
     bool? started,
@@ -537,13 +502,9 @@ class ReelsState {
     bool? savedFiltersLoading,
     Object? savedFiltersFailure = _unset,
     int? savedFiltersReads,
-    ReelsPins? pins,
-    Object? pendingPinId = _unset,
     bool? loop,
     bool? autoAdvance,
     bool? fillScreen,
-    Set<ReelsQuickFilter>? quickFilters,
-    ReelsQuickFilterSettings? quickSettings,
     ReelsPicks? picks,
     Set<String>? likedSceneIds,
     Object? sceneDetailId = _unset,
@@ -575,15 +536,9 @@ class ReelsState {
         ? this.savedFiltersFailure
         : savedFiltersFailure as Failure?,
     savedFiltersReads: savedFiltersReads ?? this.savedFiltersReads,
-    pins: pins ?? this.pins,
-    pendingPinId: identical(pendingPinId, _unset)
-        ? this.pendingPinId
-        : pendingPinId as String?,
     loop: loop ?? this.loop,
     autoAdvance: autoAdvance ?? this.autoAdvance,
     fillScreen: fillScreen ?? this.fillScreen,
-    quickFilters: quickFilters ?? this.quickFilters,
-    quickSettings: quickSettings ?? this.quickSettings,
     picks: picks ?? this.picks,
     likedSceneIds: likedSceneIds ?? this.likedSceneIds,
     sceneDetailId: identical(sceneDetailId, _unset)

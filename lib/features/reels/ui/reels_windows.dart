@@ -6,8 +6,9 @@
 /// and never grows past the cap. Picking keeps the window open (D57.14);
 /// a tap outside or back closes it. The sort window lists the sort keys
 /// with a check on the active one plus the plain-language direction
-/// toggle; the filter window holds the quick filters, the "Filter by"
-/// section and the Loop and Auto-advance switches (D229).
+/// toggle; the filter window (`reels_filter_window.dart`) holds the
+/// search field, the "Filter by" section, the filter rows and the Loop
+/// and Auto-advance switches (D229, D253).
 library;
 
 import 'package:flutter/material.dart';
@@ -15,12 +16,10 @@ import 'package:flutter/material.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
-import '../../browse/domain/browse_filter_domain.dart' show IdLabel, SortSpec;
+import '../../browse/domain/browse_filter_domain.dart' show SortSpec;
 import '../../browse/model/browse_kind.dart';
 import '../../browse/ui/browse_strings.dart';
 import '../domain/reels_domain.dart';
-import 'reels_filter_by.dart';
-import 'reels_quick_row.dart';
 import 'reels_sheets.dart';
 
 /// Sizes of an anchored Reels window (D60.4): the shared anchored window
@@ -245,196 +244,6 @@ class ReelsSortWindow extends StatelessWidget {
               ),
             ),
           ),
-      ],
-    );
-  }
-}
-
-/// The filter window (D85.2, D229; mockup
-/// `mockups/decisions/reels-filter-demo-2.html`): the quick filters on
-/// top (the built-in toggles and the pinned saved filters), then the
-/// "Filter by" section (the picked performers, studios, groups and tags,
-/// the active saved filter when it is not pinned, and "Add or search",
-/// which opens the picker page), then Loop and Auto-advance, and at the
-/// bottom the way into the Reels settings. Everything applies
-/// at once. Edit next to "Quick filters" swaps the content for the
-/// row's edit mode until Done.
-class ReelsFilterWindow extends StatefulWidget {
-  const ReelsFilterWindow({
-    super.key,
-    required this.state,
-    required this.onAllScenes,
-    required this.onToggleLoop,
-    required this.onToggleAutoAdvance,
-    required this.onToggleQuick,
-    required this.onClearQuick,
-    required this.onMoreSettings,
-    required this.onOpenPicks,
-    required this.onPicksChanged,
-    required this.onClearFilterBy,
-    required this.onPinned,
-    required this.onTogglePin,
-    required this.onQuickSettings,
-  });
-
-  final ReelsState state;
-
-  /// The cross on the active saved filter's chip: back to all scenes.
-  final VoidCallback onAllScenes;
-  final VoidCallback onToggleLoop;
-  final VoidCallback onToggleAutoAdvance;
-  final ValueChanged<ReelsQuickFilter> onToggleQuick;
-  final VoidCallback onClearQuick;
-  final VoidCallback onMoreSettings;
-
-  /// Opens the picker page, on the given kind when there is one.
-  final ValueChanged<ReelsPickKind?> onOpenPicks;
-
-  /// A pick's chip was removed.
-  final ValueChanged<ReelsPicks> onPicksChanged;
-
-  /// Clear under "Filter by": the picks and the active saved filter.
-  final VoidCallback onClearFilterBy;
-
-  /// A pinned saved filter's chip was tapped.
-  final ValueChanged<ReelsPinnedFilter> onPinned;
-
-  /// Edit mode: a saved filter's pin was tapped.
-  final ValueChanged<ReelsPinnedFilter> onTogglePin;
-
-  /// Edit mode: a built-in toggle was shown or hidden. The same settings
-  /// Settings > Feed & Reels edits.
-  final ValueChanged<ReelsQuickFilterSettings> onQuickSettings;
-
-  @override
-  State<ReelsFilterWindow> createState() => _ReelsFilterWindowState();
-}
-
-class _ReelsFilterWindowState extends State<ReelsFilterWindow> {
-  /// The saved filters listed in edit mode (the pins when it opened);
-  /// null outside edit mode.
-  List<ReelsPinnedFilter>? _editing;
-
-  /// Edit mode was just left: Edit takes the focus Done had.
-  bool _focusEdit = false;
-
-  @override
-  Widget build(BuildContext context) => ReelsTapGuard(
-    builder: (BuildContext context, ReelsTapGuardState g) =>
-        _window(context, g),
-  );
-
-  void _show(ReelsQuickFilter f, bool show) {
-    final ReelsQuickFilterSettings s = widget.state.quickSettings;
-    widget.onQuickSettings(
-      s.copyWith(
-        hidden: show
-            ? (<ReelsQuickFilter>{...s.hidden}..remove(f))
-            : <ReelsQuickFilter>{...s.hidden, f},
-      ),
-    );
-  }
-
-  Widget _window(BuildContext context, ReelsTapGuardState g) {
-    final AppLocalizations l = AppLocalizations.of(context);
-    final StashPalette p = StashPalette.of(context);
-    final ReelsState state = widget.state;
-    final List<ReelsPinnedFilter>? editing = _editing;
-    if (editing != null) {
-      return ReelsWindowFrame(
-        label: l.reelsFilterTitle,
-        scrollKey: const ValueKey<String>('reels-filter-scroll'),
-        children: <Widget>[
-          ReelsQuickEdit(
-            settings: state.quickSettings,
-            listed: editing,
-            pins: state.pins,
-            onShow: (ReelsQuickFilter f, bool show) {
-              if (!g.multiTouch) _show(f, show);
-            },
-            onTogglePin: g.guardValue(widget.onTogglePin),
-            onDone: g.guard(
-              () => setState(() {
-                _editing = null;
-                _focusEdit = true;
-              }),
-            ),
-          ),
-        ],
-      );
-    }
-    return ReelsWindowFrame(
-      label: l.reelsFilterTitle,
-      scrollKey: const ValueKey<String>('reels-filter-scroll'),
-      children: <Widget>[
-        ReelsFilterQuickSection(
-          active: state.quickFilters,
-          settings: state.quickSettings,
-          pins: state.pins,
-          activePinId: state.activePin?.id,
-          focusEdit: _focusEdit,
-          onToggle: g.guardValue(widget.onToggleQuick),
-          onClear: g.guard(widget.onClearQuick),
-          onPinned: g.guardValue(widget.onPinned),
-          onEdit: g.guard(
-            () => setState(
-              () => _editing = List<ReelsPinnedFilter>.of(state.pins.items),
-            ),
-          ),
-        ),
-        ReelsFilterBySection(
-          picks: state.picks,
-          savedName: state.showsSavedChip
-              ? state.filter.name ?? l.reelsKindSaved
-              : null,
-          onClear: state.picks.isEmpty && !state.filter.isSaved
-              ? null
-              : g.guard(widget.onClearFilterBy),
-          onRemovePick: (ReelsPickKind kind, IdLabel item) {
-            if (g.multiTouch) return;
-            widget.onPicksChanged(state.picks.without(kind, item.id));
-          },
-          onRemoveSaved: g.guard(widget.onAllScenes),
-          onOpen: g.guardValue(widget.onOpenPicks),
-        ),
-        ReelsWindowSection(l.reelsPlayback),
-        ReelsWindowSwitch(
-          key: const ValueKey<String>('reels-loop'),
-          label: l.reelsLoop,
-          sub: l.reelsLoopSub,
-          value: state.loop,
-          onTap: g.guard(widget.onToggleLoop),
-        ),
-        // Auto-advance acts only while Loop is off (fork
-        // `ReelsPage.kt:364-372`), so it reads off then.
-        ReelsWindowSwitch(
-          key: const ValueKey<String>('reels-auto-advance'),
-          label: l.reelsAutoAdvance,
-          sub: state.loop ? l.reelsAutoAdvanceLoopOn : l.reelsAutoAdvanceSub,
-          value: state.autoAdvance && !state.loop,
-          enabled: !state.loop,
-          onTap: g.guard(widget.onToggleAutoAdvance),
-        ),
-        // D85.2 owner note: the way into the Reels settings, at the
-        // bottom of the window.
-        ReelsWindowRow(
-          key: const ValueKey<String>('reels-more-filter-settings'),
-          onTap: g.guard(widget.onMoreSettings),
-          semanticLabel: l.reelsMoreFilterSettings,
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  l.reelsMoreFilterSettings,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: p.textPrimary, fontSize: 14.5),
-                ),
-              ),
-              Icon(Icons.chevron_right, size: 20, color: p.textTertiary),
-            ],
-          ),
-        ),
       ],
     );
   }

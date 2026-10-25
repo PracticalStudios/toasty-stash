@@ -9,7 +9,7 @@ export 'reels_effects.dart';
 export 'reels_intents.dart';
 export 'reels_pool_policy.dart';
 export 'reels_picks.dart';
-export 'reels_pins.dart';
+export 'reels_picks_query.dart';
 export 'reels_prefs.dart';
 export 'reels_progress.dart';
 export 'reels_quick_filters.dart';

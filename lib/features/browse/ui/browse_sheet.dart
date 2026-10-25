@@ -21,6 +21,7 @@ Future<T?> showBrowseSheet<T>(
   BuildContext? anchor,
   bool showTitle = true,
   double maxWidth = AnchoredWindowLook.maxWidth,
+  bool bodyFlows = false,
 }) => showStashWindow<T>(
   context,
   kind: kind ?? (tall ? StashWindowKind.page : StashWindowKind.menu),
@@ -31,6 +32,7 @@ Future<T?> showBrowseSheet<T>(
     title: title,
     trailing: trailing,
     showTitle: showTitle,
+    bodyFlows: bodyFlows,
     footer: footer?.call(window),
     body: Builder(builder: body),
   ),

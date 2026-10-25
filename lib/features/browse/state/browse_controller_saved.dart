@@ -5,6 +5,26 @@ part of 'browse_controller.dart';
 mixin _BrowseSavedFilters on Notifier<BrowseListState> {
   BrowseSource? get _source;
 
+  /// A saved filter renamed or deleted from another screen (on this
+  /// server): the chip and the name Save offers follow it.
+  void _followSavedChanges() {
+    ref.listen<SavedFilterChange?>(savedFilterChangesProvider, (
+      SavedFilterChange? _,
+      SavedFilterChange? c,
+    ) {
+      if (c == null || c.serverId != ref.read(activeServerProvider)?.id) {
+        return;
+      }
+      if (state.query.savedFilterId != c.id) return;
+      final String? name = c.name;
+      state = state.copyWith(
+        query: name == null
+            ? state.query.copyWith(clearSaved: true)
+            : state.query.copyWith(savedFilterName: name),
+      );
+    });
+  }
+
   /// Saves the current query as a new saved filter, or overwrites
   /// [overwriteId]. On success the list shows it as the active saved filter.
   Future<Result<SavedFilter>> saveCurrent(
@@ -13,6 +33,7 @@ mixin _BrowseSavedFilters on Notifier<BrowseListState> {
   }) async {
     final BrowseSource? src = _source;
     if (src == null) return const Err<SavedFilter>(CancelledFailure());
+    final String? server = ref.read(activeServerProvider)?.id;
     final SavedFilter draft = state.query.toSavedFilter(
       name: name.trim(),
       id: overwriteId,
@@ -28,6 +49,12 @@ mixin _BrowseSavedFilters on Notifier<BrowseListState> {
         ),
       );
       ref.invalidate(browseSavedFiltersProvider);
+      // A Replace can change the name's case only: that is a rename too.
+      if (overwriteId != null) {
+        ref
+            .read(savedFilterChangesProvider.notifier)
+            .renamed(server, overwriteId, value.name);
+      }
     }
     return r;
   }
@@ -40,6 +67,7 @@ mixin _BrowseSavedFilters on Notifier<BrowseListState> {
     if (src == null || f.id == null) {
       return const Err<SavedFilter>(CancelledFailure());
     }
+    final String? server = ref.read(activeServerProvider)?.id;
     final Result<SavedFilter> r = await src.saveFilter(f.withName(name.trim()));
     if (!ref.mounted) return r;
     if (r case Ok<SavedFilter>(:final SavedFilter value)) {
@@ -49,6 +77,9 @@ mixin _BrowseSavedFilters on Notifier<BrowseListState> {
         );
       }
       ref.invalidate(browseSavedFiltersProvider);
+      ref
+          .read(savedFilterChangesProvider.notifier)
+          .renamed(server, f.id!, value.name);
     }
     return r;
   }
@@ -58,6 +89,7 @@ mixin _BrowseSavedFilters on Notifier<BrowseListState> {
   Future<Result<bool>> deleteSaved(String id) async {
     final BrowseSource? src = _source;
     if (src == null) return const Err<bool>(CancelledFailure());
+    final String? server = ref.read(activeServerProvider)?.id;
     final Result<bool> r = await src.deleteFilter(id);
     if (!ref.mounted) return r;
     if (r.isOk) {
@@ -65,6 +97,7 @@ mixin _BrowseSavedFilters on Notifier<BrowseListState> {
         state = state.copyWith(query: state.query.copyWith(clearSaved: true));
       }
       ref.invalidate(browseSavedFiltersProvider);
+      ref.read(savedFilterChangesProvider.notifier).deleted(server, id);
     }
     return r;
   }
