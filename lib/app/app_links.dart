@@ -4,12 +4,10 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/ui.dart' show showStashToast;
 
-/// External addresses the About and Support pages open (D101). The owner
-/// supplies the real values; until then each keeps the `YOUR-` placeholder
-/// and its row stays hidden, so no dead link ships.
-// TODO(owner supplies): replace the two support placeholders.
-const String patreonUrl = 'https://www.patreon.com/YOUR-PAGE';
-const String buyMeACoffeeUrl = 'https://buymeacoffee.com/YOUR-NAME';
+/// External address the About and Support pages open (D101): the project's
+/// Patreon page. A value that keeps the `YOUR-` placeholder hides its row,
+/// so no dead link ships.
+const String patreonUrl = 'https://www.patreon.com/c/toastystash';
 
 /// The project's public repository, as `owner/name` (D226). This ONE value
 /// feeds the source and issue links below and the in-app updater's
@@ -22,10 +20,9 @@ const String reportIssueUrl = 'https://github.com/$releasesRepo/issues';
 /// A value that still carries the shipped `YOUR-` placeholder.
 bool isPlaceholderLink(String url) => url.contains('YOUR-');
 
-/// True once both support addresses are real. The About "Support the app"
-/// row is hidden until then (D101 Q1 A).
-bool get supportLinksConfigured =>
-    !isPlaceholderLink(patreonUrl) && !isPlaceholderLink(buyMeACoffeeUrl);
+/// True once the Patreon address is real. The About "Support the app" row is
+/// hidden until then (D101 Q1 A).
+bool get supportLinksConfigured => !isPlaceholderLink(patreonUrl);
 
 /// The platform channel (MainActivity, `toasty.stash/network`) that
 /// opens an external address in the user's browser.
@@ -38,7 +35,7 @@ const MethodChannel openUrlChannel = MethodChannel('toasty.stash/network');
 /// itself. When no browser can take it (or there is no platform channel, as
 /// in host tests) this falls back to copying the address and showing the
 /// app's copy toast. The rows that call it are hidden while an address is a
-/// placeholder, so this stays dormant until the owner supplies one.
+/// placeholder, so a dead link never ships.
 Future<void> openExternalLink(BuildContext context, String url) async {
   final AppLocalizations l = AppLocalizations.of(context);
   bool opened = false;

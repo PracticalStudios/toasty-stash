@@ -16729,7 +16729,7 @@ abstract class AppLocalizations {
   /// About page (D101 Q1 A): what the Support row holds.
   ///
   /// In en, this message translates to:
-  /// **'Patreon, Buy Me a Coffee'**
+  /// **'Patreon'**
   String get adminAboutSupportDesc;
 
   /// About page (D101 Q4 A): group heading for the project links.
@@ -16786,13 +16786,7 @@ abstract class AppLocalizations {
   /// **'Support on Patreon'**
   String get supportPatreonButton;
 
-  /// Support page (D101 Q2 B): secondary button; opens Buy Me a Coffee in the browser.
-  ///
-  /// In en, this message translates to:
-  /// **'Buy me a coffee'**
-  String get supportCoffeeButton;
-
-  /// Support page (D101 Q2 B): note under the buttons; says the links leave the app and unlock nothing.
+  /// Support page (D101 Q2 B): note under the button; says the link leaves the app and unlock nothing.
   ///
   /// In en, this message translates to:
   /// **'Opens in your browser. Nothing is unlocked in the app; it is the same for everyone.'**

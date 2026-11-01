@@ -7,7 +7,7 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-10-25
+## [1.0.0] - 2026-11-01
 
 First stable release. Toasty Stash is an Android app for phones and tablets that browses and plays a Stash server's library.
 
@@ -27,9 +27,11 @@ First stable release. Toasty Stash is an Android app for phones and tablets that
 - Server tools: server settings, running and stopping server tasks, a view-only server log, and statistics.
 - Offline: when the server cannot be reached, loaded content stays on screen and reloads once the server answers.
 - Settings for playback, Feed, Reels, appearance themes, haptics, and Data & storage cache controls.
+- Support: the Support page links to Patreon.
 - No ads, no analytics, no tracking.
 
 ### Since 1.0.0-beta.5
+- About: a Support the app row opens the Support page, which links to Patreon.
 - Launch: the splash stays up until Home is ready behind it (at most 1.5 s longer) and then shows it in place, with no slide. First-run setup opens the same way. Home chips appear in place and the For you preview starts once the splash is gone.
 - Photo set grids: the full resolution switch and the grid size are one shared choice, the last one set in any photo set grid, whether the set was opened from Home, Feed or Browse, and they stay after a restart.
 - Photo viewer: switching from a single image to the grid before the thumbnails load no longer flashes a dark frame.

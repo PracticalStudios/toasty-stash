@@ -8,8 +8,8 @@ import '../../../ui/ui.dart';
 /// Readable form width (ADAPTIVE-LAYOUT-SPEC §3: forms ~640).
 const double _supportMaxWidth = 640;
 
-/// Support page (D101 Q2 B): the thank-you line, the two support buttons
-/// (both leave the app for the phone's browser) and what the money pays for.
+/// Support page (D101 Q2 B): the thank-you line, the Patreon button (it
+/// leaves the app for the phone's browser) and what the money pays for.
 ///
 /// Reached from Settings › About › "Support the app" (D101 Q1 A); nothing
 /// nudges anywhere else (D101 Q3 A).
@@ -54,15 +54,6 @@ class SupportScreen extends StatelessWidget {
                     variant: StashButtonVariant.filled,
                     expand: true,
                     onPressed: () => openExternalLink(context, patreonUrl),
-                  ),
-                  const SizedBox(height: StashTokens.space2),
-                  StashButton(
-                    key: const ValueKey<String>('support-coffee'),
-                    label: l.supportCoffeeButton,
-                    icon: Icons.open_in_new,
-                    variant: StashButtonVariant.outline,
-                    expand: true,
-                    onPressed: () => openExternalLink(context, buyMeACoffeeUrl),
                   ),
                   const SizedBox(height: StashTokens.space2),
                   Text(

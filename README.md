@@ -169,10 +169,7 @@ Clone the repository and run `flutter pub get`, then `flutter build apk --debug`
 
 ## Support
 
-Toasty Stash is free. If you want to support its development, use one of these links:
-
-- Patreon: <!-- PATREON_LINK -->
-- Buy Me a Coffee: <!-- BMAC_LINK -->
+Toasty Stash is free. If you want to support its development, you can do it on Patreon: https://www.patreon.com/c/toastystash
 
 ## License
 

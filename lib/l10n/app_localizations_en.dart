@@ -9834,7 +9834,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminAboutSupport => 'Support the app';
 
   @override
-  String get adminAboutSupportDesc => 'Patreon, Buy Me a Coffee';
+  String get adminAboutSupportDesc => 'Patreon';
 
   @override
   String get adminAboutLinks => 'Links';
@@ -9864,9 +9864,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get supportPatreonButton => 'Support on Patreon';
-
-  @override
-  String get supportCoffeeButton => 'Buy me a coffee';
 
   @override
   String get supportBrowserNote =>
