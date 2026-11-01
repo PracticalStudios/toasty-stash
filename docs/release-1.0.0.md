@@ -2,8 +2,6 @@
 
 <p align="center"><img src="images/foryou-tablet-landscape.webp" width="100%" alt="Toasty Stash on a tablet in landscape."></p>
 
-Toasty Stash is an Android app that plays the videos and photo galleries on your own Stash server.
-
 ## Install
 
 Needs Android 8.0 or newer and a Stash server v0.30.0 to v0.31.1.
