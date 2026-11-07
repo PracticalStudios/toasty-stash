@@ -13,7 +13,7 @@ const String patreonUrl = 'https://www.patreon.com/c/toastystash';
 /// feeds the source and issue links below and the in-app updater's
 /// `releases/latest` address (D103). A value that carries `YOUR-` hides the
 /// About "Check for updates" row and both link rows.
-const String releasesRepo = 'Unstable-Enjoyer/Toasty-Stash';
+const String releasesRepo = 'PracticalStudios/Toasty-Stash';
 const String sourceCodeUrl = 'https://github.com/$releasesRepo';
 const String reportIssueUrl = 'https://github.com/$releasesRepo/issues';
 

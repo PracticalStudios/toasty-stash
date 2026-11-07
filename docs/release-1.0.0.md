@@ -6,7 +6,7 @@
 
 Needs Android 8.0 or newer and a Stash server v0.30.0 to v0.31.1.
 
-1. Download `ToastyStash-1.0.0-universal.apk` from the [release](https://github.com/Unstable-Enjoyer/toasty-stash/releases/tag/v1.0.0).
+1. Download `ToastyStash-1.0.0-universal.apk` from the [release](https://github.com/PracticalStudios/toasty-stash/releases/tag/v1.0.0).
 2. Open it. If Android asks, allow your browser or file manager to install apps. Then tap **Install**.
 3. Open the app and enter the address you use to open Stash in a browser.
 
@@ -24,4 +24,4 @@ Later updates: Settings > About Toasty Stash > Check for updates.
 
 ## Support
 
-Support development on [Patreon](https://www.patreon.com/c/toastystash). Report bugs in [issues](https://github.com/Unstable-Enjoyer/toasty-stash/issues).
+Support development on [Patreon](https://www.patreon.com/c/toastystash). Report bugs in [issues](https://github.com/PracticalStudios/toasty-stash/issues).

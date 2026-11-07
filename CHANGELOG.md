@@ -104,9 +104,9 @@ This is a pre-release for testing ahead of 1.0.0. It is not the final release.
 ### Fixed
 - The Reels seek bar responds to touch again when the tab bar hides and in landscape.
 
-[1.0.0]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0
-[1.0.0-beta.5]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.5
-[1.0.0-beta.4]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.4
-[1.0.0-beta.3]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.3
-[1.0.0-beta.2]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.2
-[1.0.0-beta.1]: https://github.com/Unstable-Enjoyer/Toasty-Stash/releases/tag/v1.0.0-beta.1
+[1.0.0]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0
+[1.0.0-beta.5]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.5
+[1.0.0-beta.4]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.4
+[1.0.0-beta.3]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.3
+[1.0.0-beta.2]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.2
+[1.0.0-beta.1]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.1

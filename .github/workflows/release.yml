@@ -1,4 +1,4 @@
-# Goes to .github/workflows/release.yml in the Unstable-Enjoyer/Toasty-Stash
+# Goes to .github/workflows/release.yml in the PracticalStudios/Toasty-Stash
 # repo, where the app sits at the repo root (pubspec.yaml, android/, lib/,
 # CHANGELOG.md). Runs when a tag vX.Y.Z (or vX.Y.Z-beta.N, a pre-release) is pushed.
 # Assets (fixed names, the in-app updater and Obtainium rely on them):

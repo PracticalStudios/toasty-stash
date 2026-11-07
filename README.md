@@ -11,7 +11,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/platform-Android-3DDC84" alt="Platform: Android">
-  <a href="https://github.com/Unstable-Enjoyer/toasty-stash/releases/latest"><img src="https://img.shields.io/github/v/release/Unstable-Enjoyer/toasty-stash" alt="Latest release"></a>
+  <a href="https://github.com/PracticalStudios/toasty-stash/releases/latest"><img src="https://img.shields.io/github/v/release/PracticalStudios/toasty-stash" alt="Latest release"></a>
 </p>
 
 Toasty Stash is an Android app, built with Flutter, for a Stash media library that you host yourself. It connects to your Stash server and plays its videos and photo galleries. The app offers several ways to browse the same library, and a feed that ranks what it shows by what you like and watch.
@@ -128,11 +128,11 @@ Each page has a header, stats, a favorite button, and a row of chips above an en
 
 ## Install
 
-An APK is an Android app installation file. On the [Releases page](https://github.com/Unstable-Enjoyer/toasty-stash/releases/latest), expand **Assets** and download `ToastyStash-<version>-arm64-v8a.apk` for most phones, or `ToastyStash-<version>-universal.apk` if you are unsure. Open the downloaded file from your browser's downloads or your phone's Files app. If Android asks, open Settings and allow that browser or file manager to install apps from this source. Return to the installer, tap **Install**, then **Open**.
+An APK is an Android app installation file. On the [Releases page](https://github.com/PracticalStudios/toasty-stash/releases/latest), expand **Assets** and download `ToastyStash-<version>-arm64-v8a.apk` for most phones, or `ToastyStash-<version>-universal.apk` if you are unsure. Open the downloaded file from your browser's downloads or your phone's Files app. If Android asks, open Settings and allow that browser or file manager to install apps from this source. Return to the installer, tap **Install**, then **Open**.
 
 The app updates itself from Settings > About > Check for updates.
 
-Obtainium is a free Android app that installs and updates apps straight from their GitHub Releases. To use it with Toasty Stash, add `https://github.com/Unstable-Enjoyer/toasty-stash` as the source and set the APK filter to `ToastyStash-.*-arm64-v8a\.apk`.
+Obtainium is a free Android app that installs and updates apps straight from their GitHub Releases. To use it with Toasty Stash, add `https://github.com/PracticalStudios/toasty-stash` as the source and set the APK filter to `ToastyStash-.*-arm64-v8a\.apk`.
 
 If you chose the universal APK, use `ToastyStash-.*-universal\.apk` instead.
 
