@@ -701,10 +701,10 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
         );
       case ConnectionSelfSignedCertRequired(:final certificate):
         _goTo(SetupStep.certificate, certificate: certificate);
-      case ConnectionUnsupportedVersion(:final serverVersion, :final tooOld):
+      case ConnectionUnsupportedVersion(:final serverVersion):
         _goTo(
           SetupStep.address,
-          problem: UnsupportedVersionProblem(serverVersion, tooOld: tooOld),
+          problem: UnsupportedVersionProblem(serverVersion),
         );
       case ConnectionError(:final failure):
         _goTo(

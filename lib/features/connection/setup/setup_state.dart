@@ -145,13 +145,10 @@ final class SslRequiredProblem extends SetupProblem {
   final ServerAddress? redirectTo;
 }
 
-/// A Stash version outside the supported range (D31).
+/// A Stash whose version could not be read.
 final class UnsupportedVersionProblem extends SetupProblem {
-  const UnsupportedVersionProblem(this.serverVersion, {this.tooOld = false});
+  const UnsupportedVersionProblem(this.serverVersion);
   final String? serverVersion;
-
-  /// Older than the minimum: the server needs an update.
-  final bool tooOld;
 }
 
 /// The connection failed (offline, timeout, not Stash, ...).

@@ -21,8 +21,8 @@ sealed class ConnectionResult {
   const ConnectionResult();
 }
 
-/// Reached a supported Stash (v0.30.0 to v0.31.1, D31) with the given
-/// credentials.
+/// Reached a Stash that can be used (v0.30.0 or newer, D31; an older one
+/// also connects and gets a notice) with the given credentials.
 final class ConnectionSuccess extends ConnectionResult {
   const ConnectionSuccess(this.version);
   final ServerVersionInfo version;
@@ -51,8 +51,8 @@ final class ConnectionSelfSignedCertRequired extends ConnectionResult {
   final CertificateInfo certificate;
 }
 
-/// A Stash outside the supported range [kMinimumStashVersion] ..
-/// [kSupportedStashVersion] (D31), or one without a readable version.
+/// A Stash older than [kMinimumStashVersion], or one without a readable
+/// version. There is no upper limit: newer servers are supported.
 final class ConnectionUnsupportedVersion extends ConnectionResult {
   const ConnectionUnsupportedVersion(this.serverVersion, {this.tooOld = false});
 
@@ -64,17 +64,13 @@ final class ConnectionUnsupportedVersion extends ConnectionResult {
   final bool tooOld;
 }
 
-/// Whether [version] is inside the supported range (D31): at least
-/// [kMinimumStashVersion] and at most [kSupportedStashVersion]. Null or
-/// unreadable versions are not supported.
+/// Whether [version] is supported: at least [kMinimumStashVersion], however
+/// new. Null or unreadable versions are not supported.
 ConnectionResult? checkStashVersion(String? version) {
   final StashVersion? v = StashVersion.tryParse(version);
   if (v == null) return ConnectionUnsupportedVersion(version);
   if (v < StashVersion.tryParse(kMinimumStashVersion)!) {
     return ConnectionUnsupportedVersion(version, tooOld: true);
-  }
-  if (v > StashVersion.tryParse(kSupportedStashVersion)!) {
-    return ConnectionUnsupportedVersion(version);
   }
   return null;
 }
@@ -288,7 +284,11 @@ class ConnectionTester {
     }
     final String? version = parsed.version.version;
     final ConnectionResult? unsupported = checkStashVersion(version);
-    if (unsupported != null) return unsupported;
+    // A server older than the minimum still connects: the session's version
+    // watch shows a dismissable notice. Only an unreadable version is refused.
+    if (unsupported is ConnectionUnsupportedVersion && !unsupported.tooOld) {
+      return unsupported;
+    }
     return ConnectionSuccess(ServerVersionInfo(
       version: version,
       hash: parsed.version.hash,

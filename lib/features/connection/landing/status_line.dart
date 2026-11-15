@@ -365,27 +365,19 @@ StatusLineData _found(AppLocalizations l, LiveFound f) {
       title: l.landingStatusOwnCertLine,
       body: l.landingStatusOwnCertBody,
     ),
-    ConnectionUnsupportedVersion(:final serverVersion, :final tooOld) =>
+    ConnectionUnsupportedVersion(:final serverVersion) =>
       StatusLineData(
         tone: StatusTone.error,
         icon: Icons.error_outline_rounded,
-        title: v == null
+        title: v == null || v.trim().isEmpty
             ? l.landingStatusFoundPlainLine
             : l.landingStatusFoundLine(v),
-        body: tooOld
-            ? l.connectionServerTooOld(
-                serverVersion ?? l.connectionUnknownVersion,
-                kMinimumStashVersion,
-              )
-            : l.connectionResultUnsupportedBody(
-                serverVersion ?? l.connectionUnknownVersion,
-                supportedStashRange(l),
-              ),
+        body: unreadableVersionText(l, serverVersion),
       ),
     _ => StatusLineData(
       tone: StatusTone.ok,
       icon: Icons.check_rounded,
-      title: v == null
+      title: v == null || v.trim().isEmpty
           ? l.landingStatusFoundPlainLine
           : l.landingStatusFoundLine(v),
       body: _using(l, f),

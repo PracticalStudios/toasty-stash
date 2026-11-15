@@ -156,6 +156,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String connectionNoVersionBody(String supported) {
+    return 'This server did not report its Stash version. Toasty Stash supports $supported.';
+  }
+
+  @override
   String get connectionUnknownVersion => 'an unknown version';
 
   @override
@@ -164,8 +169,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String connectionSupportedRange(String minimum, String tested) {
-    return '$minimum to $tested';
+  String connectionSupportedRange(String minimum) {
+    return '$minimum or newer';
   }
 
   @override

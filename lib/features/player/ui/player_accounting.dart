@@ -100,9 +100,8 @@ class PlayAccountingPolicy {
   final bool serverTrackActivity;
   final PlayAccountingConfig config;
 
-  /// Reads `configuration.ui` (`trackActivity`, `minimumPlayPercent`). The
-  /// app supports Stash v0.31.1 only (D12/O7), so a missing
-  /// `trackActivity` means on (servers from 0.26 default to on).
+  /// Reads `configuration.ui` (`trackActivity`, `minimumPlayPercent`). A
+  /// missing `trackActivity` means on (servers from 0.26 default to on).
   factory PlayAccountingPolicy.fromUi(Map<String, dynamic>? ui) =>
       PlayAccountingPolicy(
         serverTrackActivity: serverTracksActivity(ui, serverAtLeast0_26: true),

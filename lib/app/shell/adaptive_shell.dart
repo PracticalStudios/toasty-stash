@@ -11,7 +11,7 @@ import '../../features/connection/auth_recovery.dart';
 import '../../features/connection/connection_routes.dart';
 import '../../features/connection/server_chooser.dart';
 import '../../features/connection/setup/setup_messages.dart'
-    show supportedStashRange;
+    show unreadableVersionText;
 import '../../data/connection/server_address.dart' show kMinimumStashVersion;
 import '../../features/admin/ui/task_outcome_toasts.dart';
 import '../../features/browse/ui/library_count_widgets.dart'
@@ -31,6 +31,7 @@ import '../router/app_router.dart'
 import '../router/nav_intents.dart';
 import '../session/migration_watch.dart';
 import '../session/session_providers.dart';
+import '../session/too_old_dismissal.dart';
 import '../session/version_watch.dart';
 import '../theme/app_theme.dart' show StashTabBarTokens;
 import '../theme/tokens.dart';
@@ -181,9 +182,18 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell>
     final bool resetting = _stacksReset(server);
     final Failure? authFailure = ref.watch(authRecoveryProvider);
     final bool migration = server != null && ref.watch(migrationNeededProvider);
-    final UnsupportedServerVersion? unsupported = server == null
+    final UnsupportedServerVersion? watched = server == null
         ? null
         : ref.watch(serverVersionWatchProvider);
+    // A too-old notice the user dismissed stays hidden for that server and
+    // version (and while the stored choice is still being read).
+    final TooOldDismissal dismissal = ref.watch(tooOldDismissalProvider);
+    final UnsupportedServerVersion? unsupported =
+        watched != null &&
+            watched.tooOld &&
+            (!dismissal.loaded || dismissal.hides(watched.version))
+        ? null
+        : watched;
     final double barExtent =
         StashTabBarTokens.height + MediaQuery.paddingOf(context).bottom;
     _bars
@@ -429,9 +439,10 @@ class _MigrationBanner extends StatelessWidget {
   }
 }
 
-/// The saved server's Stash is outside the supported range (B2-1, A9,
-/// D31; [serverVersionWatchProvider]): the too-old or unsupported message
-/// that names the version, with "Edit server" and "Switch server".
+/// The saved server's Stash is older than the minimum or has no readable
+/// version (B2-1, A9, D31; [serverVersionWatchProvider]): the too-old or
+/// unreadable-version message, with "Edit server" and "Switch server". The
+/// too-old notice can be dismissed.
 class _VersionBanner extends ConsumerWidget {
   const _VersionBanner({required this.unsupported});
   final UnsupportedServerVersion unsupported;
@@ -443,7 +454,7 @@ class _VersionBanner extends ConsumerWidget {
     final String found = unsupported.version ?? l.connectionUnknownVersion;
     final String message = unsupported.tooOld
         ? l.connectionServerTooOld(found, kMinimumStashVersion)
-        : l.connectionResultUnsupportedBody(found, supportedStashRange(l));
+        : unreadableVersionText(l, unsupported.version);
     final StashServer? server = ref.watch(activeServerProvider);
     return Semantics(
       key: AdaptiveShell.versionBannerKey,
@@ -479,6 +490,19 @@ class _VersionBanner extends ConsumerWidget {
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                   ),
+                  if (unsupported.tooOld)
+                    StashIconButton(
+                      key: const ValueKey<String>(
+                        'adaptive-shell-version-dismiss',
+                      ),
+                      icon: Icons.close_rounded,
+                      semanticLabel: MaterialLocalizations.of(
+                        context,
+                      ).closeButtonTooltip,
+                      onPressed: () => ref
+                          .read(tooOldDismissalProvider.notifier)
+                          .dismiss(unsupported.version),
+                    ),
                 ],
               ),
               Wrap(

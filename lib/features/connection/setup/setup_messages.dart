@@ -4,9 +4,16 @@ import '../../../data/connection/server_address.dart';
 import '../../../l10n/app_localizations.dart';
 import 'setup_state.dart';
 
-/// The supported server range in words ("v0.30.0 to v0.31.1", D31).
+/// The supported server range in words ("v0.30.0 or newer").
 String supportedStashRange(AppLocalizations l) =>
-    l.connectionSupportedRange(kMinimumStashVersion, kSupportedStashVersion);
+    l.connectionSupportedRange(kMinimumStashVersion);
+
+/// The message for a server whose version cannot be used: its own sentence
+/// when no version was reported, else the found text with the range.
+String unreadableVersionText(AppLocalizations l, String? serverVersion) =>
+    serverVersion == null || serverVersion.trim().isEmpty
+    ? l.connectionNoVersionBody(supportedStashRange(l))
+    : l.connectionResultUnsupportedBody(serverVersion, supportedStashRange(l));
 
 /// The plain-words message for [problem], shown inline on its step.
 String setupProblemText(AppLocalizations l, SetupProblem problem) =>
@@ -25,16 +32,8 @@ String setupProblemText(AppLocalizations l, SetupProblem problem) =>
             : l.landingStatusNotStashPort,
       SslRequiredProblem(:final redirectTo) =>
         redirectTo != null ? l.setupRedirectsHttpsTitle : l.setupSslRequired,
-      UnsupportedVersionProblem(:final serverVersion, tooOld: true) =>
-        l.connectionServerTooOld(
-          serverVersion ?? l.connectionUnknownVersion,
-          kMinimumStashVersion,
-        ),
       UnsupportedVersionProblem(:final serverVersion) =>
-        l.connectionResultUnsupportedBody(
-          serverVersion ?? l.connectionUnknownVersion,
-          supportedStashRange(l),
-        ),
+        unreadableVersionText(l, serverVersion),
       ConnectionProblem(:final failure) => connectionFailureText(l, failure),
       ProxyProblem(:final failure) => proxyFailureText(l, failure),
       CertificateDeclinedProblem() => l.setupCertificateDeclined,

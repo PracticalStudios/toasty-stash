@@ -95,10 +95,7 @@ class AboutView extends ConsumerWidget {
         ],
         AdminFact(
           label: l.adminAboutSupported,
-          value: l.connectionSupportedRange(
-            kMinimumStashVersion,
-            kSupportedStashVersion,
-          ),
+          value: l.connectionSupportedRange(kMinimumStashVersion),
         ),
       ]);
       serverRows.addAll(<Widget>[

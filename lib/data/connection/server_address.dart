@@ -3,12 +3,9 @@ import 'dart:io' show InternetAddress, InternetAddressType;
 
 import 'package:crypto/crypto.dart';
 
-/// The newest Stash release this app is tested against (pinned schema,
-/// D12/O7). Servers newer than this are refused (FEATURE-PARITY A9).
-const String kSupportedStashVersion = 'v0.31.1';
-
-/// The oldest Stash release this app supports (D31). Older servers are
-/// refused with a "server too old" message.
+/// The oldest Stash release this app supports. Older servers are refused
+/// with a "server too old" message; newer ones are assumed compatible, with
+/// no upper limit.
 const String kMinimumStashVersion = 'v0.30.0';
 
 /// Why a typed-in server address was rejected.

@@ -292,7 +292,7 @@ class ProxyHeaders {
 /// [headers] are lowercase-keyed response headers.
 ///
 /// [stashChallenges] (review L4): the request went to Stash's `/graphql`,
-/// where every supported Stash (v0.30.0 to v0.31.1,
+/// where every supported Stash (v0.30.0 to v0.31.1 checked,
 /// `internal/api/authentication.go`) answers a 401 with
 /// `WWW-Authenticate: FormBased`; a 401 there without any challenge is
 /// then the proxy's, even before proxy headers are configured. Not for

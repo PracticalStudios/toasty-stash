@@ -7,6 +7,12 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-15
+
+### Changed
+- Newer Stash servers are accepted: the app no longer stops at the newest version it was tested with.
+- A server older than v0.30.0 is no longer refused: the app connects and shows a notice that can be dismissed. Only a server whose version cannot be read is refused.
+
 ## [1.0.0] - 2026-11-01
 
 First stable release. Toasty Stash is an Android app for phones and tablets that browses and plays a Stash server's library.
@@ -104,6 +110,7 @@ This is a pre-release for testing ahead of 1.0.0. It is not the final release.
 ### Fixed
 - The Reels seek bar responds to touch again when the tab bar hides and in landscape.
 
+[1.0.1]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.1
 [1.0.0]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0
 [1.0.0-beta.5]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.5
 [1.0.0-beta.4]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.4

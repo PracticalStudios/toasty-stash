@@ -81,7 +81,7 @@ extension RatingSystemWire on RatingSystem {
 ///
 /// Schema flags come from the probe's [SchemaSnapshot] (COMPAT-RANGE §3.2).
 /// Without a snapshot (probe refused, tests) they follow the version: all
-/// on for v0.31.0 and v0.31.1 (the pinned schema), all off otherwise.
+/// on for v0.31.0 or newer (the pinned schema), all off otherwise.
 @freezed
 abstract class ServerCapabilities with _$ServerCapabilities {
   const ServerCapabilities._();
@@ -136,9 +136,7 @@ abstract class ServerCapabilities with _$ServerCapabilities {
     final StashVersion? v = StashVersion.tryParse(version.version);
     final _SchemaFeatures f = schema != null
         ? _SchemaFeatures.fromSchema(schema, v)
-        : (v != null &&
-              v >= const StashVersion(0, 31, 0) &&
-              !(v > const StashVersion(0, 31, 1)))
+        : (v != null && v >= const StashVersion(0, 31, 0))
         ? _SchemaFeatures.pinned
         : const _SchemaFeatures.none();
     return ServerCapabilities(

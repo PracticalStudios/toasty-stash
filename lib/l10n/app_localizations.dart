@@ -364,6 +364,12 @@ abstract class AppLocalizations {
   /// **'This server runs Stash {found}. Toasty Stash supports {supported}.'**
   String connectionResultUnsupportedBody(String found, String supported);
 
+  /// Shown when the server answered without any Stash version.
+  ///
+  /// In en, this message translates to:
+  /// **'This server did not report its Stash version. Toasty Stash supports {supported}.'**
+  String connectionNoVersionBody(String supported);
+
   /// No description provided for @connectionUnknownVersion.
   ///
   /// In en, this message translates to:
@@ -376,11 +382,11 @@ abstract class AppLocalizations {
   /// **'Stash {found} is too old. Update the server to {minimum} or newer.'**
   String connectionServerTooOld(String found, String minimum);
 
-  /// The range of supported Stash releases, e.g. v0.30.0 to v0.31.1.
+  /// The supported Stash releases: the oldest one and anything newer, e.g. v0.30.0 or newer.
   ///
   /// In en, this message translates to:
-  /// **'{minimum} to {tested}'**
-  String connectionSupportedRange(String minimum, String tested);
+  /// **'{minimum} or newer'**
+  String connectionSupportedRange(String minimum);
 
   /// No description provided for @connectionActionChangeAddress.
   ///

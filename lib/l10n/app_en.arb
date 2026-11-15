@@ -75,6 +75,15 @@
       }
     }
   },
+  "connectionNoVersionBody": "This server did not report its Stash version. Toasty Stash supports {supported}.",
+  "@connectionNoVersionBody": {
+    "description": "Shown when the server answered without any Stash version.",
+    "placeholders": {
+      "supported": {
+        "type": "String"
+      }
+    }
+  },
   "connectionUnknownVersion": "an unknown version",
   "connectionServerTooOld": "Stash {found} is too old. Update the server to {minimum} or newer.",
   "@connectionServerTooOld": {
@@ -88,14 +97,11 @@
       }
     }
   },
-  "connectionSupportedRange": "{minimum} to {tested}",
+  "connectionSupportedRange": "{minimum} or newer",
   "@connectionSupportedRange": {
-    "description": "The range of supported Stash releases, e.g. v0.30.0 to v0.31.1.",
+    "description": "The supported Stash releases: the oldest one and anything newer, e.g. v0.30.0 or newer.",
     "placeholders": {
       "minimum": {
-        "type": "String"
-      },
-      "tested": {
         "type": "String"
       }
     }

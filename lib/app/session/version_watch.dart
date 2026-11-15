@@ -14,7 +14,8 @@ import 'server_capabilities.dart';
 import 'server_session.dart';
 import 'session_providers.dart';
 
-/// A saved server whose Stash is outside the supported range (A9, D31).
+/// A saved server whose Stash is older than the minimum, or whose version
+/// cannot be read (A9, D31).
 class UnsupportedServerVersion {
   const UnsupportedServerVersion(this.version, {required this.tooOld});
 
@@ -34,10 +35,10 @@ class UnsupportedServerVersion {
   int get hashCode => Object.hash(version, tooOld);
 }
 
-/// Re-checks a saved server's version against the supported range (B2-1,
-/// A9, D31). The add / edit flow checks it once; a server upgraded past
-/// the newest supported release or downgraded below the oldest since then
-/// would otherwise open silently against an untested schema.
+/// Re-checks a saved server's version against the minimum (B2-1, A9, D31).
+/// The add / edit flow checks it once; a server downgraded below the oldest
+/// supported release since then would otherwise open silently. There is no
+/// upper limit: newer servers are assumed compatible.
 ///
 /// Checked when a session opens (from the schema probe's `version` answer,
 /// which every session reads anyway: no extra request) and again each
@@ -214,7 +215,8 @@ class ServerVersionWatch extends Notifier<UnsupportedServerVersion?> {
   }
 }
 
-/// Non-null while the active server's Stash is outside the supported range.
+/// Non-null while the active server's Stash is older than the minimum or has
+/// no readable version.
 final NotifierProvider<ServerVersionWatch, UnsupportedServerVersion?>
 serverVersionWatchProvider =
     NotifierProvider<ServerVersionWatch, UnsupportedServerVersion?>(
