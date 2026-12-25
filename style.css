@@ -1,0 +1,909 @@
+/* Toasty Stash site. Colors, radii, spacing, focus ring and motion come from
+   the app's Toasty and Toasty Light sets (app_theme_colors.dart) and the
+   plugin's --ts-* tokens (plugin_tokens.css). Nothing here is a new palette. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Toasty (dark) */
+:root {
+  color-scheme: dark;
+  --ts-wall: #171614;
+  --ts-surface: #25211D;
+  --ts-raised: #302A24;
+  --ts-outline: #38322B;
+  --ts-text: #F4EEE5;
+  --ts-text-muted: #B5AB9F;
+  --ts-accent: #E8B56A;
+  --ts-link: #E8B56A;
+  --ts-accent-pressed: #D1A05A;
+  --ts-on-accent: var(--ts-wall);
+  --ts-dim-mix: 70%;
+  --ts-media-backdrop: #111111;
+  --ts-selection: rgba(232, 181, 106, 0.4);
+  --ts-phone-shadow: rgba(0, 0, 0, 0.38);
+
+  --ts-space-1: 4px;
+  --ts-space-2: 8px;
+  --ts-space-3: 12px;
+  --ts-space-4: 16px;
+  --ts-space-5: 24px;
+  --ts-radius-md: 10px;
+  --ts-radius-lg: 16px;
+  --ts-focus-ring-w: 2px;
+  --ts-focus-ring-offset: 4px;
+  --ts-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ts-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ts-dur-micro: 160ms;
+  --ts-dur-fade: 220ms;
+  --ts-dur-state: 240ms;
+  --ts-dur-push: 420ms;
+  --ts-dur-image-fade: 260ms;
+
+  --font: "Bricolage Grotesque", "Segoe UI", Arial, sans-serif;
+  --head-h: 56px;
+  --h-scene: clamp(2.5rem, 4.5vw, 5rem);
+  --t-scene: clamp(1.125rem, 1.4vw, 1.5rem);
+  --g: clamp(16px, 3vw, 56px);
+  --h1: clamp(2.5rem, 1.2rem + 5vw, 6.5rem);
+  --title-top: clamp(28px, 3.5vw, 56px);
+}
+
+/* Toasty Light: the visitor's system setting, unless the switch chose dark */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ts-wall: #FFF5E8;
+    --ts-surface: #F2E8DB;
+    --ts-raised: #FFFDF7;
+    --ts-outline: #D3C9BD;
+    --ts-text: #25211D;
+    --ts-text-muted: #655C51;
+    --ts-accent: #B6781C;
+    --ts-link: #8F5E16;
+    --ts-accent-pressed: #8F5E16;
+    --ts-on-accent: #0F0F0F;
+    --ts-dim-mix: 90%;
+    --ts-selection: rgba(182, 120, 28, 0.4);
+    --ts-phone-shadow: rgba(37, 33, 29, 0.14);
+  }
+}
+/* Toasty Light chosen with the switch */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ts-wall: #FFF5E8;
+  --ts-surface: #F2E8DB;
+  --ts-raised: #FFFDF7;
+  --ts-outline: #D3C9BD;
+  --ts-text: #25211D;
+  --ts-text-muted: #655C51;
+  --ts-accent: #B6781C;
+  --ts-link: #8F5E16;
+  --ts-accent-pressed: #8F5E16;
+  --ts-on-accent: #0F0F0F;
+  --ts-dim-mix: 90%;
+  --ts-selection: rgba(182, 120, 28, 0.4);
+  --ts-phone-shadow: rgba(37, 33, 29, 0.14);
+}
+
+/* Captures that exist in both looks: show the one matching the page */
+.t-light { display: none !important; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .t-light { display: block !important; }
+  :root:not([data-theme="dark"]) .t-dark.has-light { display: none !important; }
+}
+:root[data-theme="light"] .t-light { display: block !important; }
+:root[data-theme="light"] .t-dark.has-light { display: none !important; }
+
+@view-transition { navigation: auto; }
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--ts-dur-state);
+  animation-timing-function: var(--ts-ease-emphasized);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  /* a little larger on wide windows so text keeps its proportion to the captures */
+  font-size: clamp(100%, calc(60% + 0.5vw), 150%);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: var(--head-h);
+}
+
+body {
+  margin: 0;
+  background: var(--ts-wall);
+  color: var(--ts-text);
+  font-family: var(--font);
+  font-weight: 400;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  transition: background-color var(--ts-dur-state) var(--ts-ease-emphasized), color var(--ts-dur-state) var(--ts-ease-emphasized);
+}
+
+::selection { background: var(--ts-selection); }
+
+img, video {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--ts-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color var(--ts-dur-micro) var(--ts-ease-emphasized);
+}
+a:hover { color: var(--ts-accent-pressed); }
+
+:focus-visible {
+  outline: var(--ts-focus-ring-w) solid var(--ts-accent);
+  outline-offset: var(--ts-focus-ring-offset);
+}
+
+h1, h2, h3 {
+  font-weight: 600;
+  line-height: 1.05;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+p { margin: 0; }
+
+.skip {
+  position: absolute;
+  left: var(--g);
+  top: -100px;
+  z-index: 50;
+  background: var(--ts-wall);
+  padding: var(--ts-space-2) 0;
+}
+.skip:focus { top: 8px; }
+
+/* Header and navigation */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: var(--head-h);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--ts-space-5);
+  padding: 0 var(--g);
+  background: var(--ts-wall);
+  border-bottom: 1px solid var(--ts-outline);
+  transition: background-color var(--ts-dur-state) var(--ts-ease-emphasized);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--ts-space-2);
+  color: var(--ts-text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 1.125rem;
+  white-space: nowrap;
+}
+.logo img { width: 34px; height: auto; }
+.logo:hover { color: var(--ts-text); }
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ts-space-5);
+  margin-left: auto;
+}
+.nav a {
+  color: var(--ts-text-muted);
+  text-decoration: none;
+  padding: var(--ts-space-3) 0;
+  border-bottom: 2px solid transparent;
+  transition: color var(--ts-dur-micro) var(--ts-ease-emphasized), border-color var(--ts-dur-micro) var(--ts-ease-emphasized);
+}
+.nav a:hover { color: var(--ts-text); }
+.nav a[aria-current="page"] {
+  color: var(--ts-text);
+  border-bottom-color: var(--ts-accent);
+}
+.theme {
+  font: inherit;
+  color: var(--ts-text-muted);
+  background: none;
+  border: 0;
+  padding: var(--ts-space-3) 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.theme:hover { color: var(--ts-text); }
+.theme { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; text-decoration: none; }
+.theme[hidden] { display: none; }
+.theme .ico, .nav a.gh .ico { width: 26px; height: 26px; }
+.theme .ic-moon { display: none; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .theme .ic-sun { display: none; }
+  :root:not([data-theme="dark"]) .theme .ic-moon { display: block; }
+}
+:root[data-theme="light"] .theme .ic-sun { display: none; }
+:root[data-theme="light"] .theme .ic-moon { display: block; }
+.ico { flex: none; }
+.nav a { display: inline-flex; align-items: center; gap: 0.45em; }
+.nav a .ico { display: block; width: 1.2em; height: 1.2em; }
+.nav a.home { display: none; }   /* the logo is Home on wide windows; phones get it in the bottom bar */
+.nav { align-items: center; }
+.nav a.gh { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; }
+.nav a.gh .ico { display: block; }
+.nav a.gh .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.nav a.gh:hover { color: var(--ts-text); }
+/* Download and Support us in the main text color; Support us carries the Patreon mark in an amber outline */
+.nav a[data-nav-link="get"], .nav a[data-nav-link="patreon"] { color: var(--ts-text); font-weight: 600; }
+.nav a[data-nav-link="patreon"] { border: 2px solid var(--ts-accent); border-radius: var(--ts-radius-md); }
+.nav a[data-nav-link="patreon"]:hover { color: var(--ts-link); }
+.nav a[data-nav-link="patreon"] .ico { color: var(--ts-link); }
+@media (min-width: 720px) {
+  .nav a[data-nav-link="patreon"] { min-height: 46px; margin: 0 var(--ts-space-2); padding: 0 1.05rem; line-height: 1.2; }
+  .nav a[data-nav-link="patreon"] .ico { width: 1.1em; height: 1.1em; }
+}
+.big-link, .get-list a { display: inline-flex; align-items: center; gap: 0.4em; width: fit-content; }
+.big-link .ico, .get-list a .ico { width: 1.15em; height: 1.15em; }
+.foot .links a { display: inline-flex; align-items: center; gap: 8px; }
+.ico.sm { width: 18px; height: 18px; }
+
+/* Header: larger on wide windows */
+@media (min-width: 720px) {
+  :root { --head-h: 64px; }
+  .logo { font-size: 1.3125rem; }
+  .logo img { width: 38px; }
+  .nav a, .theme { font-size: 1.125rem; }
+}
+@media (min-width: 1024px) {
+  :root { --head-h: 76px; }
+  .logo { font-size: 1.4375rem; }
+  .logo img { width: 44px; }
+  .nav a, .theme { font-size: 1.1875rem; }
+}
+
+/* Phones: the page links move to a bar at the bottom, in thumb reach */
+@media (max-width: 719px) {
+  .nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    margin: 0;
+    gap: 0;
+    background: var(--ts-wall);
+    border-top: 1px solid var(--ts-outline);
+    padding-bottom: env(safe-area-inset-bottom);
+    flex-wrap: wrap;
+  }
+  .nav a {
+    /* 320 wide at 200% text cannot hold four tabs in a row: two and two there */
+    flex: 1 1 clamp(0px, (11rem - 100vw) * 999, 40%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    text-align: center;
+    /* capped for large text: two rows of tabs must leave the first screen's download buttons clear */
+    padding: min(0.6rem, 12px) 4px min(0.5rem, 10px);
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    border-bottom: 0;
+    border-top: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .nav a .ico { display: block; width: 26px; height: 26px; }
+  .nav a.home { display: flex; }
+  .nav { align-items: stretch; }
+  .nav a.gh { width: auto; height: auto; display: flex; padding: min(0.6rem, 12px) 4px min(0.5rem, 10px); border-top: 2px solid transparent; }
+  /* brand marks: the other tabs' 26px box, drawn at the outline icons' optical size */
+  .nav a.gh .ico, .nav a[data-nav-link="patreon"] .ico { width: 26px; height: 26px; padding: 3px; box-sizing: border-box; }
+  .nav a.gh .lbl { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  /* the outline sits inside the tab's own box: its margin and border come out of the padding, so the bar keeps its height */
+  .nav a[data-nav-link="patreon"] { margin: 6px 4px; padding: calc(min(0.6rem, 12px) - 6px) 2px calc(min(0.5rem, 10px) - 8px); }
+  .nav a[aria-current="page"] { border-top-color: var(--ts-accent); }
+  .theme { margin-left: auto; }
+  body { padding-bottom: var(--navh, 6rem); }
+}
+
+
+/* Shared pieces */
+.pad { padding-left: var(--g); padding-right: var(--g); }
+.muted { color: var(--ts-text-muted); }
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.cap {
+  margin-top: var(--ts-space-2);
+  color: var(--ts-text-muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.media {
+  display: block;
+  width: 100%;
+  background: var(--ts-media-backdrop);
+}
+/* video[data-clip] no longer pauses on click */
+
+/* The download action: the one filled control on the site, in the app's button shape */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 0.6em 1.15em 0.6em 0.95em;
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  border-radius: var(--ts-radius-md);
+  font-weight: 600;
+  font-size: 1.1875rem;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color var(--ts-dur-micro) var(--ts-ease-emphasized);
+}
+.btn:hover { background: var(--ts-accent-pressed); color: var(--ts-wall); }
+.btn .ico { width: 1.3em; height: 1.3em; }
+.btn.big { font-size: 1.5rem; }
+/* Two download actions of one size: one solid, one outlined. The solid one is the visitor's device:
+   the Android app by default (phones, tablets, touch, no media-query support), the desktop plugin on a
+   wide window with a mouse. No script and no user-agent reading. */
+.btn { border: 2px solid var(--ts-accent); }
+.btn:hover { border-color: var(--ts-accent-pressed); }
+.btn.b-plug { background: transparent; color: var(--ts-text); }
+.btn.b-plug .ico { color: var(--ts-link); }
+.btn.b-plug:hover { background: transparent; color: var(--ts-link); }
+@media (min-width: 720px) and (hover: hover) and (pointer: fine) {
+  .btn.b-app { background: transparent; color: var(--ts-text); }
+  .btn.b-app .ico { color: var(--ts-link); }
+  .btn.b-app:hover { background: transparent; color: var(--ts-link); }
+  .btn.b-plug { background: var(--ts-accent); color: var(--ts-on-accent); }
+  .btn.b-plug .ico { color: inherit; }
+  .btn.b-plug:hover { background: var(--ts-accent-pressed); color: var(--ts-wall); }
+}
+.dl2 { display: flex; flex-wrap: wrap; gap: var(--ts-space-2) var(--ts-space-3); }
+/* Get it: the Android row's second link (its source), an icon left of the row's download icon */
+.links li { position: relative; }
+.links .src { position: absolute; z-index: 2; display: flex; justify-content: center; min-width: 44px; min-height: 44px; color: var(--ts-link); }
+.links .src:hover { color: var(--ts-text); }
+.links .src .ico { width: 0.5em; height: 0.5em; }
+
+/* ------------------------------------------------------------------
+   Rail and Stage. The rail holds the app's own menus as large words
+   (Home, Reels, Feed); they are the page's typography and its controls.
+   Home has two parts, For you and Watch, named small under the word.
+   The stage holds the desktop plugin capture and the phone capture,
+   standing on one ground line that the rail's foot shares.
+   Without script: a plain column, every capture with its name under it.
+   ------------------------------------------------------------------ */
+.rs { --n: 3; --sum: 7.55; --sw: var(--ts-dur-push); --dim: color-mix(in srgb, var(--ts-text-muted) var(--ts-dim-mix), var(--ts-wall)); }
+.rs-in {
+  display: grid;
+  gap: var(--ts-space-5);
+  padding: var(--ts-space-5) var(--g) 40px;
+}
+.words { display: none; position: relative; margin: 0; padding: 0; list-style: none; }
+.js .words, .words.links { display: block; }
+.row { position: relative; }
+.word {
+  position: relative;
+  display: block;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ts-text-muted);
+  color: var(--dim);
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--ts-dur-state) var(--ts-ease-emphasized);
+}
+.word .t { display: inline-block; transition: transform var(--ts-dur-micro) var(--ts-ease-emphasized); }
+/* a word answers the pointer like a control: it brightens and leans in, and gives a little when pressed */
+@media (hover: hover) {
+  .word:hover { color: var(--ts-text-muted); }
+  .word:hover .t { transform: translateX(0.04em); }
+  .part:hover { color: var(--ts-text-muted); }
+}
+.word[aria-selected="true"], .links .word { color: var(--ts-text); }
+.word:active { color: var(--ts-link); }
+.word:active .t { transform: translateX(0.012em); }
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--ts-outline);
+}
+.line i {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 3px;
+  width: 0;
+  background: var(--ts-accent);
+}
+.row .line i { visibility: hidden; }   /* the travelling mark below draws the progress */
+/* The two parts of Home, as small names that light up in turn */
+.parts { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.part {
+  font: inherit;
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--ts-text-muted);
+  color: var(--dim);
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-height: 2.25rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ts-dur-state) var(--ts-ease-emphasized);
+}
+.part:hover { color: var(--ts-text); }
+.part[aria-pressed="true"] { color: var(--ts-link); }
+.part:active { color: var(--ts-link); }
+/* One amber line for the whole rail: it travels from the old word to the new one and fills as the clip plays */
+.mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 3px;
+  pointer-events: none;
+  transition: transform var(--sw) var(--ts-ease-emphasized), width var(--sw) var(--ts-ease-emphasized);
+}
+.mark.still { transition: none; }
+.mark i { display: block; height: 100%; width: 100%; background: var(--ts-accent); }
+.mark.restart i { transition: width var(--ts-dur-state) var(--ts-ease-emphasized); }
+.word .ico { width: 0.5em; height: 0.5em; color: var(--ts-link); }
+/* Get it: the words are links; the line under a name fills on hover and focus */
+.links .word .line i { transition: width var(--ts-dur-state) var(--ts-ease-emphasized); }
+.links .word:hover .line i, .links .word:focus-visible .line i { width: 100%; }
+.get .links li.secondary .word { color: var(--ts-text-muted); font-size: 0.72em; }
+.get .links li.secondary .word:hover,
+.get .links li.secondary .word:focus-visible { color: var(--ts-text); }
+.get .links li.secondary .word .ico { color: var(--ts-text-muted); transition: color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+.get .links li.secondary .word:hover .ico,
+.get .links li.secondary .word:focus-visible .ico { color: var(--ts-link); }
+.fact { display: grid; gap: var(--ts-space-4); justify-items: start; }
+.fact-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--ts-space-3); width: 100%; }
+.fact p { color: var(--ts-text-muted); font-size: 0.9375rem; line-height: 1.45; }
+.fact p span { display: block; }
+.playtog {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ts-text-muted);
+  cursor: pointer;
+  transition: color var(--ts-dur-micro) var(--ts-ease-emphasized);
+}
+.playtog:hover, .playtog:focus-visible { color: var(--ts-text); }
+.playtog .ico { width: 22px; height: 22px; }
+.playtog .ic-play { display: none; }
+.playtog[aria-pressed="true"] .ic-pause { display: none; }
+.playtog[aria-pressed="true"] .ic-play { display: block; color: var(--ts-link); }
+.playtog[hidden] { display: none; }
+.devsw { display: none; }
+
+.stage { display: grid; gap: var(--ts-space-5); align-items: start; }
+.desk, .phone { display: grid; gap: var(--ts-space-5); align-content: start; }
+.dl, .pl { margin: 0; }
+.dl .media, .pl .media { height: auto; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); }
+.pl .media { border-radius: var(--ts-radius-lg); }
+/* Hot areas over the app's own navigation in a capture: nothing is drawn until the pointer or the focus is on one */
+.hot {
+  position: absolute;
+  z-index: 5;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  border-radius: var(--ts-radius-md);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color var(--ts-dur-micro) var(--ts-ease-emphasized);
+}
+.hot:hover, .hot:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: -2px; }
+@media (min-width: 720px) {
+  .stage.duo { grid-template-columns: minmax(0, 3.55fr) minmax(0, 1fr); gap: var(--ts-space-4); }
+}
+
+/* With script: layers share one box */
+.js .stage { display: block; position: relative; }
+.js .stage .cap { display: none; }
+.js .desk, .js .phone { display: block; background: var(--ts-media-backdrop); }
+.js .dl, .js .pl { position: absolute; inset: 0; }
+.js .dl .media, .js .pl .media { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; border: 0; border-radius: 0; }
+/* Desktop capture: crossfade without a dip. The picture coming in fades in over the one going out,
+   which stays fully visible until the new one has arrived. Same length and easing as the phone push. */
+.js .dl {
+  opacity: 0;
+  visibility: hidden;
+  z-index: 1;
+  background-size: cover;
+  background-position: 50% 0;
+  transition: opacity 0s linear var(--sw), visibility 0s linear var(--sw);
+}
+.js .dl.on {
+  opacity: 1;
+  visibility: visible;
+  z-index: 2;
+  transition: opacity var(--sw) var(--ts-ease-emphasized), visibility 0s;
+}
+/* A clip that plays again fades through its own first frame (the figure's background), so the loop shows no jump */
+.js .dl video { transition: opacity var(--ts-dur-state) var(--ts-ease-emphasized); }
+.js .dl video.dip { opacity: 0; }
+/* Phone capture: the next screen pushes the current one out inside the outline (up on wide windows,
+   sideways on phones, where a swipe does the same). .rev turns the direction around. */
+.js .pl { visibility: hidden; transform: translate(var(--px, 0), var(--py, 100%)); }
+.js .pl.on {
+  visibility: visible;
+  transform: none;
+}
+/* the push itself is animated by main.js (pushScreens) so the two screens move as one strip */
+.js .pl.out {
+  visibility: visible;
+  transform: translate(calc(var(--px, 0) * -1), calc(var(--py, 100%) * -1));
+}
+.js .phone { --px: 0%; --py: 100%; }
+.js .phone.rev { --py: -100%; }
+
+/* Load motion, once, done within about 800 ms: the words step in, the desktop capture settles,
+   the phone rises from below the ground line like toast, the foot and the amber line follow. */
+@keyframes word-in { from { opacity: 0; transform: translateY(0.3em); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes settle-in { from { opacity: 0; transform: translateY(20px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes pop-up { from { transform: translateY(108%); } to { transform: none; } }
+@keyframes clip-foot { from, to { clip-path: inset(-100vh -100vw 0 -100vw); } }
+.motion.js .row, .motion.js .links li { animation: word-in var(--ts-dur-push) var(--ts-ease-emphasized) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+.motion.js .fact, .motion.js .btn.big { animation: fade-in var(--ts-dur-push) var(--ts-ease-emphasized) 240ms backwards; }
+.motion.js .mark { animation: fade-in var(--ts-dur-state) var(--ts-ease-emphasized) 440ms backwards; }
+
+/* ---------------- Wide windows (720 px and up, with script) ---------------- */
+@media (min-width: 720px) {
+  .js .rs {
+    --avail: calc(100svh - var(--head-h));
+    --gap: clamp(28px, 4vw, 96px);
+    /* The stage box is as high as the desktop capture: 72% of the window height unless the rail needs
+       the room. Box width = capture width x 1.2081 (the phone stands 4.5% of the capture's width inside
+       its right edge); 1.933 = 1.6 x 1.2081. */
+    --bw: min(calc(100svh * 0.72 * 1.933), calc(100vw - 2 * var(--g) - var(--gap) - 23.5vw));
+    --bh: calc(var(--bw) / 1.933);
+    --rw: calc(100vw - 2 * var(--g) - var(--gap) - var(--bw));
+  }
+  .js .rs-in {
+    min-height: var(--avail);
+    grid-template-columns: minmax(0, 1fr) var(--bw);
+    gap: var(--gap);
+    align-content: center;
+    align-items: start;
+    padding-top: var(--ts-space-5);
+    padding-bottom: var(--ts-space-5);
+  }
+  .js .rail {
+    container: rail / inline-size;
+    position: relative;
+    min-height: var(--bh);
+    display: flex;
+    flex-direction: column;
+  }
+  /* Word size: the rows (0.98 em each) fill the stage height less the room the part names and the rail's
+     foot need, never wider than the rail, never more than 7.4% of the window width */
+  .js .words {
+    --foot: 2.6rem;
+    --wch: 3.15;
+    font-size: max(min(2.25rem, calc(var(--rw) / var(--wch))), min(calc((var(--bh) - var(--foot)) / var(--n) / 0.98), calc(var(--rw) / var(--wch)), 7.4vw));
+  }
+  .js .has-fact .words { --foot: 10.5rem; }
+  .js .get .words { --foot: 0rem; --wch: 8.9; }
+  /* narrow rail: the two download actions share the rail's width; wide rail: see the container rule below */
+  .js .dl2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ts-space-2); width: 100%; }
+  .js .dl2 .btn { justify-content: center; min-width: 0; font-size: min(1.1875rem, calc(var(--rw) / 22)); padding: 0.6em 0.5em; gap: 0.4em; }
+  .links li { position: relative; }
+  .js .row { padding-bottom: 0.14em; }
+  .js .word {
+    width: 100%;
+    font-size: 1em;
+    line-height: 0.84;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+  }
+  .js .parts { padding-top: 0.3rem; margin-bottom: -0.04em; }
+  .js .links .word { display: flex; align-items: baseline; justify-content: space-between; gap: 0.3em; }
+  .js .fact { margin-top: auto; padding-top: var(--ts-space-4); gap: var(--ts-space-3); }
+  .js .get .links .src { right: 0.9em; bottom: 0; padding-bottom: 0.28em; align-items: flex-end; }
+  /* Get it: the names share the rest of the rail's height as ruled rows, each name on its line */
+  .js .get .words { flex: 1; display: flex; flex-direction: column; }
+  .js .get .words li { flex: 1 0 auto; display: flex; flex-direction: column; }
+  /* the spare height goes above every name alike, so each line under a row starts the next name at one distance */
+  .js .get .words li + li { padding-top: var(--ts-space-3); }
+  .js .get .words li > .word { flex: 1; height: auto; }
+  .js .get .words li:nth-child(3) > .word { margin-top: -0.065em; }   /* its smaller name sits lower in its line */
+  .js .get .get-row { flex: 1; display: flex; flex-direction: column; }
+  .js .get .get-row .word { flex: 1; }
+  .js .get .links .word { align-items: flex-end; height: 100%; padding-bottom: 0.14em; }
+  .js .get .links .word .ico { margin-bottom: 0.14em; }
+
+  .js .stage { width: var(--bw); height: var(--bh); }
+  .motion.js .stage { animation: clip-foot 900ms linear; }
+  .js .desk {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 82.77%;
+    height: 100%;
+    border: 1px solid var(--ts-outline);
+    border-radius: var(--ts-radius-md);
+    overflow: hidden;
+  }
+  .js .desk-in, .js .phone-in { position: absolute; inset: 0; }
+  /* The phone stands on the capture's ground line, 4.5% of the capture's width inside its right edge,
+     nine tenths as high. A plain ring in the page color separates the two. */
+  .js .phone {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    width: 20.95%;
+    height: 90%;
+    border: 1px solid var(--ts-outline);
+    border-radius: var(--ts-radius-lg);
+    overflow: hidden;
+    box-shadow: 0 0 0 clamp(6px, 0.55vw, 12px) var(--ts-wall), 0 18px 40px var(--ts-phone-shadow);
+  }
+  .motion.js .desk { animation: settle-in var(--ts-dur-push) var(--ts-ease-emphasized) backwards; }
+  .motion.js .phone { animation: pop-up calc(var(--ts-dur-push) + var(--ts-dur-state)) var(--ts-ease-sheet) 140ms backwards; }
+}
+/* Wide rail: the two short lines and the download action share one row at the rail's foot, same height */
+@container rail (min-width: 32rem) {
+  .js .has-fact .words { --foot: 8.6rem; }
+  .js .fact p span { display: inline; }
+  .js .dl2 { display: flex; width: auto; gap: var(--ts-space-3); }
+  .js .dl2 .btn { font-size: 1.1875rem; padding: 0.6em 1.15em 0.6em 0.95em; }
+}
+
+/* Short wide windows (a phone on its side): a smaller stage gives the rail room, and the rail is set
+   tighter, so the words stay off their rules and the downloads stay in the window */
+@media (min-width: 720px) and (max-height: 520px) {
+  .js .rs { --bw: min(calc(100svh * 0.72 * 1.933), calc(100vw - 2 * var(--g) - var(--gap) - 15.5rem)); }
+  .js .rs.has-fact .rs-in { padding-top: var(--ts-space-3); padding-bottom: var(--ts-space-3); }
+  .js .has-fact .words { font-size: 1.75rem; }
+  .js .has-fact .word { line-height: 1.1; }
+  .js .has-fact .row { padding-bottom: 0.1em; }
+  .js .has-fact .parts { padding-top: 0; }
+  .js .has-fact .part { min-height: 1.75rem; font-size: 1rem; }
+  .js .has-fact .fact { padding-top: var(--ts-space-2); gap: var(--ts-space-2); }
+  .js .has-fact .fact p { font-size: 0.8125rem; line-height: 1.35; }
+  .js .has-fact .fact p span { display: inline; }
+  .js .has-fact .btn { min-height: 44px; padding-top: 0.35em; padding-bottom: 0.35em; }
+}
+
+/* ---------------- Phones (under 720 px, with script) ----------------
+   The capture is the star: it fills the window like the app would, edge to edge, with the three
+   words in one row above it. A tap on a word or a swipe on the capture changes the screen; two icon
+   buttons under it swap the phone for the desktop plugin, which is shown at full height and panned
+   sideways by hand. */
+@media (max-width: 719px) {
+  .js .rs { --below: 4.75rem; --cap: max(240px, calc(100svh - var(--head-h) - var(--navh, 4.1rem) - var(--below))); }
+  .js .rs.has-fact { --below: 15.25rem; }   /* starting value; main.js replaces it with the measured words row + foot */
+  .js .rs-in { display: flex; flex-direction: column; gap: 0; padding: 0 var(--g) var(--ts-space-5); }
+  .js .rail { display: contents; }
+  .js .words {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0 12px;
+    padding-bottom: 2.75rem;
+    font-size: max(1.25rem, min(2.75rem, calc((100vw - 2 * var(--g) - (var(--n) - 1) * 12px) / var(--sum) / 1.04)));
+  }
+  .js .row { position: static; }
+  .js .row .line { display: none; }
+  .js .word { font-size: 1em; line-height: 1.05; min-height: 48px; padding: 12px 0 8px; }
+  .js .parts { position: absolute; left: 0; bottom: 0; height: 2.75rem; align-items: center; gap: 0 1.5rem; }
+  .js .part { min-height: 2.75rem; font-size: 1.0625rem; }
+  .js .stage { display: contents; }
+  .js .phone, .js .desk { order: 2; }
+  .js .fact {
+    order: 3;
+    padding-top: var(--ts-space-4);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--ts-space-4) var(--ts-space-3);
+    justify-items: stretch;
+    align-items: center;
+  }
+  .js .fact .dl2 { grid-row: 1; grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: var(--ts-space-2); }
+  .js .fact .btn { justify-content: center; min-height: 52px; min-width: 0; font-size: min(1rem, 4.2vw); padding: 0.5em 0.3em; gap: 0.35em; }
+  .js .fact .btn .more { display: none; }   /* "Android" and "Desktop": both fit beside the device switch */
+  .js .fact .fact-meta { grid-column: 1 / -1; }
+  .js .devsw { grid-row: 1; grid-column: 1; display: flex; }
+  .devsw button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--ts-text-muted);
+    color: var(--dim);
+    transition: color var(--ts-dur-micro) var(--ts-ease-emphasized);
+  }
+  .devsw button .ico { width: 28px; height: 28px; }
+  .devsw button[aria-pressed="true"] { color: var(--ts-text); }
+  .devsw button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 2px;
+    height: 3px;
+    background: var(--ts-accent);
+  }
+  .js .phone, .js .desk {
+    position: relative;
+    margin: 0 calc(var(--g) * -1);
+    height: var(--cap);
+    border-top: 1px solid var(--ts-outline);
+    border-bottom: 1px solid var(--ts-outline);
+  }
+  .js .rs:not([data-device="desk"]) .desk { display: none; }
+  .js .rs[data-device="desk"] .phone { display: none; }
+  .js .phone { overflow: hidden; --px: 100%; --py: 0%; touch-action: pan-y; }
+  .js .phone.rev { --px: -100%; --py: 0%; }
+  .js .phone-in { position: absolute; inset: 0; }
+  .js .phone .hot { display: none; }   /* the app's bottom bar is below the visible part of the capture */
+  .js .desk { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .js .desk::-webkit-scrollbar { display: none; }
+  .js .desk-in { position: relative; height: 100%; aspect-ratio: 16 / 10; }
+  .motion.js .phone-in { animation: pop-up calc(var(--ts-dur-push) + var(--ts-dur-state)) var(--ts-ease-sheet) 100ms backwards; }
+  /* here the part names hang from the word list, not from their row, so the row itself must not move:
+     the word steps in, the part names fade in */
+  .motion.js .row { animation: none; }
+  .motion.js .row .word { animation: word-in var(--ts-dur-push) var(--ts-ease-emphasized) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  .motion.js .parts { animation: fade-in var(--ts-dur-push) var(--ts-ease-emphasized) 200ms backwards; }
+
+  /* Get it on a phone: the download action, then the names as a list */
+  .js .get .words { order: 1; display: block; font-size: 1.75rem; padding: var(--ts-space-2) 0 var(--ts-space-4); }
+  .js .get .word { display: flex; align-items: center; justify-content: space-between; min-height: 60px; }
+  .js .get .words li:nth-child(3) .word { min-height: 50px; }   /* smaller name: the same gap under the line above it */
+  .js .get .word .ico { width: 0.85em; height: 0.85em; }
+  .links .src { right: 1.5em; top: 0; bottom: 0; align-items: center; padding: 0; }
+  .links .src .ico { width: 0.85em; height: 0.85em; }
+  .js .rs.get { --below: 22rem; }
+  .foot .links a { min-height: 44px; }
+}
+/* Get it: what each download needs, one short line under its name */
+.get .req { margin: 0; padding: var(--ts-space-2) 0 var(--ts-space-3); color: var(--ts-text-muted); font-size: 0.9375rem; line-height: 1.4; }
+.get-row { position: relative; }
+
+/* Without script the Get it names are still a list of links */
+html:not(.js) .links li { font-size: 1.5rem; }
+html:not(.js) .links .word { padding: var(--ts-space-3) 0; display: flex; justify-content: space-between; align-items: center; color: var(--ts-link); }
+html:not(.js) .links .src { right: 1.2em; top: 0; bottom: 0; align-items: center; padding: 0; }
+
+/* Home, below the demo: the description as running text. It hangs from one rule on the rail's left edge,
+   at a lead size and a measure of about 70 characters; the stage's side stays open. The second paragraph
+   is quieter. A film section can sit between the demo and this block without changing either. */
+.about { padding-top: clamp(32px, 4vw, 72px); padding-bottom: clamp(56px, 7vw, 120px); }
+.about-in {
+  border-top: 1px solid var(--ts-outline);
+  padding-top: clamp(32px, 4vw, 64px);
+  display: grid;
+  gap: clamp(32px, 4vw, 56px);
+}
+.about-lead {
+  font-weight: 600;
+  font-size: clamp(1.5rem, 1.05rem + 1.8vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  max-width: 24em;
+  margin: 0;
+  text-wrap: balance;
+  color: var(--ts-text);
+}
+.about-grid {
+  display: grid;
+  gap: clamp(28px, 3.5vw, 48px) clamp(32px, 5vw, 88px);
+}
+@media (min-width: 720px) {
+  .about-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.about-item {
+  border-top: 1px solid var(--ts-outline);
+  padding-top: var(--ts-space-4);
+  display: grid;
+  gap: var(--ts-space-2);
+  align-content: start;
+}
+.about-item h2 {
+  font-size: clamp(1.1875rem, 1rem + 0.5vw, 1.5rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ts-text);
+}
+.about-item p {
+  max-width: 34em;
+  margin: 0;
+  font-size: clamp(1rem, 0.92rem + 0.35vw, 1.1875rem);
+  line-height: 1.55;
+  color: var(--ts-text-muted);
+  text-wrap: pretty;
+}
+.about a { color: var(--ts-text); }
+.about a:hover { color: var(--ts-link); }
+
+/* Credits */
+.credits { padding-top: var(--ts-space-5); padding-bottom: 72px; }
+.credits section {
+  display: grid;
+  gap: var(--ts-space-3) clamp(28px, 4vw, 96px);
+  padding: var(--ts-space-5) 0 32px;
+  border-bottom: 1px solid var(--ts-outline);
+}
+.credits h2 { font-size: clamp(1.5rem, 1rem + 1.6vw, 3rem); letter-spacing: -0.03em; }
+.credits ul { margin: 0; padding: 0; list-style: none; columns: 18em; column-gap: 48px; }
+.credits li { break-inside: avoid; padding: 6px 0; }
+@media (min-width: 900px) {
+  .credits section { grid-template-columns: minmax(0, 23.5vw) minmax(0, 1fr); }
+}
+
+/* Footer */
+.foot {
+  border-top: 1px solid var(--ts-outline);
+  padding-top: 40px;
+  padding-bottom: 48px;
+  color: var(--ts-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  display: grid;
+  gap: var(--ts-space-3);
+}
+.foot .links { display: flex; flex-wrap: wrap; gap: var(--ts-space-2) var(--ts-space-5); font-size: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}
