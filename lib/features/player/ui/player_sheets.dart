@@ -138,7 +138,7 @@ class _OptionRow extends StatelessWidget {
       color: onTap == null
           ? p.textMuted
           : selected
-          ? p.action
+          ? p.accentText
           : p.textPrimary,
       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
     );

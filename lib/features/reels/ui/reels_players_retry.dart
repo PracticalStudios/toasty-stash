@@ -26,6 +26,38 @@ extension _ReelsRetry on ReelsPlayers {
     });
   }
 
+  /// Opens the original of [slot]'s failed reel again at its position (a
+  /// quiet retry, or a swipe back to it); playing when it is the settled
+  /// reel. No-op when the slot holds no player or no longer failed.
+  Future<void> _reopen(int slot, String sceneId) async {
+    if (slot < 0 || _disposed) return;
+    final PlayerService? svc = _slots[slot];
+    if (svc == null || !_holding[slot]) return;
+    final Result<SceneDetail?> r;
+    try {
+      r = await loadScene(sceneId).timeout(ReelsPoolPolicy.sceneLoadTimeout);
+    } on TimeoutException {
+      return;
+    }
+    final SceneDetail? detail = r.valueOrNull;
+    if (_disposed || detail == null || !identical(_slots[slot], svc)) return;
+    final PlayableScene scene = playableSceneFromDetail(detail);
+    final PlaybackSource? first = ReelsPlayers._source(scene);
+    final PlayerSnapshot before = svc.state.value;
+    if (first == null || before.status != PlayerStatus.failed) return;
+    // A later prepare for the same scene is a no-op again.
+    _openFor[slot] = sceneId;
+    _openFuture[slot] = Future<bool>.value(true);
+    await svc.open(
+      PlayerOpenRequest(
+        scene: scene,
+        first: first,
+        startAt: before.position,
+        autoPlay: _isCurrent(slot) && !_held,
+      ),
+    );
+  }
+
   void _endRetry(int slot) {
     _retry[slot]?.cancel();
     _retry[slot] = null;

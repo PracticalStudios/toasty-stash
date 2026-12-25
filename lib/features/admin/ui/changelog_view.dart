@@ -29,6 +29,19 @@ class AppRelease {
 /// This app's own release notes, newest first. Add a release at the top
 /// when a version ships; note text lives in `app_en.arb`.
 final List<AppRelease> appReleases = <AppRelease>[
+  AppRelease('1.1.0', <String Function(AppLocalizations)>[
+    (AppLocalizations l) => l.adminChangelog110PlayAll,
+    (AppLocalizations l) => l.adminChangelog110Slideshow,
+    (AppLocalizations l) => l.adminChangelog110ReelsControls,
+    (AppLocalizations l) => l.adminChangelog110ReelsReload,
+    (AppLocalizations l) => l.adminChangelog110Background,
+    (AppLocalizations l) => l.adminChangelog110HomeChips,
+    (AppLocalizations l) => l.adminChangelog110Stash032,
+  ]),
+  AppRelease('1.0.1', <String Function(AppLocalizations)>[
+    (AppLocalizations l) => l.adminChangelog101Servers,
+    (AppLocalizations l) => l.adminChangelog101OlderServers,
+  ]),
   AppRelease('1.0.0', <String Function(AppLocalizations)>[
     (AppLocalizations l) => l.adminChangelog100Connect,
     (AppLocalizations l) => l.adminChangelog100Home,
@@ -37,6 +50,7 @@ final List<AppRelease> appReleases = <AppRelease>[
     (AppLocalizations l) => l.adminChangelog100Gallery,
     (AppLocalizations l) => l.adminChangelog100Feed,
     (AppLocalizations l) => l.adminChangelog100Edit,
+    (AppLocalizations l) => l.adminChangelog100Create,
     (AppLocalizations l) => l.adminChangelog100Settings,
     (AppLocalizations l) => l.adminChangelog100Offline,
   ]),

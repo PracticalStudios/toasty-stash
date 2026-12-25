@@ -210,7 +210,7 @@ class ReelsSavedRow extends StatelessWidget {
                               Text(
                                 l.reelsSavedActive,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: accent,
+                                  color: StashPalette.of(context).accentText,
                                 ),
                               ),
                           ],

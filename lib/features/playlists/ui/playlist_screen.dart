@@ -478,7 +478,11 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       child: Center(child: StashSpinner()),
                     ),
                     builder: (BuildContext context) =>
-                        s.failure != null && s.items.isEmpty
+                        s.failure != null &&
+                            s.items.isEmpty &&
+                            isAuthRecoveryFailure(s.failure!)
+                        ? AuthRecoveryBlock(failure: s.failure!)
+                        : s.failure != null && s.items.isEmpty
                         ? StateBlock(
                             kind: StateBlockKind.error,
                             title: l.playlistLoadFailed,

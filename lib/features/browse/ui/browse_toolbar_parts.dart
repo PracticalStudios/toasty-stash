@@ -72,6 +72,19 @@ class _KindPickerText {
                 _textWidth(context, separator, countStyle(context)) +
                 countTextWidth(context));
 
+  /// Width with the count on a line under the name.
+  double stackedWidth(BuildContext context) {
+    final String? c = count;
+    if (c == null) return naturalWidth(context);
+    return chrome -
+        StashTokens.iconSm +
+        math.max(
+          titleTextWidth(context),
+          _textWidth(context, c, stackedCountStyle(context)) +
+              StashTokens.iconSm,
+        );
+  }
+
   /// How the picker shows its words in [maxWidth]; see [_KindPicker].
   _PickerLayout layoutFor(BuildContext context, double maxWidth) {
     if (count == null) return _PickerLayout.titleOnly;
@@ -103,7 +116,15 @@ class _KindPicker extends StatelessWidget {
     required this.kind,
     required this.text,
     required this.onKind,
+    this.stack = false,
+    this.trim = false,
   });
+
+  /// The count goes under the name though it would fit beside it here.
+  final bool stack;
+
+  /// No end padding.
+  final bool trim;
   final BrowseKind kind;
   final _KindPickerText text;
   final ValueChanged<BrowseKind> onKind;
@@ -131,7 +152,9 @@ class _KindPicker extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (BuildContext context, BoxConstraints c) {
-            final _PickerLayout layout = text.layoutFor(context, c.maxWidth);
+            final _PickerLayout layout = stack && countText != null
+                ? _PickerLayout.stacked
+                : text.layoutFor(context, c.maxWidth);
             final Widget title = Text(
               text.title,
               key: const ValueKey<String>('browse-kind-name'),
@@ -151,7 +174,7 @@ class _KindPicker extends StatelessWidget {
             );
             const Key countKey = ValueKey<String>('browse-count');
             return Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 4, 4),
+              padding: EdgeInsetsDirectional.fromSTEB(8, 4, trim ? 0 : 4, 4),
               child: switch (layout) {
                 _PickerLayout.inline => Row(
                   mainAxisSize: MainAxisSize.min,

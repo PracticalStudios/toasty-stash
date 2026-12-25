@@ -348,6 +348,7 @@ abstract final class CriterionRegistry {
     'last_played_at': _d,
     'o_counter': _d,
     'date': _d,
+    'production_date': _d,
     'created_at': _d,
     'updated_at': _d,
     'birthdate': _d,
@@ -407,6 +408,10 @@ abstract final class CriterionRegistry {
         FilterEntity.gallery: {'image_count': _m},
         FilterEntity.tag: {'parent_count': _p, 'child_count': _p},
       };
+
+  /// Fields added by releases after the pinned schema. A server without one
+  /// is not offered it, and the schema compat link never sends it there.
+  static const Set<String> newerFields = {'production_date'};
 
   /// Every field of every filter input, copied from the pinned schema as
   /// `name:Type`. A trailing `@` marks `@deprecated` fields.
@@ -525,6 +530,8 @@ abstract final class CriterionRegistry {
       'play_duration:IntCriterionInput',
       'last_played_at:TimestampCriterionInput',
       'date:DateCriterionInput',
+      // Stash 0.32 (newer than the pinned schema; see [newerFields]).
+      'production_date:DateCriterionInput',
       'created_at:TimestampCriterionInput',
       'updated_at:TimestampCriterionInput',
       'galleries_filter:GalleryFilterType',

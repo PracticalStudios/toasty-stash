@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,7 +35,15 @@ class BrowseHeaderAction {
     required this.onPressed,
     this.selected,
     this.selectedIcon,
+    this.glyphSize,
+    this.loading = false,
   });
+
+  /// The inline button's icon size when not the button's own.
+  final double? glyphSize;
+
+  /// The inline button shows a spinner and takes no taps.
+  final bool loading;
 
   final String id;
   final IconData icon;
@@ -70,7 +80,15 @@ class BrowseHeaderPlan {
     this.twoRows = false,
     this.reshuffleInline = true,
     this.searchInControls = true,
+    this.stackPicker = false,
+    this.trimEnd = false,
   });
+
+  /// One row: the count goes under the name ([keepActions]).
+  final bool stackPicker;
+
+  /// One row: the picker's and the row's 4 dp of end padding go.
+  final bool trimEnd;
 
   final bool actionsInline;
   final bool sortLabel;
@@ -93,6 +111,64 @@ class BrowseHeaderPlan {
   /// so Tags, which have no view, show as many; Q2 A dropped the
   /// saved-filters button).
   static const int fixedControls = 3;
+
+  /// A phone header whose [actions] never go into "More" (D264 A). One row
+  /// while it fits, giving up in turn: the gaps; the count beside the name
+  /// (it goes under it); the 4 dp of end padding; then Reshuffle (into
+  /// "More"). Else two rows with the actions in row 2. [width] is the
+  /// header's room inside the safe area, [picker] the picker's width with
+  /// the count beside the name, [stackedPicker] with it under the name.
+  static BrowseHeaderPlan keepActions({
+    required double width,
+    required double lead,
+    required double picker,
+    required double stackedPicker,
+    required int actions,
+    bool reshuffle = false,
+  }) {
+    final int base = fixedControls + 1 + actions; // + search
+    const double g = BrowseHeaderBar.controlGap;
+    for (final bool shuffleIn
+        in reshuffle ? <bool>[true, false] : <bool>[false]) {
+      final int icons = base + (shuffleIn ? 1 : 0);
+      for (final (bool stack, double gap, bool trim)
+          in <(bool, double, bool)>[
+            (false, g, false),
+            (false, 0, false),
+            (true, g, false),
+            (true, 0, false),
+            (true, 0, true),
+          ]) {
+        final double need =
+            lead +
+            (stack ? stackedPicker - (trim ? 4 : 0) : picker) +
+            icons * (target + gap);
+        final double room =
+            width -
+            BrowseHeaderBar.rowPadding.horizontal -
+            (trim ? 0 : BrowseHeaderBar.endPadding);
+        if (need <= room) {
+          return BrowseHeaderPlan(
+            actionsInline: true,
+            sortLabel: false,
+            gap: gap,
+            reshuffleInline: shuffleIn || !reshuffle,
+            stackPicker: stack,
+            trimEnd: trim,
+          );
+        }
+      }
+    }
+    final double room = width - BrowseHeaderBar.controlsPadding.horizontal;
+    return BrowseHeaderPlan(
+      twoRows: true,
+      actionsInline: true,
+      sortLabel: false,
+      gap: 0,
+      reshuffleInline: !reshuffle || (base + 1) * target <= room,
+      searchInControls: base * target <= room,
+    );
+  }
 
   /// The plan for a header [width] wide (its one row's room). [lead] is
   /// the back button (0 when absent), [search] the search control, [picker]
@@ -502,8 +578,13 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
           .push(SearchRoutes.location(SearchOrigin.browse, q: q)),
     );
 
-    Widget picker() =>
-        _KindPicker(kind: kind, text: pickerText, onKind: widget.onKind);
+    Widget picker([BrowseHeaderPlan? oneRow]) => _KindPicker(
+      kind: kind,
+      text: pickerText,
+      onKind: widget.onKind,
+      stack: oneRow?.stackPicker ?? false,
+      trim: oneRow?.trimEnd ?? false,
+    );
 
     // The controls after search, in the D80.2 mockup's order.
     List<Widget> controls(BrowseHeaderPlan plan) => <Widget>[
@@ -548,6 +629,8 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
             icon: a.icon,
             selectedIcon: a.selectedIcon,
             semanticLabel: a.label,
+            glyphSize: a.glyphSize,
+            loading: a.loading,
             selected: a.selected,
             onPressed: a.onPressed,
           ),
@@ -577,7 +660,7 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
                 child: BackButton(key: ValueKey<String>('browse-back')),
               )
             : null;
-        final BrowseHeaderPlan plan = BrowseHeaderPlan.fit(
+        BrowseHeaderPlan plan = BrowseHeaderPlan.fit(
           width:
               inner -
               BrowseHeaderBar.rowPadding.horizontal -
@@ -594,6 +677,19 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
           actions: widget.actions.length,
           reshuffle: randomSort,
         );
+        // D264 A: on a phone the actions ("Play all") stay in the bar.
+        if (!widget.inlineSearch &&
+            widget.actions.isNotEmpty &&
+            (plan.twoRows || !plan.actionsInline)) {
+          plan = BrowseHeaderPlan.keepActions(
+            width: inner,
+            lead: back == null ? 0 : t,
+            picker: pickerText.naturalWidth(context),
+            stackedPicker: pickerText.stackedWidth(context),
+            actions: widget.actions.length,
+            reshuffle: randomSort,
+          );
+        }
         final bool two = plan.twoRows;
         _inlineNow = widget.inlineSearch && !two;
 
@@ -617,7 +713,7 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
           row1 = Row(
             children: <Widget>[
               ?back,
-              picker(),
+              picker(plan),
               const SizedBox(width: BrowseHeaderBar.controlGap),
               Expanded(child: searchField()),
               const SizedBox(width: BrowseHeaderBar.endPadding),
@@ -627,7 +723,7 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
           row1 = Row(
             children: <Widget>[
               ?back,
-              Flexible(child: picker()),
+              Flexible(child: picker(plan)),
               for (final Widget control in <Widget>[
                 if (_inlineNow)
                   SizedBox(
@@ -638,7 +734,7 @@ class _BrowseHeaderBarState extends ConsumerState<BrowseHeaderBar> {
                   searchButton,
                 ...controls(plan),
               ]) ...<Widget>[SizedBox(width: plan.gap), control],
-              const SizedBox(width: BrowseHeaderBar.endPadding),
+              SizedBox(width: plan.trimEnd ? 0 : BrowseHeaderBar.endPadding),
             ],
           );
         }

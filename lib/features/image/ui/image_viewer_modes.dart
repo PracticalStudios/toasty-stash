@@ -1,5 +1,9 @@
 part of 'image_viewer_screen.dart';
 
+/// How long a single-to-grid move waits for its picture's first paint
+/// before landing without a move (blip fix round 2).
+const Duration _viewerHoldCap = Duration(milliseconds: 400);
+
 /// D99: the viewer's two modes, grid ⇄ single (the Feed's theater and the
 /// image viewer made one).
 ///
@@ -128,6 +132,9 @@ extension _ImageViewerModes on _ImageViewerScreenState {
         groundTo: f.groundTo,
         toSingle: false,
         turnsFrom: f.turnsFrom,
+        // The picture the move had stays (a stand-in is the flight's only
+        // picture until its thumbnail lands).
+        standIn: f.standIn,
       );
     });
   }
@@ -282,16 +289,46 @@ extension _ImageViewerModes on _ImageViewerScreenState {
     _zoom
       ..clearPull()
       ..reset(animate: false);
-    _preloader.clear();
+    // Decided before the preloader lets go: a full clear() evicts the
+    // current photo's decode, which is what a warm flight paints on its first
+    // frame. A warm move keeps everything until it lands ([_flightLanded]
+    // clears); a not-warm tap drops all but the photo's own decodes.
+    // The flight's own decode box: a quarter-turned photo's page (and so its
+    // flight) decodes at the flipped window (blip round 10).
+    final Size box = turns.isOdd ? window.flipped : window;
+    final bool warm = card != null && _decodedForFlight(card, box);
+    // Not warm: the rest goes now (the grid's cells want the bandwidth), but
+    // the photo's own thumbnail and full decodes stay: the flight paints the
+    // thumbnail, and the held single still owns the full (blip round 7).
+    if (card != null && !warm) {
+      _preloader.clearExceptCurrent(
+        card: card,
+        // Kept by source at any box (blip round 13): a window change at
+        // rest leaves the preloader's keys at the old window.
+        loader: ref.read(sessionImageLoaderProvider),
+      );
+    } else if (!warm) {
+      _preloader.clear();
+    }
     // The menu goes away with the photo: collapse the delay row first so
     // a moved value is saved (this bypasses _setOverlay, which would do
     // it).
     _delayRow.collapse();
     // Still on screen under the page (a quick way back): the move keeps it.
     final ImageProvider<Object>? standIn = _standIn;
+    // Read after the clear: only a decode that survived it is a picture the
+    // flight will find (blip round 12).
+    final bool pictured =
+        warm ||
+        (card != null &&
+            flightPhotoPainted(ref.read(sessionImageLoaderProvider), card));
+    final bool hold =
+        !pull.active && standIn == null && !warm && (turns == 0 || !pictured);
     _rebuildWith(() {
       _overlay.value = false;
-      _turns.value = 0;
+      // A turned photo whose flight has no painted picture stays turned
+      // under the hold; the hold's end resets the turns.
+      if (!(hold && turns != 0)) _turns.value = 0;
       _gridPage.value = index ~/ _gridSize();
       _dropStandIn();
       _grid.value = true;
@@ -321,6 +358,12 @@ extension _ImageViewerModes on _ImageViewerScreenState {
         standIn: standIn,
       ),
       duration,
+      // Not a pulled photo (the single view under it is not what it would
+      // still show). A stand-in up means the flight already has a picture to
+      // draw, and so does a photo already decoded at the flight's size: both
+      // start the move at the tap. A turned photo is held (with its turns)
+      // only when no decode of it has painted at all (blip round 10).
+      hold: hold,
     );
   }
 
@@ -351,16 +394,77 @@ extension _ImageViewerModes on _ImageViewerScreenState {
 
   // ---------------------------------------------------------- the move
 
-  void _startFlight(ViewerFlight f, Duration duration) {
+  void _startFlight(ViewerFlight f, Duration duration, {bool hold = false}) {
     if (StashMotion.reduced(context) || duration <= Duration.zero) {
-      _rebuildWith(() => _flight = null);
+      _rebuildWith(() {
+        _flight = null;
+        _flightPainted = true;
+        _turns.value = 0;
+      });
       _flightLanded(f);
       return;
     }
-    _rebuildWith(() => _flight = f);
-    _flightCtl
-      ..duration = duration
-      ..forward(from: 0);
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _rebuildWith(() {
+      _flight = f;
+      _flightPainted = !hold;
+    });
+    _flightCtl.duration = duration;
+    if (!hold) {
+      _flightCtl.forward(from: 0);
+      return;
+    }
+    // Blip fix round 2: the move waits (the controller stays at 0, the
+    // single view stays drawn) until the flight's picture has painted
+    // ([_flightPaintedNow]), so no frame is photo-less and the photo never
+    // pops in part-way. A picture that never comes lands without a move
+    // after [_viewerHoldCap], on the grid whose landing cell has been
+    // loading since the tap.
+    _flightCtl.value = 0;
+    _holdTimer = Timer(_viewerHoldCap, _cutHold);
+  }
+
+  /// Ends a move toward the grid without finishing it: the grid, at once,
+  /// as its landing leaves it. By state, not by the flight object, so a
+  /// re-aimed flight ([_reaimFlight]) is ended too: a held flight always
+  /// ends within [_viewerHoldCap]. Also back, and a window change, during
+  /// the hold or during the move itself (blip round 19): the controller
+  /// stops where it is and the landing runs, so a back press is never
+  /// swallowed and the photo never lands on rects of the old window.
+  void _cutHold() {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    final ViewerFlight? f = _flight;
+    if (!mounted || f == null || f.toSingle || _pinchHero) return;
+    _flightCtl.stop();
+    _rebuildWith(() {
+      _flight = null;
+      _flightPainted = true;
+      _turns.value = 0;
+    });
+    _flightLanded(f);
+  }
+
+  /// Whether the flight's full photo ([ViewerFlightLayer] draws this same
+  /// decode) is already decoded, so it paints on the flight's first frame.
+  bool _decodedForFlight(ImageCard card, Size window) => flightPhotoDecoded(
+    ref.read(sessionImageLoaderProvider),
+    card,
+    window,
+    MediaQuery.devicePixelRatioOf(context),
+  );
+
+  /// The flight's first picture painted: the held move starts now.
+  void _flightPaintedNow() {
+    if (!mounted || _flightPainted) return;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    _rebuildWith(() {
+      _flightPainted = true;
+      _turns.value = 0;
+    });
+    _flightCtl.forward(from: 0);
   }
 
   /// D99 r1 P3-3: back while a photo is still growing out of its cell
@@ -389,6 +493,12 @@ extension _ImageViewerModes on _ImageViewerScreenState {
       _focus.requestFocus();
     } else {
       _slideshow.stop();
+      // After the landing frame: the landing cell finds the photo's decode
+      // (its stand) while it paints its own. Still on the grid, else a
+      // photo opened meanwhile has its own preload.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _grid.value && _flight == null) _preloader.clear();
+      });
     }
     _rebuild();
   }

@@ -96,7 +96,7 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
         // Updating a widget happens during build. Refresh changes providers,
         // so start it after the frame instead of modifying them mid-build.
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) unawaited(_refresh());
+          if (mounted) unawaited(_refresh(dropPrefetched: false));
         });
       }
     }
@@ -149,7 +149,9 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
     });
   }
 
-  Future<void> _refresh() async {
+  /// [dropPrefetched] false: a re-tap on For you at its top refreshes this
+  /// list only; the other chips' prefetched pages and the round's cap stay.
+  Future<void> _refresh({bool dropPrefetched = true}) async {
     StashHaptics.light();
     final AppLocalizations l = AppLocalizations.of(context);
     // D85.5: the placeholders of the old list go with it.
@@ -171,6 +173,10 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
         ref.read(libraryCountsProvider.notifier).refresh(dropCounts: false),
       );
     }
+    // The prefetched shelf pages are older than this pull: dropped and read
+    // again one at a time by the prefetcher, after the user's own reads. (Not
+    // on the re-tap of For you: that one refreshes For you only.)
+    if (dropPrefetched) homeDropPrefetched(ref);
     final Failure? f = await _list.refresh();
     // D57.7-8: an unreachable server keeps what is shown, quietly, and a
     // load that was dropped instead of answered (the session closed, a
@@ -427,7 +433,11 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
     final Widget content = spec == null
         ? refreshable
         : PositionCounter(
-            total: s.phase == HomeListPhase.ready ? s.total : null,
+            total: s.phase == HomeListPhase.ready &&
+                    !s.shownForYou &&
+                    s.query?.sort.key != forYouSortKey
+                ? s.total
+                : null,
             sliverKey: _items,
             child: refreshable,
           );
@@ -461,11 +471,15 @@ class _HomeChipListState extends ConsumerState<HomeChipList> {
     final Key key = ValueKey<String>(
       'home-card-${widget.chipId}-${item.kind.segment}-${item.id}',
     );
+    // A row sorted by For you has no server order to play on from a card
+    // (total 0: no play queue of the row's server list, which would start
+    // at the wrong scene).
+    final bool forYou = s.shownForYou || s.query?.sort.key == forYouSortKey;
     final ItemInList card = ItemInList(
       item: item,
       query: s.query ?? spec.query,
       index: i,
-      total: s.total ?? s.length,
+      total: forYou ? 0 : s.total ?? s.length,
     );
     if (width != null) {
       return RecentRowCard(key: key, card: card, width: width);

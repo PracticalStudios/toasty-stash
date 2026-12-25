@@ -22,6 +22,7 @@ class ReelsPrefs {
     this.loop = true,
     this.autoAdvance = true,
     this.fillScreen = false,
+    this.hideControls = true,
     this.filterName,
     this.filterId,
     this.filterCriteriaJson,
@@ -41,6 +42,9 @@ class ReelsPrefs {
   /// between the status bar and the bottom bar with even margins (off,
   /// the default).
   static const String keyFillScreen = 'reels_fill_screen';
+
+  /// D263: the controls leave while a reel is watched (on, the default).
+  static const String keyHideControls = 'reels_hide_controls';
   static const String keyFilterName = 'reels_filter_name';
 
   /// Saved-filter id of the current filter (D17; null when the filter did
@@ -94,6 +98,9 @@ class ReelsPrefs {
   /// D90 2a: true = edge to edge, false = fitted with even margins.
   final bool fillScreen;
 
+  /// D263: the controls leave after a few seconds of watching.
+  final bool hideControls;
+
   /// Null when nothing (or a null name) was stored.
   final String? filterName;
   final String? filterId;
@@ -137,6 +144,7 @@ class ReelsPrefs {
     final loop = stored[keyLoop];
     final auto = stored[keyAutoAdvance];
     final fill = stored[keyFillScreen];
+    final hide = stored[keyHideControls];
     final name = stored[keyFilterName];
     final id = stored[keyFilterId];
     final criteria = stored[keyFilterCriteria];
@@ -158,6 +166,7 @@ class ReelsPrefs {
       loop: loop is bool ? loop : true,
       autoAdvance: auto is bool ? auto : true,
       fillScreen: fill is bool && fill,
+      hideControls: hide is bool ? hide : true,
       filterName: name is String ? name : null,
       filterId: id is String ? id : null,
       filterCriteriaJson: criteria is String ? criteria : null,
@@ -188,6 +197,7 @@ class ReelsPrefs {
     bool? loop,
     bool? autoAdvance,
     bool? fillScreen,
+    bool? hideControls,
     Object? filterName = _unset,
     Object? filterId = _unset,
     Object? filterCriteriaJson = _unset,
@@ -199,6 +209,7 @@ class ReelsPrefs {
     loop: loop ?? this.loop,
     autoAdvance: autoAdvance ?? this.autoAdvance,
     fillScreen: fillScreen ?? this.fillScreen,
+    hideControls: hideControls ?? this.hideControls,
     filterName: identical(filterName, _unset)
         ? this.filterName
         : filterName as String?,
@@ -222,6 +233,7 @@ class ReelsPrefs {
     keyLoop: loop,
     keyAutoAdvance: autoAdvance,
     keyFillScreen: fillScreen,
+    keyHideControls: hideControls,
     keyFilterName: filterName,
     keyFilterId: filterId,
     keyFilterCriteria: filterCriteriaJson,
@@ -244,6 +256,7 @@ class ReelsPrefs {
       other.loop == loop &&
       other.autoAdvance == autoAdvance &&
       other.fillScreen == fillScreen &&
+      other.hideControls == hideControls &&
       other.filterName == filterName &&
       other.filterId == filterId &&
       other.filterCriteriaJson == filterCriteriaJson &&
@@ -257,6 +270,7 @@ class ReelsPrefs {
     loop,
     autoAdvance,
     fillScreen,
+    hideControls,
     filterName,
     filterId,
     filterCriteriaJson,
@@ -268,6 +282,7 @@ class ReelsPrefs {
   @override
   String toString() =>
       'ReelsPrefs($sort, loop=$loop, auto=$autoAdvance, fill=$fillScreen, '
+      'hide=$hideControls, '
       'filter=$filterName, '
       'id=$filterId, criteria=$filterCriteriaJson, picks=$picks, '
       'volume=$volume, '

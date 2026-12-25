@@ -10,6 +10,7 @@ import '../../../app/session/session_providers.dart';
 import '../../../core/result.dart';
 import '../../../data/connection/stash_server.dart';
 import '../../../data/repos/entities/entity_repositories.dart';
+import '../../connection/auth_recovery.dart' show isAuthRecoveryFailure;
 import '../../feed/domain/feed_items.dart';
 import '../../foryou/engine/foryou_engine.dart';
 import '../../foryou/state/foryou_service.dart';
@@ -70,6 +71,16 @@ final Provider<ReelsRuntime> reelsRuntimeProvider = Provider<ReelsRuntime>((
         reelsForYouPage(ref.read(forYouServiceProvider), req),
     prefetch: () => _sessionRelay(ref),
   );
+  // Kept across sessions of a server, so a rejected sign-in is read again
+  // when the next session opens (a new sign-in). Nothing else reloads.
+  ref.listen<ReelsSource?>(reelsSourceProvider, (_, ReelsSource? next) {
+    // While the next session opens, the source is still the old one's.
+    if (next == null || ref.read(serverSessionProvider).isLoading) return;
+    final Failure? failed = runtime.loadFailure;
+    if (failed != null && isAuthRecoveryFailure(failed)) {
+      unawaited(runtime.retry());
+    }
+  });
   // The runtime's dispose leaves the screen (watch tracker, players). That
   // reaches providers again (the activity sender reads its writer, settings
   // and policy), which Riverpod forbids inside a life-cycle: run it right

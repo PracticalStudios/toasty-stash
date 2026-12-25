@@ -6,6 +6,7 @@ import '../../browse/domain/sort.dart';
 import '../../common/detail/detail_loading.dart'
     show DetailChange, DetailChangeNotSaved, DetailChangeSaved;
 import '../data/image_list_ref.dart';
+import '../../scene/data/scene_detail_source.dart' show settleAddedO;
 import '../data/image_source.dart';
 import 'image_paged_list.dart';
 
@@ -239,13 +240,46 @@ class ImageViewerController extends ChangeNotifier {
       OCountChange.decrement => previous > 0 ? previous - 1 : 0,
       OCountChange.reset => 0,
     };
-    return _optimistic<int>(
+    final Future<DetailChange<int>> written = _optimistic<int>(
       id: id,
       previous: previous,
       next: next,
       apply: (ImageCard c, int v) => c.copyWith(oCounter: v),
       write: () => _source.changeO(id, change),
     );
+    return change == OCountChange.increment
+        ? _settleO(written, id)
+        : written;
+  }
+
+  /// A +1 that timed out is read back ([settleAddedO]).
+  Future<DetailChange<int>> _settleO(
+    Future<DetailChange<int>> written,
+    String id,
+  ) async {
+    final DetailChange<int> r = await written;
+    if (r case DetailChangeNotSaved<int>(
+      :final Failure failure,
+      :final int previous,
+    ) when !_disposed) {
+      void show(int value) {
+        final ImageCard? now = _card(id);
+        if (!_disposed && now != null) _apply(now.copyWith(oCounter: value));
+      }
+
+      final Result<int> settled = await settleAddedO(
+        Err<int>(failure),
+        before: previous,
+        read: () async =>
+            (await _source.detail(id)).valueOrNull?.card.oCounter,
+        late: show,
+      );
+      if (settled case Ok<int>(:final int value)) {
+        show(value);
+        return DetailChangeSaved<int>(saved: value, previous: previous);
+      }
+    }
+    return r;
   }
 
   /// Brings image [imageId]'s O-counter back to [target] (undo): one

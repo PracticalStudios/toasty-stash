@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,7 +59,12 @@ class SearchScreen extends ConsumerStatefulWidget {
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends ConsumerState<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen>
+    with RestorationMixin {
+  /// The words, whether they were searched and the kind chip, for a process
+  /// restart (JSON; null until the page holds anything).
+  final RestorableStringN _saved = RestorableStringN(null);
+
   final TextEditingController _text = TextEditingController();
   final FocusNode _focus = FocusNode();
 
@@ -77,7 +84,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // After the first frame: the search controller is a provider and
       // may not change while the tree builds.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ref.read(searchControllerProvider).text != q) {
+        if (mounted &&
+            _saved.value == null &&
+            ref.read(searchControllerProvider).text != q) {
           _search(q);
         }
       });
@@ -85,7 +94,43 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   @override
+  String? get restorationId => 'search';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_saved, 'search-state');
+    final String? saved = _saved.value;
+    if (saved == null || !initialRestore) return;
+    final Map<String, Object?> v;
+    try {
+      v = jsonDecode(saved) as Map<String, Object?>;
+    } on FormatException {
+      return;
+    }
+    final String text = v['text'] as String? ?? '';
+    _setField(text);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (v['searched'] == true) {
+        _ctl.submit(text, remember: false);
+      } else {
+        _ctl.setText(text);
+      }
+      final BrowseKind? kind = BrowseKind.values.asNameMap()[v['kind']];
+      if (kind != null) _ctl.setScope(kind);
+    });
+  }
+
+  void _save(GlobalSearchState s) =>
+      _saved.value = jsonEncode(<String, Object?>{
+        'text': s.text,
+        'searched': s.resultsForText,
+        'kind': s.scope?.name,
+      });
+
+  @override
   void dispose() {
+    _saved.dispose();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -182,6 +227,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Widget _page(BuildContext context) {
     final GlobalSearchState s = ref.watch(searchControllerProvider);
+    ref.listen(
+      searchControllerProvider,
+      (_, GlobalSearchState next) => _save(next),
+    );
     final int minChars = ref.watch(
       searchPreferencesProvider.select((SearchPreferences p) => p.minChars),
     );
@@ -220,7 +269,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // D92 Q5 A: Sort and Filter join the chip row of a kind's list.
       final Widget? barEnd = kindQuery == null
           ? null
-          : SearchKindBarEnd(list: searchKindListId(kindQuery, widget.origin));
+          : SearchKindBarEnd(
+              list: searchKindListId(kindQuery, widget.origin),
+              onOpened: _ctl.remember,
+            );
       // D85.5: the placeholders of a result set stay for that search only
       // (a new query, a new surface) and for the visit (popping the screen).
       // The key sits here, below the search field, so a query change resets

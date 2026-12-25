@@ -24,6 +24,15 @@ extension _ForYouServicePool on EngineForYouService {
     final int min = live.galleryMinImages;
     // A scope (Reels quick filters): only pages the server filtered.
     if (run.scope.active) {
+      // A Home row sorted by For you: its own kind, filter and text; a
+      // window of up to 240 matches.
+      if (run.scope.kind != null) {
+        return run.scopedPool(
+          skip,
+          EngineForYouService.poolLow,
+          () => run.one(() => _fillRow(run, skip, min)),
+        );
+      }
       return run.scopedPool(
         skip,
         EngineForYouService.poolLow,
@@ -120,6 +129,7 @@ extension _ForYouServicePool on EngineForYouService {
     if (type == 'scenes') run.galleriesDone = true;
     if (run.scenesDone && run.galleriesDone) return null;
     final String sort = 'random_${run.seed}';
+    final int ticket = ++_readTicket;
     final Set<String> have = <String>{for (final FeedPost p in run.pool) p.key};
     Failure? failure;
     final Future<Result<EntityPage<SceneCard>>>? scenesFuture = run.scenesDone
@@ -150,7 +160,7 @@ extension _ForYouServicePool on EngineForYouService {
           run.scenePage++;
           for (final SceneCard c in value.items) {
             final FeedItem i = FeedItem.scene(c);
-            _remember(i);
+            _remember(i, ticket);
             if (!skip.contains(i.key) && have.add(i.key)) run.pool.add(i.post);
           }
           if (value.items.isEmpty ||
@@ -170,7 +180,7 @@ extension _ForYouServicePool on EngineForYouService {
           for (final GalleryCard c in value.items) {
             if (c.imageCount < galleryMin) continue;
             final FeedItem i = FeedItem.gallery(c);
-            _remember(i);
+            _remember(i, ticket);
             if (!skip.contains(i.key) && have.add(i.key)) run.pool.add(i.post);
           }
           if (value.items.isEmpty ||
@@ -183,5 +193,113 @@ extension _ForYouServicePool on EngineForYouService {
       }
     }
     return failure;
+  }
+
+  /// A Home row sorted by For you ([ForYouScope.kind] set): the next server
+  /// page(s) of the row's own kind, in this run's random order, with the
+  /// row's filter and text, into [run].pool. The first read of a run is two
+  /// parallel pages of [EngineForYouService.serverScenePage] (a window of
+  /// up to 240 matching items); later reads are one page. Never the index.
+  /// A short page ends the kind. Every page that read is merged; a failure
+  /// is reported only when nothing could be added.
+  Future<Failure?> _fillRow(
+    ForYouRun run,
+    Set<String> skip,
+    int galleryMin,
+  ) async {
+    final bool gallery = run.scope.kind == FeedItemType.gallery;
+    if (gallery ? run.galleriesDone : run.scenesDone) return null;
+    const int per = EngineForYouService.serverScenePage;
+    final String sort = 'random_${run.seed}';
+    final int ticket = ++_readTicket;
+    final int first = (gallery ? run.galleryPage : run.scenePage) + 1;
+    final int reads = !run.windowTried && run.pool.isEmpty && first == 1
+        ? EngineForYouService.rowWindowReads
+        : 1;
+    // A failed page is asked again alone, never as another two-page window.
+    run.windowTried = true;
+    final String? q = run.scope.q;
+    final Set<String> have = <String>{for (final FeedPost p in run.pool) p.key};
+    // Every read answers with a result and never throws into the list (a
+    // throw becomes a failed page), so an abandoned read cannot be unhandled.
+    Future<Result<List<Object>>> launch(int page) async {
+      try {
+        if (gallery) {
+          final Result<EntityPage<GalleryCard>> r = await source.galleries(
+            page: page,
+            perPage: per,
+            sort: sort,
+            direction: 'DESC',
+            q: q,
+            filter: run.scope.galleryFilter,
+            withCount: false,
+          );
+          return r.map((EntityPage<GalleryCard> p) => List<Object>.of(p.items));
+        }
+        final Result<EntityPage<SceneCard>> r = await source.scenes(
+          page: page,
+          perPage: per,
+          sort: sort,
+          direction: 'DESC',
+          q: q,
+          filter: run.scope.sceneFilter,
+          withCount: false,
+        );
+        return r.map((EntityPage<SceneCard> p) => List<Object>.of(p.items));
+      } catch (e) {
+        return Err<List<Object>>(UnknownFailure('For you read failed', e));
+      }
+    }
+
+    final List<Result<List<Object>>> results = await Future.wait(
+      <Future<Result<List<Object>>>>[
+        for (int i = 0; i < reads; i++) launch(first + i),
+      ],
+    );
+    // The page counters (and the end of the kind) move only along the
+    // unbroken run of pages that read, so a failed page is asked for again
+    // and the repeats of the others are dropped by [have].
+    bool contiguous = true;
+    bool anyOk = false;
+    Failure? failure;
+    for (final Result<List<Object>> r in results) {
+      switch (r) {
+        case Err<List<Object>>(failure: final Failure f):
+          contiguous = false;
+          failure ??= f;
+          continue;
+        case Ok<List<Object>>(:final List<Object> value):
+          anyOk = true;
+          for (final Object c in value) {
+            final FeedItem i;
+            if (c is GalleryCard) {
+              if (c.imageCount < galleryMin) continue;
+              i = FeedItem.gallery(c);
+            } else {
+              i = FeedItem.scene(c as SceneCard);
+            }
+            _remember(i, ticket, row: true);
+            if (!skip.contains(i.key) && have.add(i.key)) run.pool.add(i.post);
+          }
+          if (!contiguous) continue;
+          if (gallery) {
+            run.galleryPage++;
+          } else {
+            run.scenePage++;
+          }
+          if (value.length < per) {
+            if (gallery) {
+              run.galleriesDone = true;
+            } else {
+              run.scenesDone = true;
+            }
+            // A short page ends the kind; later pages add nothing.
+            contiguous = false;
+          }
+      }
+    }
+    // Nothing could be added and a page failed: report it (the row shows
+    // its error block with Retry), not an empty row.
+    return failure != null && (!anyOk || run.pool.isEmpty) ? failure : null;
   }
 }

@@ -76,7 +76,22 @@ class ViewerFlightLayer extends StatefulWidget {
     required this.loader,
     required this.ground,
     this.live,
+    this.holdBack = false,
+    this.onPainted,
+    this.onResized,
   });
+
+  /// Heard once, after the frame, when the window size changes while the
+  /// layer is held back (a rotation): its rects are stale then.
+  final VoidCallback? onResized;
+
+  /// Blip fix (owner 2026-12-01): while true the layer draws nothing (it
+  /// still builds, so its pictures load) and the single view stays on
+  /// screen under it; [onPainted] hears the first moment one of the
+  /// flight's pictures has painted, so the move starts from a drawn photo
+  /// and never from a bare ground.
+  final bool holdBack;
+  final VoidCallback? onPainted;
 
   final ViewerFlight flight;
   final Animation<double> t;
@@ -93,6 +108,7 @@ class ViewerFlightLayer extends StatefulWidget {
 class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
   String? _for;
   ImageProvider<Object>? _thumb;
+  ImageProvider<Object>? _thumbBase;
   ImageProvider<Object>? _full;
 
   /// N3: the flight that picked the full photo, and whether its full layer
@@ -103,32 +119,81 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
   ViewerFlight? _fullOwner;
   bool _fullDropped = false;
 
+  bool _paintedTold = false;
+
+  /// The window size at the last build (a change during a move to the grid:
+  /// [onResized]).
+  Size? _window;
+
+  /// A picture of this flight has its first frame (decoded; it may sit under
+  /// the hold's Opacity 0, so it counts as drawn once the hold lifts). Called
+  /// from a frame builder, so the owner hears it after the frame.
+  void _painted() {
+    if (_paintedTold) return;
+    _paintedTold = true;
+    final VoidCallback? cb = widget.onPainted;
+    if (cb == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) cb();
+    });
+  }
+
   /// Picks the photo's two decodes once per photo (never per frame).
   void _pick(BuildContext context) {
     final ViewerFlight f = widget.flight;
     if (_for == f.card.id) return;
     _for = f.card.id;
+    _paintedTold = false;
     final double dpr = MediaQuery.devicePixelRatioOf(context);
     final Size window = MediaQuery.sizeOf(context);
+    // A quarter-turned photo's page decodes at the flipped window (its box
+    // is the viewport turned); the flight asks for the same keys, so the
+    // page's decodes are on hand and the move's first frame has its picture
+    // (blip round 8).
+    final Size box = f.turnsFrom.isOdd ? window.flipped : window;
     final ImageProvider<Object>? base = widget.loader?.provider(
       f.card.thumbnailUrl,
     );
+    _thumbBase = base;
     if (base == null) {
-      _thumb = null;
+      // No thumbnail: the full the page or the grid cell painted is the
+      // picture (a cell draws it for such a card), so the flight has one on
+      // its first frame (blip round 14).
+      final ImageProvider<Object>? fullBase = f.card.isVideo
+          ? null
+          : widget.loader?.provider(f.card.imageUrl);
+      _thumb = fullBase == null ? null : MediaDecodeMemory.paintedOf(fullBase);
     } else {
-      final Size largest = Size(
-        math.max(f.from.width, math.max(f.to.width, window.width)),
-        math.max(f.from.height, math.max(f.to.height, window.height)),
-      );
+      final Size largest = f.turnsFrom.isOdd
+          ? box
+          : Size(
+              math.max(f.from.width, math.max(f.to.width, window.width)),
+              math.max(f.from.height, math.max(f.to.height, window.height)),
+            );
       _thumb =
           MediaDecodeMemory.paintedOf(base) ??
           MediaDecodeSize.fitBox(largest, dpr).apply(base);
     }
     // A new photo: the full layer's StashPicture moves its claim to it (the
     // previous photo's claim is released, not leaked).
-    _full = f.card.isVideo
+    ImageProvider<Object>? full = f.card.isVideo
         ? null
-        : viewerDecodeProvider(widget.loader, f.card.imageUrl, window, dpr);
+        : viewerDecodeProvider(widget.loader, f.card.imageUrl, box, dpr);
+    // A turned photo whose flipped full is not decoded yet but whose
+    // unflipped full is (the page painted it): draw that, so the photo does
+    // not drop to thumbnail sharpness (blip round 12).
+    if (full != null &&
+        f.turnsFrom.isOdd &&
+        !MediaDecodeMemory.isDecoded(full)) {
+      final ImageProvider<Object>? flat = viewerDecodeProvider(
+        widget.loader,
+        f.card.imageUrl,
+        window,
+        dpr,
+      );
+      if (flat != null && MediaDecodeMemory.isDecoded(flat)) full = flat;
+    }
+    _full = full;
     _fullOwner = f;
     _fullDropped = false;
   }
@@ -146,11 +211,27 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
 
   @override
   Widget build(BuildContext context) {
+    final Size windowNow = MediaQuery.sizeOf(context);
+    final Size? windowThen = _window;
+    _window = windowNow;
+    // A held flight, and a moving one toward the grid (blip round 19): its
+    // rects are the old window's, so the owner ends it at the grid.
+    final bool aimed =
+        widget.holdBack || (!widget.flight.toSingle && widget.live == null);
+    if (aimed && windowThen != null && windowThen != windowNow) {
+      final VoidCallback? cb = widget.onResized;
+      if (cb != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) cb();
+        });
+      }
+    }
     _pick(context);
     _dropAbandonedFull();
     final ImageProvider<Object>? thumb = _thumb;
     final ImageProvider<Object>? full = _fullDropped ? null : _full;
     final ImageProvider<Object>? stand = widget.flight.standIn;
+    if (thumb == null && stand != null) _painted();
     final Widget photo = ClipRect(
       child: Stack(
         fit: StackFit.expand,
@@ -177,21 +258,28 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
               // The stand-in shows only until the thumbnail has painted (a
               // translucent picture is never drawn twice).
               frameBuilder:
-                  (BuildContext c, Widget child, int? frame, bool sync) =>
-                      stand == null || sync || frame != null
-                      ? child
-                      : Stack(
-                          fit: StackFit.expand,
-                          children: <Widget>[
-                            KeyedSubtree(
-                              key: const ValueKey<String>(
-                                'viewer-flight-stand-in',
+                  (BuildContext c, Widget child, int? frame, bool sync) {
+                    if (sync || frame != null) {
+                      // Blip fix: the grid cell this photo lands in draws
+                      // this decode until its own paints (no loading fill).
+                      MediaDecodeMemory.painted(thumb);
+                      _painted();
+                    }
+                    return stand == null || sync || frame != null
+                        ? child
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: <Widget>[
+                              KeyedSubtree(
+                                key: const ValueKey<String>(
+                                  'viewer-flight-stand-in',
+                                ),
+                                child: standInPhoto(stand, widget.flight.card),
                               ),
-                              child: standInPhoto(stand, widget.flight.card),
-                            ),
-                            child,
-                          ],
-                        ),
+                              child,
+                            ],
+                          );
+                  },
             ),
           if (full != null)
             StashPicture(
@@ -199,11 +287,22 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
               image: full,
               fit: BoxFit.cover,
               frameBuilder:
-                  (BuildContext c, Widget child, int? frame, bool sync) =>
-                      Opacity(
-                        opacity: sync || frame != null ? 1 : 0,
-                        child: child,
-                      ),
+                  (BuildContext c, Widget child, int? frame, bool sync) {
+                    if (sync || frame != null) {
+                      // Blip round 6: a full that paints while the thumbnail
+                      // has not stands for the landing cell until its own
+                      // paints.
+                      final ImageProvider<Object>? tb = _thumbBase;
+                      if (tb != null) {
+                        MediaDecodeMemory.paintedAsStandFor(tb, full);
+                      }
+                      _painted();
+                    }
+                    return Opacity(
+                      opacity: sync || frame != null ? 1 : 0,
+                      child: child,
+                    );
+                  },
             ),
         ],
       ),
@@ -221,7 +320,7 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
           final double v = widget.t.value;
           final Rect r = Rect.lerp(f.from, f.to, v)!;
           final double turn = f.turnsFrom * math.pi / 2 * (1 - v);
-          return Stack(
+          final Widget moving = Stack(
             fit: StackFit.expand,
             children: <Widget>[
               Opacity(
@@ -240,10 +339,50 @@ class _ViewerFlightLayerState extends State<ViewerFlightLayer> {
               ),
             ],
           );
+          return widget.holdBack ? Opacity(opacity: 0, child: moving) : moving;
         },
       ),
     );
   }
+}
+
+/// Whether the flight's full photo for [card] at [window] (the flight's own
+/// box: the flipped window for a quarter-turned photo, as the page decodes
+/// it; the decode the flight layer draws, shared with the single page) is
+/// already decoded, so a move to the grid paints it on its first frame and
+/// needs no wait (blip round 3).
+bool flightPhotoDecoded(
+  SessionImageLoader? loader,
+  ImageCard card,
+  Size window,
+  double dpr,
+) {
+  if (card.isVideo) return false;
+  final ImageProvider<Object>? full = viewerDecodeProvider(
+    loader,
+    card.imageUrl,
+    window,
+    dpr,
+  );
+  return full != null && MediaDecodeMemory.isDecoded(full);
+}
+
+/// Whether some decode of [card]'s photo has painted (the single page, a
+/// cell or an earlier flight record it), so the flight has a picture to draw
+/// at its first frame whatever the turn (blip round 10). A card with no
+/// thumbnail provider uses the full it painted (the single page or its grid
+/// cell): false while that has not painted and the card has a full to wait
+/// for (the full paints and ends the hold, the cap bounds it); true when it
+/// has neither (a video, no image URL), where nothing could ever paint and a
+/// hold would only wait out its cap (blip round 14).
+bool flightPhotoPainted(SessionImageLoader? loader, ImageCard card) {
+  final ImageProvider<Object>? base = loader?.provider(card.thumbnailUrl);
+  if (base == null) {
+    if (card.isVideo) return true;
+    final ImageProvider<Object>? full = loader?.provider(card.imageUrl);
+    return full == null || MediaDecodeMemory.paintedOf(full) != null;
+  }
+  return MediaDecodeMemory.paintedOf(base) != null;
 }
 
 /// Where the single view shows photo [card] fitted in [window] (centered,

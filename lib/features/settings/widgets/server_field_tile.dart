@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../data/models/settings/server_settings.dart';
 import '../../../l10n/app_localizations.dart';
@@ -198,7 +199,7 @@ class EditedMark extends StatelessWidget {
                 maxLines: 1,
                 softWrap: false,
                 style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: scheme.primary),
+                    ?.copyWith(color: StashPalette.of(context).accentText),
               ),
             ),
           ),
@@ -282,7 +283,7 @@ class _ChoiceTile extends StatelessWidget {
             child: Text(
               current,
               textAlign: TextAlign.end,
-              style: TextStyle(color: Theme.of(context).colorScheme.primary),
+              style: TextStyle(color: StashPalette.of(context).accentText),
             ),
           ),
           ?revert,

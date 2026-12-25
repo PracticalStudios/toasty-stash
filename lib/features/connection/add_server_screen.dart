@@ -16,6 +16,7 @@ import '../../data/connection/server_probe.dart';
 import '../../data/connection/server_setup_repository.dart';
 import '../../data/connection/stash_server.dart';
 import '../../l10n/app_localizations.dart';
+import 'edit_merge_offer.dart';
 import 'landing/connect_address_page.dart';
 import 'landing/connected_page.dart';
 import 'landing/landing_parts.dart';
@@ -288,6 +289,7 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
         host: host,
         savedOrigin: _proxy.hasSavedValues ? savedFor?.origin : null,
         withoutSaved: _proxy.readWithoutSaved(),
+        edited: _proxy.userEdited,
       );
     }
     final ServerAddress? typed =
@@ -392,7 +394,27 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
     ),
   );
 
+  /// A new server may be one already saved reached another way (Tailscale
+  /// at one place, the home network at another): the same-server offer
+  /// comes first, and "keep as new server" (or No) saves it as before.
+  /// Editing an address that turns out to be ANOTHER saved server offers
+  /// to merge the two instead; "keep both" (or No) saves the edit as before.
+  bool _deciding = false;
+
   Future<void> _done() async {
+    if (!_deciding) {
+      setState(() => _deciding = true);
+      final bool handled = await offerSameServerOrMerge(
+        context,
+        ref,
+        controller: _controller,
+        args: _args,
+        editId: widget.editServerId,
+      );
+      if (!mounted) return;
+      setState(() => _deciding = false);
+      if (handled) return;
+    }
     final Result<StashServer> saved = await _controller.finish(_name.text);
     if (saved.isOk && mounted) context.go(AppRoutes.home);
   }
@@ -626,6 +648,11 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
               widget.openAdvanced,
           // More options > Advanced (D157) shows the section open.
           onAdvancedOpened: () => _proxy.expanded = true,
+          // Several addresses of one server (editing a saved server only).
+          addressesBuilder: widget.editServerId == null
+              ? null
+              : (BuildContext _) =>
+                    ServerAddressesSection(serverId: widget.editServerId!),
         );
       case SetupStep.unencrypted:
         return SetupUnencryptedStep(
@@ -740,7 +767,7 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
           address: s.address == null ? '' : shortAddress(s.address!),
           version: s.success?.version.version ?? '',
           onDone: _done,
-          saving: s.saving,
+          saving: s.saving || _deciding,
           problem: problem,
           warning: _reachWarning(l, s.proxyReach),
         );

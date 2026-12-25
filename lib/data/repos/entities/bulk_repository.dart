@@ -128,6 +128,40 @@ class BulkRepository {
 
   // ------------------------------------------------------------ ids
 
+  /// The ids of the scenes matching [q] and [filter] in [sort] order, at
+  /// most [atMost], in one request (one answer: no page boundary for a
+  /// change on the server to shift videos across).
+  Future<Result<List<String>>> sceneIdsInOrder({
+    String? sort,
+    String? direction,
+    String? q,
+    Map<String, dynamic>? filter,
+    required int atMost,
+  }) {
+    final _IdsOp op = _idsOps[EditEntity.scene]!;
+    return _run<List<String>>(
+      op.doc,
+      op.name,
+      <String, dynamic>{
+        'filter': <String, dynamic>{
+          if (q != null && q.isNotEmpty) 'q': q,
+          'page': 1,
+          'per_page': atMost,
+          'sort': ?sort,
+          'direction': ?direction,
+        },
+        op.filterVariable: ?filter,
+      },
+      (Map<String, dynamic> d) {
+        final Map<String, dynamic> found = d[op.root]! as Map<String, dynamic>;
+        return <String>[
+          for (final Object? i in found[op.list]! as List<Object?>)
+            '${(i! as Map<String, dynamic>)['id']}',
+        ];
+      },
+    );
+  }
+
   /// One page of the ids of [kind] items matching [q] and [filter] (the
   /// Browse list's `*FilterType` input), in id order, and the total.
   Future<Result<IdsPage>> ids(

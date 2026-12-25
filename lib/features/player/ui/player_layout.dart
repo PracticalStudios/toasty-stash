@@ -28,12 +28,15 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/shell/window_class.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../data/repos/entities/entity_repositories.dart';
 import '../../../ui/ui.dart';
 import '../service/player_types.dart' show PlayerSnapshot;
+import '../upnext/up_next_feed.dart';
+import 'player_play_list.dart';
 import 'player_action_row.dart';
 import 'player_fullscreen_morph.dart';
 import 'player_panels.dart';
@@ -412,7 +415,20 @@ class _PlayerSurroundState extends State<PlayerSurround>
     ),
   );
 
-  Widget _portrait(BuildContext context) {
+  Widget _portrait(BuildContext context) => Consumer(
+    builder: (BuildContext context, WidgetRef ref, _) => _upright(
+      context,
+      // Phone: the playing list, opened, takes the page under the video.
+      panel:
+          MediaQuery.sizeOf(context).width < 600 &&
+          ref.watch(
+            upNextFeedProvider(UpNextScope.of(context))
+                .select((UpNextState s) => s.playlist != null && s.listOpen),
+          ),
+    ),
+  );
+
+  Widget _upright(BuildContext context, {required bool panel}) {
     final StashPalette p = StashPalette.of(context);
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final Size window = MediaQuery.sizeOf(context);
@@ -439,73 +455,86 @@ class _PlayerSurroundState extends State<PlayerSurround>
             child: PlayerFitBox(
               fit: _fit,
               width: width,
-              screenHeight: window.height,
+              // With the list open a tall video is at its 16:9, as after
+              // a scroll, so the list has room.
+              screenHeight: panel ? 0 : window.height,
               child: _embedded(widget.stage),
             ),
           ),
-          Expanded(
-            child: FadeTransition(
-              opacity: _chrome,
-              child: KeyedSubtree(
-                // The handle scripts and tests know the list by.
-                key: const ValueKey<String>('player-surround-list'),
-                child: CustomScrollView(
-                  // The offset comes back in the same frame after a
-                  // fullscreen round trip (D84.16).
-                  key: const PageStorageKey<String>(
-                    'player-surround-list-portrait',
-                  ),
-                  controller: _fit.scroll,
-                  slivers: <Widget>[
-                    // The first fit − 16:9 pixels of scroll shrink the
-                    // video instead (D89 3a C); none for a 16:9 video.
-                    PlayerScrollRoom(
-                      fit: _fit,
-                      width: width,
-                      screenHeight: window.height,
+          if (panel)
+            Expanded(
+              child: FadeTransition(
+                opacity: _chrome,
+                child: PlayPanel(
+                  onRow: UpNextListActions.maybeOf(context)?.onRow,
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: FadeTransition(
+                opacity: _chrome,
+                child: KeyedSubtree(
+                  // The handle scripts and tests know the list by.
+                  key: const ValueKey<String>('player-surround-list'),
+                  child: CustomScrollView(
+                    // The offset comes back in the same frame after a
+                    // fullscreen round trip (D84.16).
+                    key: const PageStorageKey<String>(
+                      'player-surround-list-portrait',
                     ),
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        StashTokens.gutterCompact + safe.left,
-                        StashTokens.space3,
-                        StashTokens.gutterCompact + safe.right,
-                        0,
+                    controller: _fit.scroll,
+                    slivers: <Widget>[
+                      // The first fit − 16:9 pixels of scroll shrink the
+                      // video instead (D89 3a C); none for a 16:9 video.
+                      PlayerScrollRoom(
+                        fit: _fit,
+                        width: width,
+                        screenHeight: window.height,
                       ),
-                      sliver: SliverToBoxAdapter(
-                        child: _about(performers: !oneRow),
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          StashTokens.gutterCompact + safe.left,
+                          StashTokens.space3,
+                          StashTokens.gutterCompact + safe.right,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: _about(performers: !oneRow),
+                        ),
                       ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: oneRow ? _watchRow(safe) : _pills(safe),
-                    ),
-                    SliverPadding(
-                      padding: EdgeInsets.only(
-                        bottom: StashTokens.space4 + safe.bottom,
+                      SliverToBoxAdapter(
+                        child: oneRow ? _watchRow(safe) : _pills(safe),
                       ),
-                      sliver: SliverMainAxisGroup(
-                        slivers: <Widget>[
-                          SliverToBoxAdapter(child: _upNextStart()),
-                          // D71.1: on a phone the frames run edge to edge;
-                          // tablets keep the cards inside the gutters.
-                          _NextFrameSliver(
-                            ready: _upNextReady,
-                            child: UpNextSliver(
-                              onPick: widget.onPickUpNext,
-                              pending: widget.loading || widget.detail != null,
-                              inset: EdgeInsets.only(
-                                left: StashTokens.gutterCompact + safe.left,
-                                right: StashTokens.gutterCompact + safe.right,
+                      SliverPadding(
+                        padding: EdgeInsets.only(
+                          bottom: StashTokens.space4 + safe.bottom,
+                        ),
+                        sliver: SliverMainAxisGroup(
+                          slivers: <Widget>[
+                            SliverToBoxAdapter(child: _upNextStart()),
+                            // D71.1: on a phone the frames run edge to edge;
+                            // tablets keep the cards inside the gutters.
+                            _NextFrameSliver(
+                              ready: _upNextReady,
+                              child: UpNextSliver(
+                                onPick: widget.onPickUpNext,
+                                pending:
+                                    widget.loading || widget.detail != null,
+                                inset: EdgeInsets.only(
+                                  left: StashTokens.gutterCompact + safe.left,
+                                  right: StashTokens.gutterCompact + safe.right,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

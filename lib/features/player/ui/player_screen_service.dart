@@ -6,7 +6,7 @@ part of 'player_screen.dart';
 extension _PlayerScreenService on _PlayerScreenState {
   /// Closing (dispose): saves the play time, then releases the player.
   void _closeOut() {
-    _openScreens.remove(this);
+    _unregisterScreen();
     _stopWaitingShared();
     final PlayerService? svc = _service;
     svc?.state.removeListener(_onSnapshot);
@@ -73,8 +73,7 @@ extension _PlayerScreenService on _PlayerScreenState {
     // A reopen on a new pool (`_openWhenReady`) goes on where it was.
     final _Reopen? re = _takeReopen();
     if (re == null) _ab.clear();
-    // Up next is For you for the scene the player opened with (D45.5).
-    ref.read(upNextFeedProvider(_upNextKey).notifier).start(detail.card);
+    ref.read(upNextFeedProvider(_upNextKey).notifier).start(detail.card, list: widget.listRequest);
     if (_serviceId != _sceneId) {
       _stopWaitingShared();
       final PlayerService? old = _service;
@@ -105,6 +104,7 @@ extension _PlayerScreenService on _PlayerScreenState {
       _seedMiniAspect(playableSceneFromDetail(detail));
       _reportMiniAspect(_last);
       svc.state.addListener(_onSnapshot);
+      _holdCovered(svc);
       _failureSub = svc.failures.listen(_onFailure);
       _alignSpeedAndLoop(svc, lease);
       _applyVolume(svc);
@@ -141,7 +141,8 @@ extension _PlayerScreenService on _PlayerScreenState {
       return;
     }
     if (_resumeAsk != null) _rebuild(() => _resumeAsk = null);
-    unawaited(_open(detail, start, autoPlay: re?.play));
+    final bool? play = _restoredScene == _sceneId ? false : re?.play;
+    unawaited(_open(detail, start, autoPlay: play));
   }
 
   /// Where [d] starts, or null when the resume prompt asks (O-F35,
@@ -151,6 +152,10 @@ extension _PlayerScreenService on _PlayerScreenState {
   /// Next or Previous) and only for a partly watched scene; elsewhere it
   /// resumes, as before.
   Duration? _startFor(SceneDetail d) {
+    // A restored page goes on from the saved point, not the link's `?t=`.
+    if (_restoredScene == d.card.id) return _resumePointOf(d);
+    // D260 Q4 A: "Play all" plays every video from the beginning.
+    if (_playsList) return Duration.zero;
     if (_firstScene && widget.startSeconds != null) {
       return _seconds(widget.startSeconds!);
     }
@@ -197,11 +202,14 @@ extension _PlayerScreenService on _PlayerScreenState {
           ? MediaSourceFailure('No playable stream for scene ${scene.id}')
           : null;
     });
-    if (source == null) return;
+    if (source == null) {
+      _skipMissing();
+      return;
+    }
     _startAccounting(detail);
     _armScrubber(svc, detail);
     final bool play =
-        autoPlay ?? ref.read(playbackPreferencesProvider).autoplay;
+        _playsNow(autoPlay ?? ref.read(playbackPreferencesProvider).autoplay);
     final Result<PlaybackSource> opened = await svc.open(
       PlayerOpenRequest(
         scene: scene,
@@ -213,7 +221,10 @@ extension _PlayerScreenService on _PlayerScreenState {
     _firstScene = false;
     // B16: a video that opens paused (playback "autoplay" preference off,
     // or a reopen of a paused one) keeps its pause controls.
-    if (mounted && _service == svc && !play) _showControls(schedule: false);
+    final bool held = svc is PlayerHeldOpen && (svc as PlayerHeldOpen).openHeld;
+    if (mounted && _service == svc && (!play || held)) {
+      _showControls(schedule: false);
+    }
     if (mounted && _service == svc) {
       _captionsAfterOpen(svc, scene, opened is Ok<PlaybackSource>);
     }
@@ -319,6 +330,14 @@ extension _PlayerScreenService on _PlayerScreenState {
     final PlayerSnapshot s = svc.state.value;
     final PlayerSnapshot before = _last;
     _last = s;
+    if (s.playing) {
+      _restoredScene = null;
+      _missing.onPlaying();
+    }
+    if (s.failure is MediaFileMissingFailure &&
+        before.failure is! MediaFileMissingFailure) {
+      _skipMissing();
+    }
     if (s.status == PlayerStatus.disposed) {
       // Lost with its pool: the build opens the scene again on the next
       // lease (`_openWhenReady`), playing if it played; the loading look
@@ -334,7 +353,7 @@ extension _PlayerScreenService on _PlayerScreenState {
     if (s.playing != before.playing) {
       _run?.onPlaying(s.playing);
       if (s.playing) {
-        _scheduleHide();
+        _onStartedPlaying();
       } else if (_scrub == null) {
         _showControls(schedule: false);
       }

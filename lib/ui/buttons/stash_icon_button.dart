@@ -36,7 +36,11 @@ class StashIconButton extends StatelessWidget {
     this.focusNode,
     this.loading = false,
     this.loadingSemanticLabel,
+    this.glyphSize,
   });
+
+  /// The icon's size when not the button size's own.
+  final double? glyphSize;
 
   final IconData icon;
   final String semanticLabel;
@@ -80,7 +84,8 @@ class StashIconButton extends StatelessWidget {
     final double box = small
         ? StashTokens.chipHeight
         : StashTokens.buttonHeight;
-    final double glyph = small ? StashTokens.iconXs : StashTokens.iconSm;
+    final double glyph =
+        glyphSize ?? (small ? StashTokens.iconXs : StashTokens.iconSm);
     const BorderRadius radius = BorderRadius.all(
       Radius.circular(StashTokens.radiusLg),
     );

@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
@@ -22,6 +23,7 @@ import android.view.Display
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -58,6 +60,8 @@ import java.util.concurrent.Executors
  * (`AudioManager.ACTION_AUDIO_BECOMING_NOISY`, R22 E7): the app pauses
  * audible playback. video_player's ExoPlayer already handles audio focus
  * (`handleAudioFocus` is on unless mixWithOthers) but not this broadcast.
+ * `otherAudioActive` on the same channel answers true while another app
+ * plays or a call is on (asked on return, before a video goes on aloud).
  *
  * `setSecure` {secure} on the `toasty.stash/window` channel turns
  * `FLAG_SECURE` on or off (Settings > Privacy & security > Block
@@ -97,6 +101,7 @@ class MainActivity : FlutterActivity() {
     private var saveSource: String? = null
     private var noisyRegistered = false
     private var updater: AppUpdater? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
@@ -175,6 +180,14 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         audioChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AUDIO_CHANNEL)
+        audioChannel?.setMethodCallHandler { call, result ->
+            if (call.method != "otherAudioActive") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val am = getSystemService(AudioManager::class.java)
+            result.success(am.isMusicActive || am.mode != AudioManager.MODE_NORMAL)
+        }
         val updatesChannel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATES_CHANNEL)
         updater = AppUpdater(this, updatesChannel, worker, main).also {
@@ -277,6 +290,19 @@ class MainActivity : FlutterActivity() {
                     result.error("unavailable", e.message, null)
                 }
             }
+        // Push events: the default network changed (available, lost or its
+        // capabilities changed). The Dart side listens only while the app
+        // is in the foreground; cancelling unregisters the callback.
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, NETWORK_EVENTS_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    startNetworkEvents(events)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    stopNetworkEvents()
+                }
+            })
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NETWORK_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -423,7 +449,47 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Sends "changed" to [events] whenever the default network changes. */
+    private fun startNetworkEvents(events: EventChannel.EventSink) {
+        stopNetworkEvents()
+        try {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = ping()
+                override fun onLost(network: Network) = ping()
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    caps: NetworkCapabilities,
+                ) = ping()
+
+                private fun ping() {
+                    main.post {
+                        // Ignore a callback that arrives after unregistering.
+                        if (networkCallback === this) events.success("changed")
+                    }
+                }
+            }
+            networkCallback = callback
+            cm.registerDefaultNetworkCallback(callback)
+        } catch (e: Exception) {
+            networkCallback = null
+            events.error("unavailable", e.message, null)
+        }
+    }
+
+    private fun stopNetworkEvents() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        try {
+            getSystemService(ConnectivityManager::class.java)
+                .unregisterNetworkCallback(callback)
+        } catch (e: Exception) {
+            // Already unregistered.
+        }
+    }
+
     override fun onDestroy() {
+        stopNetworkEvents()
         if (noisyRegistered) {
             try {
                 unregisterReceiver(noisyReceiver)
@@ -505,6 +571,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "toasty.stash/photo_picker"
         private const val DISPLAY_CHANNEL = "toasty.stash/display"
         private const val NETWORK_CHANNEL = "toasty.stash/network"
+        private const val NETWORK_EVENTS_CHANNEL = "toasty.stash/network/events"
         private const val AUDIO_CHANNEL = "toasty.stash/audio"
         private const val FILES_CHANNEL = "toasty.stash/files"
         private const val WINDOW_CHANNEL = "toasty.stash/window"

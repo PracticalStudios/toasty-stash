@@ -49,6 +49,7 @@ class ServerSession {
     RedactingLogger? log,
     SchemaSnapshotStore? schemaSnapshotStore,
     this.credentialsUnread = false,
+    this.keyWithheld = false,
   }) : connectivity = ConnectivityTracker(),
        log = log ?? logger {
     final CertificateTrustHook trust =
@@ -72,7 +73,7 @@ class ServerSession {
         createStashClient(
           endpoint: server.address.graphqlEndpoint,
           apiKeyProvider: () => key,
-          allowedOrigins: <String>{server.address.origin},
+          allowedOrigins: server.allOrigins,
           proxyHeaders: proxyHeaders,
           httpClient: _httpClient,
           log: this.log,
@@ -100,6 +101,12 @@ class ServerSession {
   /// A key or proxy read failed (timeout or other error), as opposed to
   /// "no key stored": the session's sign-in was never read (D223).
   final bool credentialsUnread;
+
+  /// Round 5 (rule B): the session's address may not receive the key (it is
+  /// marked "not this server", or private and not eligible here), so the
+  /// session was opened without it and no other consumer (capabilities, images,
+  /// player relay, live subscriptions, export) may read and send it either.
+  final bool keyWithheld;
 
   /// The server's reverse-proxy headers (D115), bound to its origin: every
   /// request path of this session (GraphQL, images, exports, the media

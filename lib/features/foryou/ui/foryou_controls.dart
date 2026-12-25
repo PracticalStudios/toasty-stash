@@ -226,16 +226,17 @@ class ForYouTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = Theme.of(context).colorScheme.primary;
+    final Color ink = StashPalette.of(context).accentText;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.14),
+        color: accent.withValues(alpha: ink == accent ? 0.14 : 0.10),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: accent, fontWeight: FontWeight.w700),
+            ?.copyWith(color: ink, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -370,10 +371,8 @@ class _ForYouStopSliderState extends State<ForYouStopSlider> {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               activeTrackColor: active,
-              inactiveTrackColor: p.fillStrong,
               thumbColor: active,
               activeTickMarkColor: p.wall.withValues(alpha: 0.6),
-              inactiveTickMarkColor: p.textMuted.withValues(alpha: 0.5),
               thumbShape: auto
                   ? _HollowThumb(ring: p.textMuted, fill: p.wall)
                   : const RoundSliderThumbShape(enabledThumbRadius: 9),
@@ -463,7 +462,11 @@ class _AutoBadge extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: auto ? accent.withValues(alpha: 0.16) : null,
+                color: auto
+                    ? accent.withValues(
+                        alpha: p.accentText == accent ? 0.16 : 0.10,
+                      )
+                    : null,
                 border: auto ? null : Border.all(color: p.outline),
                 borderRadius: BorderRadius.circular(StashTokens.radiusSm),
               ),
@@ -479,7 +482,7 @@ class _AutoBadge extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: auto ? accent : p.textMuted,
+                      color: auto ? p.accentText : p.textMuted,
                     ),
                   ),
                 ],

@@ -18,8 +18,10 @@ library;
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/result.dart';
@@ -124,6 +126,11 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
   final ForYouSettingsChange Function()? _change;
   int _seenRevision = 0;
 
+  /// The settings revision each run last handled. One edit makes every live
+  /// list (the For you chip and each For you row) ask for a restart; each
+  /// of them is the re-rank of R81, not only the first one to arrive.
+  final Map<String, int> _runRevisions = <String, int>{};
+
   /// Keys remembered per screen so later pages do not repeat.
   static const int shownCap = 1000;
 
@@ -134,15 +141,52 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
   static const int serverScenePage = 120;
   static const int serverGalleryPage = 40;
 
+  /// Runs of Home rows sorted by For you kept at once (a row has its own
+  /// run, so a parked row keeps its pool, shown set and page). Larger than
+  /// any usual front page; past it the least recently USED run goes, and
+  /// its row, asked again, starts a new draw.
+  static const int rowRunsKept = 32;
+
   /// Pool size under which the no-index path reads another server page.
   static const int poolLow = 60;
+
+  /// A Home row sorted by For you: the window ranked is read as this many
+  /// parallel server pages of [serverScenePage] (up to 240 matches).
+  static const int rowWindowReads = 2;
+
+  /// A Home row sorted by For you: further reads in one ask while the pool
+  /// is still empty (so at most 1 + this, the first being the window).
+  static const int rowEmptyRefills = 2;
 
   Future<_Inputs>? _inputs;
 
   /// The loaded inputs rank from a finished index.
   bool _inputsIndexed = false;
-  final Map<ForYouConsumer, ForYouRun> _runs = <ForYouConsumer, ForYouRun>{};
+  final Map<String, ForYouRun> _runs = <String, ForYouRun>{};
   final LinkedHashMap<String, FeedItem> _cards =
+      LinkedHashMap<String, FeedItem>();
+
+  /// The read each cached card came from (higher = a read that started
+  /// later); a card from an older read never replaces a newer copy.
+  final Map<String, int> _cardTicket = <String, int>{};
+
+  /// The highest stamp ever dropped from [_cardTicket]: a copy from a read at
+  /// or below it gets no stamp, and replaces a cached copy only when that
+  /// copy's own ticket ([_cacheTicket]) is older.
+  int _ticketFloor = 0;
+
+  /// The ticket of the copy each cached card holds (only keys in [_cards] or
+  /// [_rowCards], so at most two card caches of ints): lets the floor compare
+  /// an incoming copy with a cached card whose stamp was dropped.
+  final Map<String, int> _cacheTicket = <String, int>{};
+  int _readTicket = 0;
+
+  /// Number of entries in [_cacheTicket] (test-only, to pin its bound).
+  @visibleForTesting
+  int get cacheTicketCountForTest => _cacheTicket.length;
+
+  /// Cards read by Home row windows (own cap, apart from [_cards]).
+  final LinkedHashMap<String, FeedItem> _rowCards =
       LinkedHashMap<String, FeedItem>();
 
   /// A page that takes longer (index open, history read, ranking and
@@ -184,6 +228,25 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
       scope: scope,
     ),
   );
+
+  /// A run is the consumer's; a Home row has its own run per row (its
+  /// scope), so switching chips never replaces another row's paging.
+  static String _runKeyOf(ForYouConsumer consumer, ForYouScope scope) =>
+      consumer == ForYouConsumer.homeRow
+      ? 'homeRow:${jsonEncode(<Object?>[scope.rowKey, scope.kind?.name, scope.q, scope.sceneFilter, scope.galleryFilter])}'
+      : consumer.name;
+
+  void _trimRowRuns() {
+    final List<String> keys = <String>[
+      for (final String k in _runs.keys)
+        if (k.startsWith('homeRow:')) k,
+    ];
+    for (int i = 0; i < keys.length - rowRunsKept; i++) {
+      _runs.remove(keys[i]);
+      _runRevisions.remove(keys[i]);
+    }
+  }
+
   Future<Result<List<FeedItem>>> _timed(ForYouPageLoad<List<FeedItem>> load) =>
       forYouTimed(load, () => _inputs = null);
   Future<Result<List<FeedItem>>> _next(
@@ -194,20 +257,43 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
     ForYouRelated? related,
     ForYouScope scope = ForYouScope.none,
   }) async {
-    ForYouRun? run = _runs[consumer];
+    final String runKey = _runKeyOf(consumer, scope);
+    ForYouRun? run = _runs[runKey];
+    final bool hadRun = run != null;
+    if (run != null && consumer == ForYouConsumer.homeRow) {
+      _runs.remove(runKey); // last use goes last
+      _runs[runKey] = run;
+    }
     final ForYouSettingsChange? change = _change?.call();
     // A "For you" settings edit (a style switch, D85.8) restarts the list
     // to re-rank it (R81): the saved state is read again, the rest of the
     // session start is kept and no index update is asked for.
-    final bool rerank = change != null && change.revision != _seenRevision;
+    final bool newEdit = change != null && change.revision != _seenRevision;
+    final bool rerank =
+        change != null &&
+        change.revision !=
+            (_runRevisions[runKey] ?? (hadRun ? 0 : _seenRevision));
+    if (change != null) _runRevisions[runKey] = change.revision;
     if (restart || run == null || run.scope != scope) {
       run = ForYouRun(generateSessionSeed(_random), scope);
-      _runs[consumer] = run;
+      _runs.remove(runKey);
+      _runs[runKey] = run;
+      if (consumer == ForYouConsumer.homeRow) _trimRowRuns();
       // The player (and the Feed pager) restarts for every opened scene:
       // a new order, but the session's profile, history and cards stay.
-      if (restart && !consumer.inPlayer && !rerank) {
+      // A Home row's FIRST run reuses the session the For you chip
+      // started: only a refresh of a run that existed reads the inputs
+      // again.
+      if (restart &&
+          !consumer.inPlayer &&
+          !rerank &&
+          (consumer != ForYouConsumer.homeRow || hadRun)) {
         _inputs = null;
         _cards.clear();
+        _rowCards.clear();
+        _cardTicket.clear();
+        _cacheTicket.clear();
+        _ticketFloor = 0;
         onRefresh?.call();
       }
     }
@@ -215,7 +301,7 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
       _inputs = null;
     }
     final ForYouRun r = run;
-    if (rerank) {
+    if (newEdit) {
       _seenRevision = change.revision;
       _restate();
     }
@@ -230,14 +316,23 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
         _restate();
         inputs = await _inputs!;
       }
-      final FeedSettings settings = change?.settings ?? inputs.state.settings;
+      final FeedSettings saved = change?.settings ?? inputs.state.settings;
+      // A Home row sorted by For you ranks one kind with Home's settings.
+      final FeedSettings settings =
+          consumer == ForYouConsumer.homeRow && r.scope.kind != null
+          ? forYouHomeRowSettings(saved, r.scope.kind!)
+          : saved;
       r.plain = forYouPlainPick(consumer, homePlain, inputs.store != null);
       // Never show (D76.3): blocked candidates are dropped; a draw that
       // was all blocked is remembered and drawn again (at most 3 times).
       List<FeedPost> candidates = const <FeedPost>[];
       for (int tries = 0; tries < 3 && candidates.isEmpty; tries++) {
-        final Result<List<FeedPost>> c =
-            await _candidates(consumer, inputs, r, settings);
+        final Result<List<FeedPost>> c = await _candidates(
+          consumer,
+          inputs,
+          r,
+          settings,
+        );
         if (c case Err<List<FeedPost>>(:final Failure failure)) {
           return Err<List<FeedItem>>(failure);
         }
@@ -270,14 +365,21 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
                 pageSize: pageSize,
                 likes: likes(),
                 history: inputs.history,
-                others: session.othersOf(consumer),
+                // A row of one filter is no screen of its own: no other
+                // screen's top picks are pushed down in it.
+                others: consumer == ForYouConsumer.homeRow
+                    ? const <String>{}
+                    : session.othersOf(consumer),
                 related: related,
                 favorites: inputs.favorites,
               ),
             );
-      final Result<List<FeedItem>> shown = await _display(winners);
+      final Result<List<FeedItem>> shown = await _display(
+        winners,
+        row: consumer == ForYouConsumer.homeRow,
+      );
       if (shown case Ok<List<FeedItem>>(:final List<FeedItem> value)) {
-        if (!active() || !identical(_runs[consumer], r)) return shown;
+        if (!active() || !identical(_runs[runKey], r)) return shown;
         final bool first = r.page == 0;
         r.page++;
         r.remember(winners.map((FeedPost p) => p.key));
@@ -287,7 +389,8 @@ class EngineForYouService implements ForYouRelatedService, ForYouScopedService {
         r.pool.removeWhere((FeedPost p) => won.contains(p.key));
         // Up next and the Feed pager are not screens of their own: their
         // picks do not push other screens' picks down.
-        if (first && !consumer.inPlayer) {
+        // A Home row sorted by For you records none either.
+        if (first && !consumer.inPlayer && consumer != ForYouConsumer.homeRow) {
           session.record(consumer, value.map((FeedItem i) => i.key));
         }
       }

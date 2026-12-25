@@ -54,7 +54,17 @@ final class OfflineFailure extends Failure {
 }
 
 final class TimeoutFailure extends Failure {
-  const TimeoutFailure([super.message = 'Request timed out', super.cause]);
+  const TimeoutFailure([super.message = 'Request timed out', super.cause])
+    : neverSent = false;
+
+  /// The connection never came up, so the request never left this device.
+  const TimeoutFailure.neverSent([
+    super.message = 'Request timed out',
+    super.cause,
+  ]) : neverSent = true;
+
+  /// False: the server may have the request and may still carry it out.
+  final bool neverSent;
 }
 
 final class DnsFailure extends Failure {
@@ -105,6 +115,22 @@ final class ProxyFailure extends Failure {
 
   /// The login page's host for [ProxyRefusal.loginPage].
   final String? loginHost;
+}
+
+/// Stash 0.32's network rules refused the request before any sign-in: the
+/// fix is on the Stash server, so new credentials don't help.
+enum StashBlock {
+  /// A public address while Stash has no username and password (403).
+  publicAccess,
+
+  /// A reverse proxy that Stash doesn't trust (400).
+  untrustedProxy,
+}
+
+/// Everywhere else it counts as the plain [ForbiddenFailure].
+final class StashBlockedFailure extends ForbiddenFailure {
+  const StashBlockedFailure(this.block) : super('Stash refused the request');
+  final StashBlock block;
 }
 
 final class TlsFailure extends Failure {
@@ -216,5 +242,31 @@ final class StashNotFoundAtRootFailure extends UnknownFailure {
   const StashNotFoundAtRootFailure([
     super.message = 'Server answered HTTP 404 at the root',
   ]);
+}
+
+/// Multi-address: a save was refused because another saved server already
+/// has the address ([serverName] is that server's name). Nothing was
+/// written. Everywhere else it counts as the plain [UnknownFailure].
+final class AddressSavedElsewhereFailure extends UnknownFailure {
+  const AddressSavedElsewhereFailure(this.serverName)
+    : super('Another saved server has this address');
+
+  final String serverName;
+}
+
+/// Multi-address (round 8): an edit to a marked address was refused because
+/// the address could not be proven to be this server without its key.
+/// Nothing was written. Everywhere else it counts as the plain
+/// [UnknownFailure].
+final class AddressKeyNeededFailure extends UnknownFailure {
+  const AddressKeyNeededFailure()
+    : super('This address is not proven to be this server');
+}
+
+/// Multi-address (round 9): the same refusal when a key WAS typed, so asking
+/// for the key again would loop. Nothing was written.
+final class AddressNotProvenFailure extends UnknownFailure {
+  const AddressNotProvenFailure()
+    : super('This address could not be proven to be this server');
 }
 

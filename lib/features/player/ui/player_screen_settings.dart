@@ -35,8 +35,9 @@ extension _PlayerScreenSettings on _PlayerScreenState {
 
   Future<void> _upNextPanel() async {
     final AppLocalizations l = AppLocalizations.of(context);
-    final SceneCard? picked = await _sheet(
-      () => showPlayerPanel<SceneCard>(
+    // What to do once the panel is gone.
+    final VoidCallback? picked = await _sheet(
+      () => showPlayerPanel<VoidCallback>(
         context,
         title: l.playerUpNext,
         // D52.1: no Up next title; it stays the panel's TalkBack label.
@@ -50,7 +51,13 @@ extension _PlayerScreenSettings on _PlayerScreenState {
               ),
               sliver: UpNextSliver(
                 side: true,
-                onPick: (SceneCard c) => Navigator.of(sheet).pop(c),
+                onPick: (SceneCard c) =>
+                    Navigator.of(sheet).pop(() => _pickUpNext(c)),
+                onRow: (SceneCard c, int place, int position) =>
+                    Navigator.of(sheet)
+                        .pop(() => _pickListRow(c, place, position)),
+                onSuggestion: (SceneCard c) =>
+                    Navigator.of(sheet).pop(() => _openSuggestion(c)),
                 // D66.1: the circle opens the performer; the panel closes
                 // first, then the player (the opener's path).
                 onPerformer: (PerformerRef pr) {
@@ -65,7 +72,7 @@ extension _PlayerScreenSettings on _PlayerScreenState {
         ),
       ),
     );
-    if (picked != null && mounted) _pickUpNext(picked);
+    if (picked != null && mounted) picked();
   }
 
   /// Fork "Details" (`SceneDetailsOverlay`): pauses, shows the scene's

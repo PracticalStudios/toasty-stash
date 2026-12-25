@@ -269,6 +269,9 @@ String taskNotSentText(AppLocalizations l, TaskStartOutcome? why) =>
 /// A failed start or stop, as short text: the server's own words when it
 /// answered, else that it could not be reached.
 String taskFailureText(AppLocalizations l, Failure f) => switch (f) {
+  StashBlockedFailure(block: StashBlock.publicAccess) =>
+    l.stashPublicBlockedBody,
+  StashBlockedFailure() => l.stashUntrustedProxyBody,
   GraphQLValidationFailure(:final String message) ||
   PartialDataFailure(:final String message) ||
   ForbiddenFailure(:final String message) => l.tasksServerSaid(message),

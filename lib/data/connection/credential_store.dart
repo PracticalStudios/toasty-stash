@@ -23,6 +23,17 @@ abstract interface class CredentialStore {
   Future<Result<void>> writeProxySettings(
       String serverId, ProxySettings settings);
 
+  /// Proxy settings of one extra address of the server (multi-address),
+  /// kept under `servers/<id>/proxy/<addressId>`; [addressId] is
+  /// `ServerAddress.id` of that address. The primary address keeps using
+  /// [readProxySettings].
+  Future<Result<ProxySettings>> readAddressProxySettings(
+      String serverId, String addressId);
+
+  /// Saves [settings] for one extra address; empty settings remove the entry.
+  Future<Result<void>> writeAddressProxySettings(
+      String serverId, String addressId, ProxySettings settings);
+
   /// Removes every secret stored for [serverId].
   Future<Result<void>> purgeServer(String serverId);
 }
@@ -42,6 +53,10 @@ String apiKeyStorageKey(String serverId) => 'servers/$serverId/apiKey';
 /// the API key, inside the server's namespace so [CredentialStore.purgeServer]
 /// (server delete, sign-out) removes them too.
 String proxyStorageKey(String serverId) => 'servers/$serverId/proxy';
+
+/// Storage key for the proxy settings of one extra address of a server.
+String addressProxyStorageKey(String serverId, String addressId) =>
+    'servers/$serverId/proxy/$addressId';
 
 String _serverNamespace(String serverId) => 'servers/$serverId/';
 
@@ -81,6 +96,25 @@ class SecureCredentialStore implements CredentialStore {
               ? _storage.delete(key: proxyStorageKey(serverId))
               : _storage.write(
                   key: proxyStorageKey(serverId), value: settings.encode()),
+          'Could not save the proxy settings');
+
+  @override
+  Future<Result<ProxySettings>> readAddressProxySettings(
+          String serverId, String addressId) =>
+      _guard(
+          () async => ProxySettings.decode(await _storage.read(
+              key: addressProxyStorageKey(serverId, addressId))),
+          'Could not read the saved proxy settings');
+
+  @override
+  Future<Result<void>> writeAddressProxySettings(
+          String serverId, String addressId, ProxySettings settings) =>
+      _guard(
+          () => settings.isEmpty
+              ? _storage.delete(key: addressProxyStorageKey(serverId, addressId))
+              : _storage.write(
+                  key: addressProxyStorageKey(serverId, addressId),
+                  value: settings.encode()),
           'Could not save the proxy settings');
 
   /// Reads every stored key and deletes the server's namespace, so keys
@@ -218,6 +252,28 @@ class CachingCredentialStore implements CredentialStore {
     'Saving the proxy settings timed out',
   );
 
+  /// Like [readProxySettings]: not cached, bounded.
+  @override
+  Future<Result<ProxySettings>> readAddressProxySettings(
+    String serverId,
+    String addressId,
+  ) => _bounded(
+    inner.readAddressProxySettings(serverId, addressId),
+    readTimeout,
+    'Reading the saved proxy settings timed out',
+  );
+
+  @override
+  Future<Result<void>> writeAddressProxySettings(
+    String serverId,
+    String addressId,
+    ProxySettings settings,
+  ) => _change(
+    serverId,
+    () => inner.writeAddressProxySettings(serverId, addressId, settings),
+    'Saving the proxy settings timed out',
+  );
+
   @override
   Future<Result<void>> purgeServer(String serverId) => _change(
     serverId,
@@ -313,6 +369,24 @@ class InMemoryCredentialStore implements CredentialStore {
   }
 
   @override
+  Future<Result<ProxySettings>> readAddressProxySettings(
+          String serverId, String addressId) async =>
+      Ok(ProxySettings.decode(
+          values[addressProxyStorageKey(serverId, addressId)]));
+
+  @override
+  Future<Result<void>> writeAddressProxySettings(
+      String serverId, String addressId, ProxySettings settings) async {
+    final String key = addressProxyStorageKey(serverId, addressId);
+    if (settings.isEmpty) {
+      values.remove(key);
+    } else {
+      values[key] = settings.encode();
+    }
+    return const Ok<void>(null);
+  }
+
+  @override
   Future<Result<void>> purgeServer(String serverId) async {
     values.removeWhere(
         (String key, String _) => key.startsWith(_serverNamespace(serverId)));
@@ -320,11 +394,17 @@ class InMemoryCredentialStore implements CredentialStore {
   }
 }
 
-/// [server]'s saved reverse-proxy headers (D115), bound to its origin;
+/// [server]'s saved reverse-proxy headers (D115), bound to its origin (the
+/// address in use);
 /// [ProxyHeaders.none] when none are saved or the store can't be read.
 Future<ProxyHeaders> readProxyHeaders(CredentialStore store, StashServer server,
     {RedactingLogger? log}) async {
-  final Result<ProxySettings> r = await store.readProxySettings(server.id);
+  // On a multi-address copy ([StashServer.atAddress]) an extra address has
+  // its own proxy settings.
+  final String? addressId = server.proxyAddressId;
+  final Result<ProxySettings> r = addressId == null
+      ? await store.readProxySettings(server.id)
+      : await store.readAddressProxySettings(server.id, addressId);
   if (r case Err<ProxySettings>(:final failure)) {
     (log ?? logger).warn('Proxy settings unreadable: ${failure.id}');
   }

@@ -14,7 +14,6 @@ import 'dart:math';
 import '../../../core/result.dart';
 import '../../../data/repos/entities/entity_repositories.dart'
     show EntityPage, SceneCard;
-import '../../playlists/data/playlist_source.dart' show PlaylistSource;
 import '../../playlists/state/playlist_playback.dart';
 
 /// What the player's Up next header shows while a playlist plays.
@@ -51,25 +50,40 @@ class PlaylistNow {
 
 /// Videos read at once and the place of the first one in the play order.
 class PlaylistChunk {
-  const PlaylistChunk(this.cards, this.first);
+  const PlaylistChunk(this.cards, this.places);
 
   final List<SceneCard> cards;
-  final int first;
+
+  /// The place of each card in the play order.
+  final List<int> places;
 }
 
+/// One page of the videos being played, in list order or in [shuffleSeed]'s
+/// random order.
+typedef UpNextPageRead = Future<Result<EntityPage<SceneCard>>> Function(
+  int page,
+  int perPage,
+  int? shuffleSeed,
+);
+
 class PlaylistUpNext {
-  PlaylistUpNext({required this.source, required this.request})
+  PlaylistUpNext({required this.page, required this.request})
     : shuffleSeed = request.shuffleSeed,
       _next = request.position + 1,
       total = request.total;
 
-  final PlaylistSource source;
+  final UpNextPageRead page;
   final PlaylistPlayRequest request;
 
-  String get listId => request.listId;
+  /// A video list ("Play all", D260), not a saved playlist: every video
+  /// starts from the beginning and one whose file is missing is skipped.
+  bool get isList => request.list != null;
 
   /// Non-null: the videos come in this seed's random order.
   int? shuffleSeed;
+
+  /// Counts the changes of order: a page read for an earlier one is dropped.
+  int _turn = 0;
 
   int total;
   bool loop = false;
@@ -90,22 +104,42 @@ class PlaylistUpNext {
   void reorder(int? seed, {int from = 0}) {
     shuffleSeed = seed;
     _next = from;
+    _turn++;
   }
 
-  /// The next [count] videos, or an empty list after the last one.
+  /// The next [count] videos, or an empty list after the last one. In a
+  /// video list, videos without a file are left out.
   Future<Result<PlaylistChunk>> read(int count) async {
-    final int first = _next;
-    final Result<EntityPage<SceneCard>> r = await source.scenesOf(
-      listId,
-      page: first ~/ count + 1,
-      perPage: count,
-      shuffleSeed: shuffleSeed,
-    );
-    return r.map((EntityPage<SceneCard> p) {
+    while (true) {
+      final int first = _next;
+      final int turn = _turn;
+      final Result<EntityPage<SceneCard>> r = await page(
+        first ~/ count + 1,
+        count,
+        shuffleSeed,
+      );
+      if (turn != _turn) {
+        return const Err<PlaylistChunk>(
+          TimeoutFailure('Playlist page superseded'),
+        );
+      }
+      if (r case Err<EntityPage<SceneCard>>(:final Failure failure)) {
+        return Err<PlaylistChunk>(failure);
+      }
+      final EntityPage<SceneCard> p = (r as Ok<EntityPage<SceneCard>>).value;
       total = p.count;
-      final List<SceneCard> cards = p.items.skip(first % count).toList();
-      _next = first + cards.length;
-      return PlaylistChunk(cards, first);
-    });
+      final List<SceneCard> read = p.items.skip(first % count).toList();
+      _next = first + read.length;
+      final List<SceneCard> cards = <SceneCard>[];
+      final List<int> places = <int>[];
+      for (int i = 0; i < read.length; i++) {
+        if (isList && read[i].files.isEmpty) continue;
+        cards.add(read[i]);
+        places.add(first + i);
+      }
+      if (cards.isNotEmpty || read.isEmpty || _next >= p.count) {
+        return Ok<PlaylistChunk>(PlaylistChunk(cards, places));
+      }
+    }
   }
 }

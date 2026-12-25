@@ -69,6 +69,9 @@ const List<String> _timeoutMarkers = [
   'timed out',
 ];
 
+/// dart:io's own message for its connect limit (nothing was sent yet).
+const String _connectTimeoutMarker = 'http connection timed out';
+
 const List<String> _tlsMarkers = [
   'handshakeexception',
   'certificateexception',
@@ -139,6 +142,8 @@ Failure _mapFailure(Object current, RedactingLogger log) {
     _ => null,
   };
   if (raw != null) {
+    final StashBlock? block = stashBlockOf(raw.statusCode, raw.body);
+    if (block != null) return StashBlockedFailure(block);
     final ProxyFailure? proxy = proxyRefusalOf(
       status: raw.statusCode,
       headers: raw.headers,
@@ -179,7 +184,7 @@ Failure _mapFailure(Object current, RedactingLogger log) {
   // Flattened transport errors (e.g. http ClientException) only carry text.
   final text = current.toString().toLowerCase();
   if (_containsAny(text, _timeoutMarkers)) {
-    return TimeoutFailure('Request timed out', cause);
+    return _timeout(text, cause);
   }
   if (_containsAny(text, _dnsMarkers)) {
     return DnsFailure('Host not found', cause);
@@ -231,13 +236,18 @@ bool _isAborted(Object error) {
   return false;
 }
 
+TimeoutFailure _timeout(String text, FailureCauseSummary cause) =>
+    text.contains(_connectTimeoutMarker)
+    ? TimeoutFailure.neverSent('Request timed out', cause)
+    : TimeoutFailure('Request timed out', cause);
+
 Failure _mapSocket(SocketException error, FailureCauseSummary cause) {
   final text = error.toString().toLowerCase();
   if (_containsAny(text, _dnsMarkers)) {
     return DnsFailure('Host not found', cause);
   }
   if (_containsAny(text, _timeoutMarkers)) {
-    return TimeoutFailure('Request timed out', cause);
+    return _timeout(text, cause);
   }
   return OfflineFailure('No network connection', cause);
 }

@@ -33,11 +33,12 @@ adminRepositoryFactoryProvider =
               // B2-14: subscriptions adapt to the server's schema too.
               compat: () async =>
                   (await s.schemaProbe.ensure()).valueOrNull?.compat,
-              apiKey: () async =>
-                  (await ref
-                          .read(credentialStoreProvider)
-                          .readApiKey(s.server.id))
-                      .valueOrNull,
+              apiKey: () async => s.keyWithheld
+                  ? null
+                  : (await ref
+                            .read(credentialStoreProvider)
+                            .readApiKey(s.server.id))
+                        .valueOrNull,
             ),
           ),
     );

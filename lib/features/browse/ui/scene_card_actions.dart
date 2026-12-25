@@ -145,6 +145,7 @@ abstract final class SceneCardActions {
     bool like = true,
     FeedPost? post,
     int? rating100,
+    VoidCallback? onPlayFrom,
   }) {
     final FeedPost refs =
         post ?? likePost ?? feedLikePostOfScene(sceneId, title: title);
@@ -159,6 +160,7 @@ abstract final class SceneCardActions {
       likePost: like ? (likePost ?? refs) : null,
       likeKey: const ValueKey<String>('scene-menu-like'),
       rating100: rating100,
+      onPlayFrom: onPlayFrom,
       home: !like,
     );
   }

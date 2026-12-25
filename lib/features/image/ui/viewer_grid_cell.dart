@@ -213,10 +213,18 @@ class ViewerGridImage extends StatelessWidget {
     required this.thumb,
     required this.full,
     required this.size,
+    this.thumbIsFull = false,
   });
 
   final ImageProvider<Object>? thumb;
   final ImageProvider<Object>? full;
+
+  /// [thumb] is the full photo of a card with no thumbnail, whose
+  /// window-size decode already painted: the cell draws that decode itself
+  /// ([MediaImage.reusePainted]), holding it live while it shows it, so it
+  /// stays the photo's painted decode for the next flight and nothing is
+  /// fetched or decoded again at the cell's size (blip round 17).
+  final bool thumbIsFull;
 
   /// The cell's display size in logical pixels.
   final Size size;
@@ -230,6 +238,7 @@ class ViewerGridImage extends StatelessWidget {
         MediaImage(
           key: const ValueKey<String>('feed-theater-thumb'),
           image: thumb,
+          reusePainted: thumbIsFull,
         ),
         if (f != null)
           // Media rework step 3: the full image is claimed by the cell

@@ -36,6 +36,20 @@ class AudioNoisyEvents {
   /// out of the speaker.
   Stream<void> get becomingNoisy => _noisy.stream;
 
+  /// Another app is playing, or a call is on: what the app would play now
+  /// would be heard over it. False where the platform can't say.
+  Future<bool> otherAudioActive() async {
+    try {
+      final bool? other = await channel
+          .invokeMethod<bool>('otherAudioActive')
+          // A platform that never answers must not keep the screen away.
+          .timeout(const Duration(seconds: 1));
+      return other ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Object?> _onCall(MethodCall call) async {
     if (call.method == 'becomingNoisy' && !_noisy.isClosed) _noisy.add(null);
     return null;

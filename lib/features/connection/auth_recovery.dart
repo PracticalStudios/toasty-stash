@@ -8,6 +8,7 @@ import '../../data/connection/stash_server.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/ui.dart';
 import 'connection_routes.dart';
+import 'setup/setup_messages.dart';
 
 /// Contextual sign-in recovery (FEATURE-PARITY A11, engineering item E13):
 /// when the server rejects the saved key mid-session, every place that
@@ -60,7 +61,11 @@ void openRecoveryFor(BuildContext context, WidgetRef ref, Failure failure) =>
       context,
       ref,
       proxy: failure is ProxyFailure,
-      certificate: failure is CertificateChangedFailure,
+      // A refusal by Stash's network rules is checked again at once too:
+      // the check names the fix, or succeeds once it is made.
+      certificate:
+          failure is CertificateChangedFailure ||
+          failure is StashBlockedFailure,
     );
 
 /// Retry for an unread saved sign-in (D223): reads it again (reopening the
@@ -168,6 +173,22 @@ class _AuthRecoveryBlockState extends ConsumerState<AuthRecoveryBlock> {
           actionLabel: l.certificateChangedAction,
           actionIcon: Icons.verified_user_outlined,
           onAction: () => openRecoveryFor(context, ref, widget.failure),
+          compact: widget.compact,
+        ),
+      );
+    }
+    final Failure failure = widget.failure;
+    if (failure is StashBlockedFailure) {
+      return KeyedSubtree(
+        key: const ValueKey<String>('stash-blocked-block'),
+        child: StateBlock(
+          kind: StateBlockKind.error,
+          icon: Icons.gpp_maybe_outlined,
+          title: stashBlockedTitle(l, failure),
+          message: stashBlockedText(l, failure),
+          actionLabel: l.authRecoveryAction,
+          actionIcon: Icons.key_rounded,
+          onAction: () => openRecoveryFor(context, ref, failure),
           compact: widget.compact,
         ),
       );

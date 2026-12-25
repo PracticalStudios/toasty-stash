@@ -38,6 +38,8 @@ export 'image_viewer_screen.dart' show ViewerSeed;
 /// first page before the list is read; [onSingle] runs when a photo is
 /// opened from the grid. The mode, the list and the grid page are
 /// restored after process death; [origin], [seed] and [onSingle] are not.
+/// [slideshow] (D260) starts the viewer's slideshow once the list is read
+/// (not restored either).
 void openImageViewer(
   BuildContext context,
   ImageListRef list, {
@@ -46,12 +48,14 @@ void openImageViewer(
   TheaterOrigin? origin,
   ViewerSeed? seed,
   VoidCallback? onSingle,
+  bool slideshow = false,
 }) {
   _pending = _PendingOpen(
     tapped: TappedThumbnail.take(),
     origin: origin,
     seed: seed,
     onSingle: onSingle,
+    slideshow: slideshow,
   );
   try {
     Navigator.of(context, rootNavigator: true).restorablePush<void>(
@@ -71,12 +75,14 @@ class _PendingOpen {
     required this.origin,
     required this.seed,
     required this.onSingle,
+    required this.slideshow,
   });
 
   final TappedThumbnailRecord? tapped;
   final TheaterOrigin? origin;
   final ViewerSeed? seed;
   final VoidCallback? onSingle;
+  final bool slideshow;
 }
 
 _PendingOpen? _pending;
@@ -95,6 +101,7 @@ Route<void> _imageViewerRoute(BuildContext context, Object? arguments) {
     title: open.title,
     seed: pending?.seed,
     onSingle: pending?.onSingle,
+    slideshow: pending?.slideshow ?? false,
     // Black-blip fix: the card's picture under the first page until it
     // paints its own (single view only; the grid draws its own cells).
     standIn: open.grid ? null : tapped?.image,

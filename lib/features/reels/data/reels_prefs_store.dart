@@ -21,6 +21,7 @@ class ReelsPrefsStore {
     ReelsPrefs.keyLoop,
     ReelsPrefs.keyAutoAdvance,
     ReelsPrefs.keyFillScreen,
+    ReelsPrefs.keyHideControls,
     ReelsPrefs.keyFilterName,
     ReelsPrefs.keyFilterId,
     ReelsPrefs.keyFilterCriteria,
@@ -48,14 +49,16 @@ class ReelsPrefsStore {
   }
 
   /// Writes one switch ([ReelsPrefs.keyLoop],
-  /// [ReelsPrefs.keyAutoAdvance] or [ReelsPrefs.keyFillScreen]) while
+  /// [ReelsPrefs.keyAutoAdvance], [ReelsPrefs.keyFillScreen] or
+  /// [ReelsPrefs.keyHideControls]) while
   /// Reels is not running: Settings > Feed & Reels edits the same stored
   /// value the Reels sheet does (D50, D90 2b).
   Future<void> writeFlag(String key, bool value) async {
     assert(
       key == ReelsPrefs.keyLoop ||
           key == ReelsPrefs.keyAutoAdvance ||
-          key == ReelsPrefs.keyFillScreen,
+          key == ReelsPrefs.keyFillScreen ||
+          key == ReelsPrefs.keyHideControls,
     );
     final SharedPreferences p = await _preferences();
     await p.setBool(scoped(key), value);

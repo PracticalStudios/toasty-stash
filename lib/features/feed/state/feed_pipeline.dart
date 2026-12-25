@@ -79,6 +79,10 @@ class FeedPipeline {
   final FeedClock clock;
   final math.Random _random;
 
+  /// The plain Random sort's seed and the Feed generation it was drawn for.
+  int _randomSeed = 0;
+  int? _randomGeneration;
+
   /// Ids the server no longer has (queued for the index prune).
   final void Function(FeedMissing missing)? onMissing;
 
@@ -396,16 +400,24 @@ class FeedPipeline {
   /// One page of a plain sort (`AO:src/features/algorithm/candidates.ts:
   /// 372-429`): 40 per kind from the server with the filters and search,
   /// both kinds in parallel, a failed kind contributing nothing, then
-  /// shuffled. `random` draws a new seed per call. No gallery minimum.
+  /// shuffled. `random` draws one seed per [generation] (every page of it
+  /// shares the seed), or a new one per call when none is given. No gallery
+  /// minimum.
   Future<Result<FeedProducedPage>> sortedPage({
     required FeedSort sort,
     required FeedFilterMode mode,
     required FeedFilters filters,
     required int page,
     Set<String> hidden = const <String>{},
+    int? generation,
   }) async {
+    if (sort == FeedSort.random &&
+        (generation == null || generation != _randomGeneration)) {
+      _randomSeed = _random.nextInt(FeedConstants.sessionSeedRange);
+      _randomGeneration = generation;
+    }
     final String key = sort == FeedSort.random
-        ? 'random_${_random.nextInt(FeedConstants.sessionSeedRange)}'
+        ? 'random_$_randomSeed'
         : sort.value;
     final String dir = sort == FeedSort.title ? 'ASC' : 'DESC';
     const int per = FeedConstants.queryPageSize;

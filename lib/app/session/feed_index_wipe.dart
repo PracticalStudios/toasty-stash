@@ -10,6 +10,8 @@ import '../../features/feed/index/feed_index_database.dart'
         feedFileCompanionSuffixes,
         feedIndexFileName,
         feedUserFileName;
+import '../../features/feed/index/feed_index_pick.dart'
+    show feedIndexMergeSuffix;
 import '../../features/feed/index/feed_user_store.dart'
     show feedUserImportSuffix;
 
@@ -54,6 +56,9 @@ Future<List<File>> _serverFeedFiles(Ref ref, String serverId) async {
         '',
         feedDamagedSuffix,
         feedUserImportSuffix,
+        // A server merge's copy of an index, left by a merge that
+        // stopped half way.
+        feedIndexMergeSuffix,
       ])
         File('${dir.path}${Platform.pathSeparator}$name$suffix'),
   ];

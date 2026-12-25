@@ -156,6 +156,8 @@ class _SavedScreenState extends ConsumerState<SavedScreen> {
     final Widget? body;
     if (async.isLoading && !async.hasValue) {
       body = null;
+    } else if (failure != null && isAuthRecoveryFailure(failure)) {
+      body = AuthRecoveryBlock(failure: failure);
     } else if (failure != null) {
       body = StateBlock(
         kind: StateBlockKind.error,

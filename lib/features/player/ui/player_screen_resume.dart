@@ -23,11 +23,20 @@ extension _PlayerScreenResume on _PlayerScreenState {
   /// The resume point of [d]: this device's newer one when kept, else the
   /// server's; zero when none.
   Duration _resumePointOf(SceneDetail d) {
-    final double? local = localResumeOf(
+    final String? server = ref.read(playbackServerIdProvider);
+    double? local = localResumeOf(
       ref.read(localResumeProvider),
-      ref.read(playbackServerIdProvider),
+      server,
       d.card.id,
     );
+    // A server holding the point of one of this device's timed-out saves
+    // only took that save late: the point kept here stays.
+    if (ref
+            .read(localResumeProvider.notifier)
+            .serverHasNewer(server, d.card.id, d) &&
+        !_sender.isTimedOut(server, d.card.id, d.card.resumeTimeSeconds)) {
+      local = null;
+    }
     final double? resume = local ?? d.card.resumeTimeSeconds;
     return resume == null || resume <= 0 ? Duration.zero : _seconds(resume);
   }

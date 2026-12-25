@@ -32,12 +32,45 @@ extension _ReelsChrome on _ReelsViewState {
           child: _ReelsSelect<bool>(
             runtime: rt,
             select: (ReelsRuntime r) => r.state.screen?.chromeVisible ?? true,
-            builder: (_, bool visible) => IgnorePointer(
-              child: AnimatedOpacity(
-                key: const ValueKey<String>('reels-top-scrim'),
-                opacity: visible ? 1 : 0,
-                duration: StashMotion.of(context, ReelsLook.chromeFade),
-                child: const ReelsTopScrim(),
+            builder: (_, bool visible) => ListenableBuilder(
+              listenable: _autoHide,
+              builder: (BuildContext context, _) => IgnorePointer(
+                child: AnimatedOpacity(
+                  key: const ValueKey<String>('reels-top-scrim'),
+                  opacity: visible && !_autoHide.toolsHidden ? 1 : 0,
+                  duration: _fadeTime(
+                    context,
+                    leaving: visible && _autoHide.toolsHidden,
+                  ),
+                  child: const ReelsTopScrim(),
+                ),
+              ),
+            ),
+          ),
+        ),
+        // D263: the shade behind the clock once the top row left a picture
+        // that fills the screen.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _ReelsSelect<(bool, bool)>(
+            runtime: rt,
+            select: (ReelsRuntime r) =>
+                (r.state.screen?.chromeVisible ?? true, r.state.fillScreen),
+            builder: (_, (bool, bool) v) => ListenableBuilder(
+              listenable: _autoHide,
+              builder: (BuildContext context, _) => IgnorePointer(
+                child: AnimatedOpacity(
+                  key: const ValueKey<String>('reels-clock-scrim'),
+                  opacity: v.$1 && v.$2 && _autoHide.toolsHidden ? 1 : 0,
+                  duration: _fadeTime(context, leaving: _autoHide.toolsHidden),
+                  child: ReelsKeptScrim(
+                    height: safe.top + ReelsLook.clockScrimTail,
+                    top: ReelsLook.topScrimStart,
+                    bottom: Colors.transparent,
+                  ),
+                ),
               ),
             ),
           ),
@@ -92,6 +125,14 @@ extension _ReelsChrome on _ReelsViewState {
       ],
     );
   }
+
+  /// D263: the controls leaving on their own take longer than the fade of
+  /// a hold or a drag, and of their return.
+  Duration _fadeTime(BuildContext context, {required bool leaving}) =>
+      StashMotion.of(
+        context,
+        leaving ? ReelsAutoHide.fadeOut : ReelsLook.chromeFade,
+      );
 
   Widget _pagerLayer(ReelsRuntime rt) {
     final PageController? pager = _pager;
@@ -184,6 +225,7 @@ extension _ReelsChrome on _ReelsViewState {
                     loading: v.loading,
                     failure: rt.loadFailure,
                   ),
+                  failure: rt.loadFailure,
                   onRetry: () => unawaited(rt.retry()),
                   onChangeFilter: () => _dispatch(const ReelsOpenFilter()),
                 );
@@ -263,63 +305,78 @@ extension _ReelsChrome on _ReelsViewState {
                 final String filterName = saved
                     ? v.$3 ?? l.reelsKindSaved
                     : l.reelsAllScenes;
-                return ReelsChromeFade(
-                  name: 'reels-top-chrome',
-                  visible: v.$1,
-                  child: Row(
-                    children: <Widget>[
-                      ReelsVolumePill(
-                        muted: v.$2,
-                        onToggleMute: () => _dispatch(const ReelsToggleMute()),
+                return ListenableBuilder(
+                  listenable: _autoHide,
+                  builder: (BuildContext context, Widget? row) =>
+                      ReelsChromeFade(
+                        name: 'reels-top-chrome',
+                        visible: v.$1 && !_autoHide.toolsHidden,
+                        fadeOut: v.$1 && _autoHide.toolsHidden
+                            ? ReelsAutoHide.fadeOut
+                            : null,
+                        child: row!,
                       ),
-                      const SizedBox(width: StashTokens.space2),
-                      // Both pills share what is left of the row; at large text
-                      // their labels shorten with an ellipsis rather than pushing a
-                      // pill off screen.
-                      Expanded(
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: <Widget>[
-                            Flexible(
-                              child: ReelsMenuPill(
-                                key: const ValueKey<String>(
-                                  'reels-sort-button',
-                                ),
-                                link: _sortLink,
-                                anchorKey: _sortAnchor,
-                                icon: Icons.sort,
-                                label: l.reelsSortBy,
-                                active: false,
-                                open: v.$7 == ReelsOverlay.sort,
-                                semanticLabel: l.reelsSortA11y(
-                                  reelsSortName(l, v.$6),
-                                  reelsOrderText(l, v.$8) ??
-                                      reelsSortName(l, v.$6),
-                                ),
-                                onTap: () => _tapOrKeep(const ReelsOpenSort()),
-                              ),
-                            ),
-                            const SizedBox(width: StashTokens.space2),
-                            Flexible(
-                              child: ReelsMenuPill(
-                                key: const ValueKey<String>(
-                                  'reels-filter-button',
-                                ),
-                                link: _filterLink,
-                                anchorKey: _filterAnchor,
-                                icon: Icons.tune,
-                                label: saved ? filterName : l.reelsFilterLabel,
-                                active: active,
-                                open: v.$7 == ReelsOverlay.filter,
-                                semanticLabel: l.reelsFilterA11y(filterName),
-                                onTap: () =>
-                                    _tapOrKeep(const ReelsOpenFilter()),
-                              ),
-                            ),
-                          ],
+                  child: Listener(
+                    onPointerDown: _autoHide.touch,
+                    child: Row(
+                      children: <Widget>[
+                        ReelsVolumePill(
+                          muted: v.$2,
+                          onToggleMute: () =>
+                              _dispatch(const ReelsToggleMute()),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: StashTokens.space2),
+                        // Both pills share what is left of the row; at large text
+                        // their labels shorten with an ellipsis rather than pushing a
+                        // pill off screen.
+                        Expanded(
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: <Widget>[
+                              Flexible(
+                                child: ReelsMenuPill(
+                                  key: const ValueKey<String>(
+                                    'reels-sort-button',
+                                  ),
+                                  link: _sortLink,
+                                  anchorKey: _sortAnchor,
+                                  icon: Icons.sort,
+                                  label: l.reelsSortBy,
+                                  active: false,
+                                  open: v.$7 == ReelsOverlay.sort,
+                                  semanticLabel: l.reelsSortA11y(
+                                    reelsSortName(l, v.$6),
+                                    reelsOrderText(l, v.$8) ??
+                                        reelsSortName(l, v.$6),
+                                  ),
+                                  onTap: () =>
+                                      _tapOrKeep(const ReelsOpenSort()),
+                                ),
+                              ),
+                              const SizedBox(width: StashTokens.space2),
+                              Flexible(
+                                child: ReelsMenuPill(
+                                  key: const ValueKey<String>(
+                                    'reels-filter-button',
+                                  ),
+                                  link: _filterLink,
+                                  anchorKey: _filterAnchor,
+                                  icon: Icons.tune,
+                                  label: saved
+                                      ? filterName
+                                      : l.reelsFilterLabel,
+                                  active: active,
+                                  open: v.$7 == ReelsOverlay.filter,
+                                  semanticLabel: l.reelsFilterA11y(filterName),
+                                  onTap: () =>
+                                      _tapOrKeep(const ReelsOpenFilter()),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -358,45 +415,79 @@ extension _ReelsChrome on _ReelsViewState {
       _ReelsSelect<bool>(
         runtime: rt,
         select: (ReelsRuntime r) => r.state.screen?.chromeVisible ?? true,
-        builder: (BuildContext context, bool visible) => Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: ReelsLook.scrim,
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: visible ? 1 : 0,
-                  duration: StashMotion.of(context, ReelsLook.chromeFade),
-                  child: const ReelsScrim(),
-                ),
-              ),
-            ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                ReelsChromeFade(
-                  name: 'reels-lower-chrome',
-                  visible: visible,
-                  // Full width so the Like sits at the screen's end edge
-                  // (D52.9); the row caps only its text. Side safe areas
-                  // (landscape notches) stay clear.
-                  child: SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: _infoRow(l, rt),
+        builder: (BuildContext context, bool visible) {
+          // Built outside the listener below: the controls leaving
+          // rebuilds only their fades.
+          // Full width so the Like sits at the screen's end edge (D52.9);
+          // the row caps only its text. Side safe areas (landscape
+          // notches) stay clear.
+          final Widget row = Listener(
+            onPointerDown: _autoHide.touch,
+            child: SafeArea(top: false, bottom: false, child: _infoRow(l, rt)),
+          );
+          // The strip stays out of the display cutout, the side
+          // navigation bar and the system back-swipe zones.
+          final Widget strip = Listener(
+            onPointerDown: _autoHide.touch,
+            child: Padding(padding: _sideInset(context), child: _progress(rt)),
+          );
+          return ListenableBuilder(
+            listenable: _autoHide,
+            builder: (BuildContext context, _) {
+              final bool info = visible && !_autoHide.infoHidden;
+              final bool left = visible && _autoHide.infoHidden;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: ReelsLook.scrim,
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: info ? 1 : 0,
+                        duration: _fadeTime(context, leaving: left),
+                        child: const ReelsScrim(),
+                      ),
+                    ),
                   ),
-                ),
-                // The strip stays out of the display cutout, the side
-                // navigation bar and the system back-swipe zones.
-                Padding(padding: _sideInset(context), child: _progress(rt)),
-              ],
-            ),
-          ],
-        ),
+                  // D263: the low shade under the progress line.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        key: const ValueKey<String>('reels-low-scrim'),
+                        opacity: left ? 1 : 0,
+                        duration: _fadeTime(context, leaving: left),
+                        child: const ReelsKeptScrim(
+                          height: ReelsLook.lowScrim,
+                          top: Colors.transparent,
+                          bottom: ReelsLook.scrimEnd,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      ReelsChromeFade(
+                        name: 'reels-lower-chrome',
+                        visible: info,
+                        fadeOut: left ? ReelsAutoHide.fadeOut : null,
+                        child: row,
+                      ),
+                      strip,
+                    ],
+                  ),
+                ],
+              );
+            },
+          );
+        },
       );
 
   Widget _infoRow(AppLocalizations l, ReelsRuntime rt) => _ReelsSelect<String?>(

@@ -2,11 +2,16 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/session/address_adding.dart';
+import '../../../app/session/address_in_use.dart'
+    show AddressInUse, addressInUseProvider;
+import '../../../app/session/server_identity.dart' show ServerIdentityTarget;
 import '../../../app/session/session_providers.dart';
 import '../../../core/offline/connectivity.dart' show isConnectivityFailure;
 import '../../../core/result.dart';
 import '../../../data/connection/address_cleaner.dart';
 import '../../../data/connection/connection_tester.dart';
+import '../../../data/connection/credential_store.dart' show CredentialStore;
 import '../../../data/connection/local_network.dart';
 import '../../../data/connection/proxy_check.dart';
 import '../../../data/connection/proxy_settings.dart';
@@ -22,6 +27,7 @@ import '../recent_servers.dart';
 import 'server_wizard_state.dart';
 import 'setup_state.dart';
 
+part 'saved_match_flow.dart';
 part 'server_setup_flow.dart';
 
 /// Which setup flow a controller runs: adding ([editServerId] null) or
@@ -35,7 +41,8 @@ typedef SetupArgs = ({String? editServerId, bool signIn});
 /// problem shown inline there. A server that still needs its own first-run
 /// setup or a database migration continues into that branch
 /// ([_ServerSetupFlow], P5.6). Widgets only send intents here.
-class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
+class SetupController extends Notifier<SetupState>
+    with _ServerSetupFlow, _SavedMatchFlow {
   SetupController(this.args);
 
   final SetupArgs args;
@@ -54,6 +61,7 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
 
   /// The key the last check sent (entered or saved); the setup branch
   /// talks to the server with it.
+  @override
   String? _sentKey;
 
   /// The probe in flight, cancelled when the user backs out.
@@ -68,21 +76,29 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
   /// Reverse-proxy settings entered in this flow (D115); null = not
   /// touched, so an edited server keeps its saved ones. Memory only
   /// until saved to the secure store.
+  @override
   ProxySettings? _proxyEntered;
 
+  /// The user changed the Advanced section by hand ([setProxy] `edited`).
+  @override
+  bool _proxyEdited = false;
+
   /// The host [_proxyEntered] was entered for: it is sent to, and saved
-  /// for, that host only (review M1). Lowercase, IPv6 in brackets.
+  /// for, that host only. Lowercase, IPv6 in brackets.
   String? _proxyEnteredHost;
 
   /// Origin (`scheme://host:port`) of the saved values still inside
   /// [_proxyEntered]; null when none are (review R2-M1).
+  @override
   String? _savedValuesOrigin;
 
   /// [_proxyEntered] without those saved values: all that may go to any
   /// other origin on the entered host.
+  @override
   ProxySettings? _proxyWithoutSaved;
 
   /// The proxy headers the last check sent, bound to its address.
+  @override
   ProxyHeaders _proxySent = ProxyHeaders.none;
 
   @override
@@ -94,8 +110,10 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
   @override
   String? get _lastCheckKey => _sentKey;
 
+  @override
   String? get editServerId => args.editServerId;
 
+  @override
   StashServer? get _editing => editServerId == null
       ? null
       : ref.read(serversProvider).value?.registry.byId(editServerId!);
@@ -114,7 +132,15 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
 
   /// Whether the credentials step may offer "leave empty to keep the saved
   /// key": an edit whose current address has the saved origin.
-  bool get canKeepSavedKey => _savedKeyAppliesTo(state.address);
+  ///
+  /// Not when the last check withheld the saved key
+  /// (a marked address): an empty submit would only repeat that check.
+  bool get canKeepSavedKey =>
+      _savedKeyAppliesTo(state.address) && !_savedKeyWithheld;
+
+  /// The last check did not send the saved key of its own origin because
+  /// the address is marked or not eligible ([_savedMayGo]).
+  bool _savedKeyWithheld = false;
 
   @override
   SetupState build() {
@@ -353,13 +379,18 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
   /// saved values the user did not retype; those go only to that exact
   /// origin (scheme, host and port). Anywhere else on [host] only
   /// [withoutSaved] is sent and saved (review R2-M1).
+  ///
+  /// [edited]: the user changed the section by hand; an
+  /// emptied form is then "cleared on purpose", not "nothing retyped".
   void setProxy(
     ProxySettings settings, {
     required String host,
     String? savedOrigin,
     ProxySettings? withoutSaved,
+    bool edited = false,
   }) {
     _proxyEntered = settings;
+    _proxyEdited = edited;
     _proxyEnteredHost = host.toLowerCase();
     _savedValuesOrigin = savedOrigin;
     _proxyWithoutSaved = savedOrigin == null ? null : withoutSaved;
@@ -367,7 +398,8 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
 
   /// What entered settings [address] may get, or null for none: only on
   /// the host they were entered for (or its `.local` candidate, not for
-  /// IPv6), and saved values only on their own origin (review M1, R2-M1).
+  /// IPv6), and saved values only on their own origin.
+  @override
   ProxySettings? _enteredFor(ServerAddress address) {
     final String? h = _proxyEnteredHost;
     if (h == null) return null;
@@ -380,24 +412,6 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
       return _proxyWithoutSaved ?? ProxySettings.none;
     }
     return _proxyEntered;
-  }
-
-  /// The proxy settings a check of [address] sends: the ones entered in
-  /// this flow, else an edited server's saved ones while [address] keeps
-  /// its origin (they never go to another host unseen).
-  Future<ProxySettings> _proxyFor(ServerAddress address) async {
-    if (_proxyEntered != null) {
-      return _enteredFor(address) ?? ProxySettings.none;
-    }
-    final StashServer? editing = _editing;
-    if (editing == null || editing.address.origin != address.origin) {
-      return ProxySettings.none;
-    }
-    return (await ref
-                .read(credentialStoreProvider)
-                .readProxySettings(editing.id))
-            .valueOrNull ??
-        ProxySettings.none;
   }
 
   /// "Change" on the address summary: back to the address step.
@@ -481,7 +495,7 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
     if (address == null) return;
     if (input.isEmpty) {
       // Another origin has no saved key to keep: ask for one (R4-P1).
-      if (!_savedKeyAppliesTo(address)) {
+      if (!canKeepSavedKey) {
         state = state.copyWith(problem: const CredentialsMissingProblem());
         return;
       }
@@ -606,10 +620,13 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
           trustedCertSha256: address.isHttps ? state.trustedCertSha256 : null,
           replacingId: editServerId,
           // Entered values are saved only for the host they were typed
-          // for; another host gets none (review M1).
-          proxy: _proxyEntered == null
+          // for; another host gets none.
+          // Saved values of the form never go to a marked address.
+          // A listed extra with nothing retyped for it keeps its
+          // own saved settings (null: [save] reads and moves them).
+          proxy: _proxyEntered == null || _extraUntouched(address)
               ? null
-              : (_enteredFor(address) ?? ProxySettings.none),
+              : (await _enteredProxyFor(address) ?? ProxySettings.none),
         );
     if (!ref.mounted) return saved;
     switch (saved) {
@@ -654,10 +671,17 @@ class SetupController extends Notifier<SetupState> with _ServerSetupFlow {
     String? key = _keyEntered ? _enteredKey : null;
     // B15 (SECURITY-PRIVACY §2): the saved key goes only to the saved
     // server's own origin; another address needs a key entered here.
+    bool withheld = false;
     if (!_keyEntered && _savedKeyAppliesTo(address)) {
-      key = (await ref.read(credentialStoreProvider).readApiKey(editServerId!))
-          .valueOrNull;
+      if (await _savedMayGo(address)) {
+        key =
+            (await ref.read(credentialStoreProvider).readApiKey(editServerId!))
+                .valueOrNull;
+      } else {
+        withheld = true;
+      }
     }
+    _savedKeyWithheld = withheld;
     final ProxySettings proxy = await _proxyFor(address);
     if (!ref.mounted || token != _checkToken) return;
     _sentKey = key;

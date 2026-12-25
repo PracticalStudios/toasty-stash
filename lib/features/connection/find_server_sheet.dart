@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/session/address_in_use.dart' show addressInUseProvider;
 import '../../app/session/session_providers.dart';
 import '../../app/theme/tokens.dart';
 import '../../core/result.dart';
@@ -201,6 +202,13 @@ class _FindMyServerPanelState extends ConsumerState<FindMyServerPanel> {
     if (prefix == null || !hit.address.base.host.startsWith(prefix)) {
       return (proven: null, fail: _Fail.networkChanged);
     }
+    // Rule B: never the key to an address marked "not this server".
+    if (!await ref
+        .read(addressInUseProvider.notifier)
+        .mayReceiveKey(widget.server, hit.address.canonical, userTyped: true)) {
+      return (proven: null, fail: _Fail.refused);
+    }
+    if (!mounted) return (proven: null, fail: _Fail.noAnswer);
     final String? key =
         (await ref.read(credentialStoreProvider).readApiKey(widget.server.id))
             .valueOrNull;
@@ -261,6 +269,41 @@ class _FindMyServerPanelState extends ConsumerState<FindMyServerPanel> {
       _saving = false;
       _saveNote = saved is Err<StashServer> ? l.startUseNewFailed : null;
     });
+  }
+
+  /// Keeps the saved address and adds the found one as another way in
+  /// (multi-address). Offered only after the saved sign-in proved the hit,
+  /// so the key is the one shared key and the host is this server.
+  Future<void> _addAsAddress(ScanHit hit) async {
+    final AppLocalizations l = AppLocalizations.of(context);
+    if (widget.server.address.isHttps && !hit.address.isHttps) {
+      setState(() => _saveNote = l.findCheckNoDowngrade);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _saveNote = null;
+    });
+    final Result<StashServer> saved = await ref
+        .read(serversProvider.notifier)
+        .addAddress(
+          widget.server.id,
+          ServerAddressEntry(
+            baseUrl: hit.address.canonical,
+            trustedCertSha256: hit.address.isHttps && hit.ownCertificate
+                ? widget.server.trustedCertSha256
+                : null,
+          ),
+          // The pair is confirmed only on the /24 the scan
+          // (and the check) ran on.
+          confirmOnlyOnPrefix: _net?.prefix ?? '',
+        );
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _saveNote = saved is Err<StashServer> ? l.startUseNewFailed : null;
+    });
+    if (saved.isOk) Navigator.of(context).maybePop();
   }
 
   @override
@@ -442,6 +485,12 @@ class _FindMyServerPanelState extends ConsumerState<FindMyServerPanel> {
               loading: _saving,
               onPressed: _saving ? null : () => unawaited(_useNew(hit)),
             ),
+            if (_check == _Check.verified && hit.savedSignInWorks)
+              StashButton(
+                key: const ValueKey<String>('start-add-address'),
+                label: l.startAddAsAddress,
+                onPressed: _saving ? null : () => unawaited(_addAsAddress(hit)),
+              ),
             StashButton(
               key: const ValueKey<String>('start-not-mine'),
               label: l.startNotMine,

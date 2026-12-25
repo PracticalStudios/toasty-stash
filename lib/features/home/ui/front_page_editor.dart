@@ -18,6 +18,7 @@ import '../../browse/domain/saved_filter.dart';
 import '../../browse/ui/browse_sheet.dart';
 import '../../connection/auth_recovery.dart';
 import '../domain/home_rows.dart';
+import '../state/home_chip_prefetcher.dart' show holdHomePrefetch;
 import '../state/home_controller.dart';
 import 'home_strings.dart';
 
@@ -32,13 +33,16 @@ Future<void> showFrontPageEditor(BuildContext context, WidgetRef ref) async {
       ValueNotifier<List<Map<String, dynamic>>>(start);
   final AppLocalizations l = AppLocalizations.of(context);
   try {
-    await showBrowseSheet<void>(
-      context,
-      title: l.homeEditorTitle,
-      tall: true,
-      body: (BuildContext sheet) => _EditorBody(rows: rows),
-      footer: (BuildContext sheet) =>
-          _EditorFooter(rows: rows, start: start, homeContext: context),
+    await holdHomePrefetch<void>(
+      ref,
+      showBrowseSheet<void>(
+        context,
+        title: l.homeEditorTitle,
+        tall: true,
+        body: (BuildContext sheet) => _EditorBody(rows: rows),
+        footer: (BuildContext sheet) =>
+            _EditorFooter(rows: rows, start: start, homeContext: context),
+      ),
     );
   } finally {
     rows.dispose();
@@ -278,7 +282,7 @@ Future<void> _undo(
   List<Map<String, dynamic>> before,
 ) async {
   final AppLocalizations l = AppLocalizations.of(context);
-  final Result<List<Map<String, dynamic>>> r = await ctl.save(before);
+  final Result<List<Map<String, dynamic>>> r = await ctl.save(before, restorePicks: true);
   if (!context.mounted) return;
   showStashToast(
     context,
@@ -294,10 +298,7 @@ void _reportFailure(BuildContext context, WidgetRef ref, Failure failure) {
   if (isAuthRecoveryFailure(failure)) {
     ref.read(authRecoveryProvider.notifier).report(failure);
   }
-  showStashToast(
-    context,
-    message: l.homeEditorSaveFailed,
-  );
+  showStashToast(context, message: l.homeEditorSaveFailed);
 }
 
 /// "Add a row": the web UI's built-in rows, then the saved filters that

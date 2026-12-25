@@ -27,6 +27,8 @@ import 'feed_queue_retry.dart';
 
 export 'feed_pending_cap.dart';
 
+part 'feed_pending_merge.dart';
+
 /// An edit of the saved state (the same shape as `PendingStateEdit`).
 typedef PendingStateEdit = FeedAlgorithmState Function(FeedAlgorithmState);
 
@@ -356,10 +358,10 @@ class FeedPendingQueues {
   /// Call only once the edit went through and [from] is gone.
   void moveServer(String from, String to) {
     if (from == to || _owner(to) == from) return;
-    final List<PendingStateEdit> edits = <PendingStateEdit>[
+    final List<PendingStateEdit> edits = _withoutRepeats(<PendingStateEdit>[
       ...?_edits.remove(from),
       ...?_edits.remove(to),
-    ];
+    ]);
     final List<FeedLeaveSave> leaving = <FeedLeaveSave>[
       ...?_leaving.remove(from),
     ];
@@ -554,10 +556,10 @@ class FeedPendingQueues {
     final String owner = _owner(id);
     // Kept even while [owner] is being deleted (forget keeps what is
     // queued until [clearServer]); older than anything queued since.
-    _edits[owner] = capEditGroups(<PendingStateEdit>[
-      ...saved,
-      ...?_edits[owner],
-    ], feedPendingQueueCap);
+    _edits[owner] = capEditGroups(
+      _withoutRepeats(<PendingStateEdit>[...saved, ...?_edits[owner]]),
+      feedPendingQueueCap,
+    );
     if (owner != id) {
       _persist(owner);
       _persist(id);

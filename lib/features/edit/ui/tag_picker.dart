@@ -589,7 +589,21 @@ class _TagPickerBodyState extends ConsumerState<_TagPickerBody> {
               ],
             ),
           ),
-        if (_tri) BrowseSectionLabel(l.tagPickerTriLegend),
+        if (_tri)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              StashTokens.space4,
+              StashTokens.space4,
+              StashTokens.space4,
+              StashTokens.space2,
+            ),
+            child: Text(
+              l.tagPickerTriLegend,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: StashPalette.of(context).textMuted,
+              ),
+            ),
+          ),
       ],
       search: Padding(
         padding: const EdgeInsets.symmetric(

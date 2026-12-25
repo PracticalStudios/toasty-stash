@@ -13,7 +13,7 @@ extension _ReelsGestures on ReelsController {
   void _onTap(bool isPlaying) {
     final sc = _sc;
     if (sc == null || sc.overlay != ReelsOverlay.none) return;
-    if (!_hasSettledPlayer) return;
+    if (!_hasSettledPlayer || _tapRestored()) return;
     if (isPlaying) {
       _emit(ReelsPause(sc.settledPage));
       _setScreen(sc.copyWith(isPaused: true));
@@ -21,6 +21,24 @@ extension _ReelsGestures on ReelsController {
       _emit(ReelsPlay(sc.settledPage));
       _setScreen(sc.copyWith(isPaused: false));
     }
+  }
+
+  /// A play/pause tap on a restored reel still loading flips how it comes
+  /// back. No play or pause command: the kept position stays.
+  bool _tapRestored() {
+    final sc = _sc!;
+    final page = sc.settledPage;
+    if (sc.restoredPage != page) return false;
+    final job = sc.settleJob;
+    final held = (job?.held ?? false) || sc.pausedPage == page;
+    _setScreen(
+      sc.copyWith(
+        isPaused: !held,
+        pausedPage: held ? null : page,
+        settleJob: job == null ? null : ReelsSettleJob(job.page, job.stage),
+      ),
+    );
+    return true;
   }
 
   /// Press and hold = 2x (D51.2; replaces the fork's long-press scrub,
@@ -76,6 +94,7 @@ extension _ReelsGestures on ReelsController {
           );
         }
       case ReelsKey.enter:
+        if (_tapRestored()) return;
         if (_hasSettledPlayer) {
           if (k.isPlaying) {
             _emit(ReelsPause(sc.settledPage));

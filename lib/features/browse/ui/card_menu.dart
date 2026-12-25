@@ -4,7 +4,7 @@
 /// rows that do not apply left out (never greyed). No queue exists (D45),
 /// so Play next / Add to queue never show.
 ///
-/// Rows, in order (scene): Go to performer · Go to studio · Go to tag ·
+/// Rows, in order (scene): Play from here (in a list of videos, D260) | Go to performer · Go to studio · Go to tag ·
 /// Rate · Add tag (D93 1 A) · Save to… (D104 4 C) · Like · O-counter +1 | More like this ·
 /// Less like this · Never show… (D77) | Details. A gallery starts with
 /// Open images and has no Rate, so its Add tag opens the write group.
@@ -65,6 +65,7 @@ class CardMenuRow {
 
 /// Keys of the shared rows.
 abstract final class CardMenuKeys {
+  static const Key playFrom = ValueKey<String>('card-menu-play-from');
   static const Key openImages = ValueKey<String>('card-menu-open-images');
   static const Key goPerformer = ValueKey<String>('card-menu-go-performer');
   static const Key goStudio = ValueKey<String>('card-menu-go-studio');
@@ -95,6 +96,7 @@ Future<void> showCardMenu(
   FeedPost? likePost,
   Key likeKey = const ValueKey<String>('card-menu-like'),
   VoidCallback? onOpenImages,
+  VoidCallback? onPlayFrom,
   int? rating100,
   bool forYou = true,
   bool home = false,
@@ -148,6 +150,15 @@ Future<void> showCardMenu(
                   },
           );
       final List<List<Widget>> groups = <List<Widget>>[
+        <Widget>[
+          if (onPlayFrom != null)
+            row(
+              CardMenuKeys.playFrom,
+              l.cardMenuPlayFromHere,
+              Icons.play_arrow_rounded,
+              onPlayFrom,
+            ),
+        ],
         <Widget>[
           if (onOpenImages != null)
             row(
@@ -369,7 +380,15 @@ Future<void> _oPlus(
   final AppLocalizations l = AppLocalizations.of(context);
   final SceneDetailSource? source = ref.read(sceneDetailSourceProvider);
   if (source == null) return;
-  final Result<int> r = await source.changeO(id, OCountChange.increment);
+  Future<int?> count() async =>
+      (await source.load(id)).valueOrNull?.card.oCounter;
+  // The count before the +1, asked for alongside it (nothing waits).
+  final Future<int?> before = count();
+  final Result<int> r = await settleAddedO(
+    await source.changeO(id, OCountChange.increment),
+    before: before,
+    read: count,
+  );
   if (!context.mounted) return;
   switch (r) {
     case Ok<int>(:final int value):

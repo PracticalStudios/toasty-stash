@@ -12,6 +12,7 @@ import '../../../ui/ui.dart';
 import '../../browse/model/browse_kind.dart';
 import '../../browse/thumbs/card_preview_scope.dart';
 import '../../browse/ui/browse_strings.dart';
+import '../../browse/ui/play_all.dart';
 import '../../home/state/home_lists.dart';
 import '../../home/ui/home_chip_bar.dart';
 import '../data/entity_detail_source.dart'
@@ -506,6 +507,11 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
       });
     }
 
+    // Read only where the bar has a button that needs the list's items.
+    final bool playable =
+        spec != null &&
+        (spec.kind == BrowseKind.scene || spec.kind == BrowseKind.image) &&
+        EntityChannelActions.watchPlayable(ref, spec);
     final double width = MediaQuery.sizeOf(context).width;
     final bool wide = width >= EntityChannelLayout.wideMinWidth;
     final double gutter = width < StashTokens.roomyContentWidth
@@ -557,6 +563,7 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
               ),
             listSwap(
               EntityChannelGrid(
+                listName: widget.detail.name,
                 key: ValueKey<String>('entity-channel-${spec.key}'),
                 spec: spec,
                 gutter: gutter,
@@ -607,7 +614,19 @@ class _EntityChannelPageState extends ConsumerState<EntityChannelPage>
                 rowsLoading: loading,
                 actions: spec == null
                     ? const <HomeChipAction>[]
-                    : EntityChannelActions.of(context, spec, widget.actions),
+                    : EntityChannelActions.of(
+                        context,
+                        spec,
+                        widget.actions,
+                        widget.detail.name,
+                        playable: playable,
+                        waiting: ref.watch(playAllWaitingProvider) == spec.key,
+                        stillShown: () =>
+                            mounted &&
+                            _shownSpec?.key == spec.key &&
+                            _shownSpec?.query.sort.sortKey ==
+                                spec.query.sort.sortKey,
+                      ),
                 onSelect: (String id) {
                   final EntityChannelChip? c = EntityChannelChip.fromId(id);
                   if (c != null) _select(c);

@@ -769,7 +769,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get settingsRetry;
 
   /// No description provided for @settingsLoadFailedTitle.
@@ -1690,6 +1690,18 @@ abstract class AppLocalizations {
   /// **'Version, what\'s new, licenses'**
   String get setSectionAboutDesc;
 
+  /// No description provided for @setSectionSupportLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Support the app'**
+  String get setSectionSupportLabel;
+
+  /// No description provided for @setSectionSupportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Patreon'**
+  String get setSectionSupportDesc;
+
   /// No description provided for @setSectionJobsLabel.
   ///
   /// In en, this message translates to:
@@ -2491,7 +2503,7 @@ abstract class AppLocalizations {
   /// No description provided for @setFieldShowChildTagContentDesc.
   ///
   /// In en, this message translates to:
-  /// **'Tag pages also list items tagged with child tags'**
+  /// **'Tag pages also list items tagged with sub-tags'**
   String get setFieldShowChildTagContentDesc;
 
   /// No description provided for @setFieldShowChildStudioContentLabel.
@@ -4033,7 +4045,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseRetry.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get browseRetry;
 
   /// No description provided for @browseLoadMoreFailed.
@@ -4732,6 +4744,12 @@ abstract class AppLocalizations {
   /// **'Date'**
   String get browseCritDate;
 
+  /// No description provided for @browseCritProductionDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Production date'**
+  String get browseCritProductionDate;
+
   /// No description provided for @browseCritCreated.
   ///
   /// In en, this message translates to:
@@ -5035,7 +5053,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseEditorLookupFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t search. Try again.'**
+  /// **'Couldn\'t search.'**
   String get browseEditorLookupFailed;
 
   /// No description provided for @browseGenderMale.
@@ -5413,7 +5431,7 @@ abstract class AppLocalizations {
   /// No description provided for @sceneErrorBody.
   ///
   /// In en, this message translates to:
-  /// **'Something went wrong. Try again.'**
+  /// **'Something went wrong.'**
   String get sceneErrorBody;
 
   /// No description provided for @sceneNoServerTitle.
@@ -6037,7 +6055,7 @@ abstract class AppLocalizations {
   /// No description provided for @entityErrorBody.
   ///
   /// In en, this message translates to:
-  /// **'Something went wrong. Try again.'**
+  /// **'Something went wrong.'**
   String get entityErrorBody;
 
   /// No description provided for @entityFavorite.
@@ -6921,6 +6939,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit server'**
   String get authRecoveryAction;
+
+  /// No description provided for @stashPublicBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash blocks public access'**
+  String get stashPublicBlockedTitle;
+
+  /// No description provided for @stashPublicBlockedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash blocks public addresses until a username and password are set. Set them in Stash under Settings > Security.'**
+  String get stashPublicBlockedBody;
+
+  /// No description provided for @stashUntrustedProxyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash doesn\'t trust the proxy'**
+  String get stashUntrustedProxyTitle;
+
+  /// No description provided for @stashUntrustedProxyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash doesn\'t trust the proxy in front of it. Add the proxy\'s address to trusted_proxies in Stash\'s config.'**
+  String get stashUntrustedProxyBody;
+
+  /// No description provided for @shellPublicBlockedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash blocks public access until a password is set.'**
+  String get shellPublicBlockedBanner;
+
+  /// No description provided for @shellUntrustedProxyBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash doesn\'t trust the proxy. Add it to trusted_proxies.'**
+  String get shellUntrustedProxyBanner;
 
   /// No description provided for @playerSpeed.
   ///
@@ -7843,7 +7897,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeErrorBody.
   ///
   /// In en, this message translates to:
-  /// **'Check your connection and try again.'**
+  /// **'Check your connection.'**
   String get homeErrorBody;
 
   /// No description provided for @homeEmptyTitle.
@@ -8965,7 +9019,7 @@ abstract class AppLocalizations {
   /// No description provided for @editLoadFailedBody.
   ///
   /// In en, this message translates to:
-  /// **'Check the connection and try again.'**
+  /// **'Check the connection.'**
   String get editLoadFailedBody;
 
   /// No description provided for @editNotFound.
@@ -9301,7 +9355,7 @@ abstract class AppLocalizations {
   /// No description provided for @editFieldChildTags.
   ///
   /// In en, this message translates to:
-  /// **'Child tags'**
+  /// **'Sub-tags'**
   String get editFieldChildTags;
 
   /// No description provided for @editFieldDescription.
@@ -9313,7 +9367,7 @@ abstract class AppLocalizations {
   /// No description provided for @editFieldDuration.
   ///
   /// In en, this message translates to:
-  /// **'Length'**
+  /// **'Duration'**
   String get editFieldDuration;
 
   /// No description provided for @editFieldContainingGroups.
@@ -9583,7 +9637,7 @@ abstract class AppLocalizations {
   /// No description provided for @editIssueParentAndChild.
   ///
   /// In en, this message translates to:
-  /// **'A tag can\'t be both parent and child'**
+  /// **'A tag can\'t be both parent and sub-tag'**
   String get editIssueParentAndChild;
 
   /// No description provided for @editPickerTitle.
@@ -10003,7 +10057,7 @@ abstract class AppLocalizations {
   /// No description provided for @adminLoadFailedBody.
   ///
   /// In en, this message translates to:
-  /// **'Check the connection and try again.'**
+  /// **'Check the connection.'**
   String get adminLoadFailedBody;
 
   /// No description provided for @adminModeJobs.
@@ -10654,10 +10708,64 @@ abstract class AppLocalizations {
   /// **'In development'**
   String get adminChangelogInDevelopment;
 
+  /// No description provided for @adminChangelog110PlayAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Play all: play any list of videos from the top, or start at one with “Play from here”'**
+  String get adminChangelog110PlayAll;
+
+  /// No description provided for @adminChangelog110Slideshow.
+  ///
+  /// In en, this message translates to:
+  /// **'Slideshow button on image lists and gallery pages'**
+  String get adminChangelog110Slideshow;
+
+  /// No description provided for @adminChangelog110ReelsControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Reels controls hide while you watch. Tap to bring them back, or turn this off in Settings'**
+  String get adminChangelog110ReelsControls;
+
+  /// No description provided for @adminChangelog110ReelsReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reels loads again after you sign in again or switch servers'**
+  String get adminChangelog110ReelsReload;
+
+  /// No description provided for @adminChangelog110Background.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos pause when you leave the app, and you come back to where you were'**
+  String get adminChangelog110Background;
+
+  /// No description provided for @adminChangelog110HomeChips.
+  ///
+  /// In en, this message translates to:
+  /// **'Home loads its chips ahead, so they open faster'**
+  String get adminChangelog110HomeChips;
+
+  /// No description provided for @adminChangelog110Stash032.
+  ///
+  /// In en, this message translates to:
+  /// **'If Stash blocks an address or proxy, the app names the setting'**
+  String get adminChangelog110Stash032;
+
+  /// No description provided for @adminChangelog101Servers.
+  ///
+  /// In en, this message translates to:
+  /// **'Newer Stash servers are accepted'**
+  String get adminChangelog101Servers;
+
+  /// No description provided for @adminChangelog101OlderServers.
+  ///
+  /// In en, this message translates to:
+  /// **'A server older than v0.30.0 now connects, with a notice you can dismiss'**
+  String get adminChangelog101OlderServers;
+
   /// No description provided for @adminChangelog100Connect.
   ///
   /// In en, this message translates to:
-  /// **'Connect to a Stash v0.31.1 server with a one-time setup, sign-in and a server chooser'**
+  /// **'Connect to your Stash server: one-time setup, sign-in and a server chooser'**
   String get adminChangelog100Connect;
 
   /// No description provided for @adminChangelog100Home.
@@ -10693,13 +10801,19 @@ abstract class AppLocalizations {
   /// No description provided for @adminChangelog100Edit.
   ///
   /// In en, this message translates to:
-  /// **'Edit and delete for all eight kinds, and create for performers, studios, tags, groups, galleries and markers'**
+  /// **'Edit and delete for scenes, galleries, images, performers, studios, tags, groups and markers'**
   String get adminChangelog100Edit;
+
+  /// No description provided for @adminChangelog100Create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create for performers, studios, tags, groups, galleries and markers'**
+  String get adminChangelog100Create;
 
   /// No description provided for @adminChangelog100Settings.
   ///
   /// In en, this message translates to:
-  /// **'Server settings, running and stopping server tasks, a view-only server log, statistics and this about page'**
+  /// **'Server settings, running and stopping server tasks, a view-only server log, statistics and About'**
   String get adminChangelog100Settings;
 
   /// No description provided for @adminChangelog100Offline.
@@ -15760,6 +15874,12 @@ abstract class AppLocalizations {
   /// **'O-counter +1'**
   String get cardMenuOPlus;
 
+  /// Card menu row (D260): play the list from this video
+  ///
+  /// In en, this message translates to:
+  /// **'Play from here'**
+  String get cardMenuPlayFromHere;
+
   /// Card menu and For you feedback (D72.2, D77)
   ///
   /// In en, this message translates to:
@@ -16576,6 +16696,12 @@ abstract class AppLocalizations {
   /// **'Reels fill the screen'**
   String get reelsFillScreen;
 
+  /// Settings (D263): the Reels row that hides the buttons and titles over the video after a few seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide controls while watching'**
+  String get reelsHideControls;
+
   /// Card ⋮ menu (D93 1 A): opens the shared tag picker for a scene or gallery card; greyed offline.
   ///
   /// In en, this message translates to:
@@ -16621,7 +16747,7 @@ abstract class AppLocalizations {
   /// Tag picker legend in tri-state mode (D93 6 C): live state, and the tap cycle.
   ///
   /// In en, this message translates to:
-  /// **'Check mark: all. Minus: some. Empty box: none. A tap cycles add, remove, leave.'**
+  /// **'Tap a box to add, remove or keep.'**
   String get tagPickerTriLegend;
 
   /// Tri-state picker footer (D93 6 C): how many tags will change.
@@ -16726,18 +16852,6 @@ abstract class AppLocalizations {
   /// **'Fitted'**
   String get reelsPinchFitted;
 
-  /// About page (D101 Q1 A): row that opens the Support page.
-  ///
-  /// In en, this message translates to:
-  /// **'Support the app'**
-  String get adminAboutSupport;
-
-  /// About page (D101 Q1 A): what the Support row holds.
-  ///
-  /// In en, this message translates to:
-  /// **'Patreon'**
-  String get adminAboutSupportDesc;
-
   /// About page (D101 Q4 A): group heading for the project links.
   ///
   /// In en, this message translates to:
@@ -16798,16 +16912,10 @@ abstract class AppLocalizations {
   /// **'Opens in your browser. Nothing is unlocked in the app; it is the same for everyone.'**
   String get supportBrowserNote;
 
-  /// Support page (D101 Q2 B): heading above the short paragraph.
+  /// Support page: the line at the end of the page.
   ///
   /// In en, this message translates to:
-  /// **'What your support pays for'**
-  String get supportPaysTitle;
-
-  /// Support page (D101 Q2 B): short paragraph on where the money goes.
-  ///
-  /// In en, this message translates to:
-  /// **'Time to build and fix things, and to test on real phones and tablets. Nothing more.'**
+  /// **'Your support helps develop and maintain the app.'**
   String get supportPaysBody;
 
   /// Gallery posts open in choice (D99.5, was Theater): the viewer showing the gallery's photos in pages. The default.
@@ -17449,7 +17557,7 @@ abstract class AppLocalizations {
   /// Custom theme editor: guard-rail note when nothing was moved.
   ///
   /// In en, this message translates to:
-  /// **'Nothing needed fixing. Text stays at 4.5:1 or better, whatever you pick.'**
+  /// **'Nothing needed fixing'**
   String get settingsThemeGuardNone;
 
   /// Custom theme editor: heading of the list of moved colors.
@@ -17764,6 +17872,24 @@ abstract class AppLocalizations {
   /// **'{position} / {total}'**
   String playlistPosition(int position, int total);
 
+  /// Screen reader label of the arrow that opens the playing list.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the list'**
+  String get playlistShowList;
+
+  /// Screen reader label of the arrow that closes the playing list.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the list'**
+  String get playlistHideList;
+
+  /// Title over the recommendations shown while a list of videos plays.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get playerSuggestions;
+
   /// Up next panel button.
   ///
   /// In en, this message translates to:
@@ -18025,7 +18151,7 @@ abstract class AppLocalizations {
   /// Task page load problem detail.
   ///
   /// In en, this message translates to:
-  /// **'Check the connection to the server and try again.'**
+  /// **'Check the connection to the server.'**
   String get tasksLoadFailedDetail;
 
   /// Retry button.
@@ -18853,7 +18979,7 @@ abstract class AppLocalizations {
   /// Find my server (D106.3, review P2-1): the check timed out or the answer proved nothing, so it was not a key refusal.
   ///
   /// In en, this message translates to:
-  /// **'The address didn’t answer. Try again.'**
+  /// **'The address didn’t answer.'**
   String get findCheckNoAnswer;
 
   /// Image viewer grid: screen-reader label of the page counter, whose visible text is "{page} / {total}".
@@ -19597,7 +19723,7 @@ abstract class AppLocalizations {
   /// D223: error block body for an unread saved sign-in.
   ///
   /// In en, this message translates to:
-  /// **'The saved sign-in couldn\'t be read on this device. Try again.'**
+  /// **'The saved sign-in couldn\'t be read on this device.'**
   String get credentialsUnreadBody;
 
   /// D223: shell strip text for an unread saved sign-in.
@@ -19609,7 +19735,7 @@ abstract class AppLocalizations {
   /// D223: re-reads the saved sign-in; never writes or deletes.
   ///
   /// In en, this message translates to:
-  /// **'Retry'**
+  /// **'Try again'**
   String get credentialsUnreadRetry;
 
   /// Reels (D229): section of the Filter window with the picked performers, studios, groups, tags and the saved filter; also the title of the picker page.
@@ -20007,6 +20133,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}, picked'**
   String reelsFilterPickedA11y(String label);
+
+  /// Edit server: heading of the list of the server's addresses (home network, Tailscale, internet).
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses'**
+  String get addrSectionTitle;
+
+  /// Edit server: tag of a private (local network) address.
+  ///
+  /// In en, this message translates to:
+  /// **'Home network'**
+  String get addrKindHome;
+
+  /// Edit server: tag of a Tailscale address.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale'**
+  String get addrKindTailscale;
+
+  /// Edit server: tag of a public address.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet'**
+  String get addrKindInternet;
+
+  /// Edit server: mark on the address the app reaches the server at now.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get addrInUse;
+
+  /// Edit server: line on an address that a check found to belong to another server; adding it again checks it again.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used: another server answered here'**
+  String get addrMarked;
+
+  /// Edit server: removes one extra address of the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get addrRemove;
+
+  /// Edit server: opens the window to add another address of this same server.
+  ///
+  /// In en, this message translates to:
+  /// **'Add address'**
+  String get addrAdd;
+
+  /// Title of the window that adds another address to a server.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an address'**
+  String get addrAddTitle;
+
+  /// Help line in the add-address window.
+  ///
+  /// In en, this message translates to:
+  /// **'Another way to reach this same server, such as its Tailscale or home network address.'**
+  String get addrAddHelp;
+
+  /// Button that checks and adds the typed address.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addrAddAction;
+
+  /// Add-address window: the typed address is being checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking {address}…'**
+  String addrChecking(String address);
+
+  /// Add-address window: the address did not answer as Stash.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing answered at {address}.'**
+  String addrNoAnswer(String address);
+
+  /// Add-address window: the address belongs to another Stash.
+  ///
+  /// In en, this message translates to:
+  /// **'That is a different server, so it was not added.'**
+  String get addrNotSame;
+
+  /// Add-address window: the typed address is already in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'This server already has that address.'**
+  String get addrAlready;
+
+  /// Add-address window and server setup: the address belongs to another saved server and was not taken over.
+  ///
+  /// In en, this message translates to:
+  /// **'That address is saved as {name}.'**
+  String addrSavedAs(String name);
+
+  /// Server setup: an edit to an address this app marked as another server cannot be saved until the server's key is typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter this server\'s key to use that address.'**
+  String get addrKeyNeeded;
+
+  /// Server setup: an edit to an address this app marked as another server was refused although a key was typed; the address could not be shown to be the same server.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t prove this address is this server.'**
+  String get addrNotProven;
+
+  /// Add-address window: saving failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The address could not be saved. Try again.'**
+  String get addrSaveFailed;
+
+  /// Add-address window: trusts the self-signed certificate of this address only.
+  ///
+  /// In en, this message translates to:
+  /// **'Trust this certificate'**
+  String get addrTrustCert;
+
+  /// Question when the app cannot prove that an address is a saved server.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this the same server?'**
+  String get sameServerTitle;
+
+  /// Why the question is asked, with the scene count the address reports.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} has {count, plural, =0{no scenes} =1{1 scene} other{{count} scenes}}, so the app can’t tell if it is {name}. If it is, its data is shared.'**
+  String sameServerBody(String address, int count, String name);
+
+  /// Why the question is asked when the scene count could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not read {address}, so it can’t tell if it is {name}. If it is, data is shared.'**
+  String sameServerBodyUnread(String address, String name);
+
+  /// Why the question is asked when the identity proof matched only part of what was remembered.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} looks like {name}, but only part of it could be checked. If it is the same, data is shared.'**
+  String sameServerBodyPartly(String address, String name);
+
+  /// Adds the address to the saved server.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, same server'**
+  String get sameServerYes;
+
+  /// Keeps them as two servers (the default).
+  ///
+  /// In en, this message translates to:
+  /// **'No, a different server'**
+  String get sameServerNo;
+
+  /// Offer after a server was added that proved to be one already saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Same server as {name}?'**
+  String sameServerFoundTitle(String name);
+
+  /// Body of the offer to add an address instead of a second server.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} is {name}, which is already saved. Add it as another address, so it is one server?'**
+  String sameServerFoundBody(String address, String name);
+
+  /// Adds the new address to the saved server (the default).
+  ///
+  /// In en, this message translates to:
+  /// **'Add as address'**
+  String get sameServerAddAddress;
+
+  /// Saves it as its own server.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep as new server'**
+  String get sameServerKeepSeparate;
+
+  /// Find my server: keeps the saved address and adds the found one as a second way in.
+  ///
+  /// In en, this message translates to:
+  /// **'Add as another address'**
+  String get startAddAsAddress;
+
+  /// Body of the offer to merge two saved servers that proved to be one.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} is {name}, which is already saved separately. Merge {name} into {into}, so it is one server?'**
+  String srvMergeFoundBody(String address, String name, String into);
+
+  /// Merges the two saved servers (the default of the offer).
+  ///
+  /// In en, this message translates to:
+  /// **'Merge servers'**
+  String get srvMergeAction;
+
+  /// Leaves the two saved servers as they are.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both servers'**
+  String get srvMergeKeepBoth;
+
+  /// Title while two saved servers are merged.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging servers'**
+  String get srvMergeRunningTitle;
+
+  /// Shown while the merge runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving {from} into {into}. Keep the app open until this finishes.'**
+  String srvMergeRunningBody(String from, String into);
+
+  /// Title after the merge finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers merged'**
+  String get srvMergeDoneTitle;
+
+  /// Result of a finished merge.
+  ///
+  /// In en, this message translates to:
+  /// **'{into} now has both addresses and the data of both.'**
+  String srvMergeDoneBody(String into);
+
+  /// Title when the merge stopped before the end.
+  ///
+  /// In en, this message translates to:
+  /// **'The merge did not finish'**
+  String get srvMergeFailedTitle;
+
+  /// Result of a merge that stopped; a journal, when one was written, finishes it at the next start.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was lost. Try again. If part was done, the app finishes it at the next start.'**
+  String get srvMergeFailedBody;
+
+  /// Closes the merge result.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get srvMergeClose;
 }
 
 class _AppLocalizationsDelegate

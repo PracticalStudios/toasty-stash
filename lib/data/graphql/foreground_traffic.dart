@@ -54,6 +54,15 @@ class ForegroundTraffic {
     return !since.isNegative && since < quiet;
   }
 
+  /// Counts one request of the user's that is not a GraphQL request of its
+  /// own (for example a wait on a page a background read is making). The
+  /// returned function ends it; call it once (a second call changes
+  /// nothing). Times out like a request.
+  void Function() hold() {
+    final _Counted c = _begin();
+    return () => _end(c);
+  }
+
   _Counted _begin() {
     _inFlight++;
     final _Counted c = _Counted();
@@ -89,17 +98,49 @@ class ForegroundTrafficLink extends Link {
   final Set<String> background;
 
   @override
-  Stream<Response> request(Request request, [NextLink? forward]) async* {
+  Stream<Response> request(Request request, [NextLink? forward]) {
     final String? op = request.operation.operationName;
-    if (op != null && background.contains(op)) {
-      yield* forward!(request);
+    // Read in the caller's zone, before the stream starts: a request made
+    // inside [runAsBackgroundTraffic] never counts.
+    final bool background =
+        (op != null && this.background.contains(op)) ||
+        Zone.current[_backgroundZoneKey] == true;
+    return _forward(request, forward!, background);
+  }
+
+  Stream<Response> _forward(
+    Request request,
+    NextLink forward,
+    bool background,
+  ) async* {
+    if (background) {
+      yield* forward(request);
       return;
     }
     final _Counted counted = traffic._begin();
     try {
-      yield* forward!(request);
+      yield* forward(request);
     } finally {
       traffic._end(counted);
     }
   }
 }
+
+const Object _backgroundZoneKey = #stashBackgroundTraffic;
+
+/// Runs [body] so that every GraphQL request it starts is background
+/// traffic: it does not hold back the index build ([ForegroundTraffic.busy]
+/// stays as it is). For reads the user did not ask for (the Home chip
+/// prefetch). A zone value reaches the link through the async chain of the
+/// request.
+T runAsBackgroundTraffic<T>(T Function() body) =>
+    runZoned<T>(body, zoneValues: <Object?, Object?>{_backgroundZoneKey: true});
+
+/// Runs [body] so that every GraphQL request it starts counts as the
+/// user's again, even when the caller itself runs as background traffic.
+T runAsForegroundTraffic<T>(T Function() body) =>
+    runZoned<T>(body, zoneValues: <Object?, Object?>{_backgroundZoneKey: false});
+
+/// The calling code runs inside [runAsBackgroundTraffic] (and not inside a
+/// later [runAsForegroundTraffic]).
+bool get isBackgroundTraffic => Zone.current[_backgroundZoneKey] == true;

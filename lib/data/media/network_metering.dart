@@ -65,3 +65,25 @@ class NetworkMetering {
     return c;
   }
 }
+
+/// A network cost holder whose cached answer can be dropped (a test fake
+/// that models the 10 s cache may implement it).
+abstract interface class CostCacheOwner {
+  void dropCostCache();
+}
+
+/// A fresh answer, never the cached one: for a reader that must see Data
+/// Saver or a switch to mobile data at once (the Home chip prefetch). The
+/// real metering drops its cache first; a [CostCacheOwner] drops its own.
+/// One platform call.
+extension FreshNetworkCost on NetworkMetering {
+  Future<NetworkCost> freshCost() {
+    final Object self = this;
+    if (self is CostCacheOwner) {
+      self.dropCostCache();
+    } else if (runtimeType == NetworkMetering) {
+      _at = null;
+    }
+    return cost();
+  }
+}

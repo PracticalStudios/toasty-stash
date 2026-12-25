@@ -74,6 +74,13 @@ class SettingsRootScreen extends ConsumerWidget {
     }
   }
 
+  /// The heading of an open section. The Support page keeps its own title;
+  /// its row in the list says "Support the app".
+  static String _title(AppLocalizations l, SettingsSectionId id) =>
+      id == SettingsSectionId.support
+      ? l.supportTitle
+      : SettingsStrings.sectionLabel(l, id.name);
+
   // D39: the bottom bar auto-hides on this screen too.
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
@@ -119,7 +126,7 @@ class SettingsRootScreen extends ConsumerWidget {
       return Scaffold(
         key: const ValueKey<String>('settings-compact-section'),
         appBar: AppBar(
-          title: Text(SettingsStrings.sectionLabel(l, current.name)),
+          title: Text(_title(l, current)),
         ),
         body: SettingsSectionDetail(section: current),
       );
@@ -176,7 +183,7 @@ class SettingsRootScreen extends ConsumerWidget {
                       child: Semantics(
                         header: true,
                         child: Text(
-                          SettingsStrings.sectionLabel(l, current.name),
+                          _title(l, current),
                           style: theme.textTheme.titleLarge,
                         ),
                       ),

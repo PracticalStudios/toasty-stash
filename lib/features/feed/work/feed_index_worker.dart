@@ -19,14 +19,21 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../../../app/session/address_in_use.dart'
+    show AddressMemory, addressInUseProvider;
 import '../../../app/session/server_session.dart';
+import '../../../app/session/session_providers.dart'
+    show credentialStoreProvider;
 import '../../../core/logging.dart';
 import '../../../data/connection/credential_store.dart';
+import '../../../data/connection/proxy_settings.dart' show ProxyHeaders;
 import '../../../data/connection/server_registry.dart';
 import '../../../data/connection/stash_server.dart';
 import '../data/feed_source.dart';
@@ -356,9 +363,113 @@ Future<bool> _claim(
   return false;
 }
 
+/// The copy of [server] a background run connects to. A
+/// server with extra addresses is built from the address that answers now,
+/// chosen as the app's session does (ranked, eligible, raced). An address a
+/// foreground identity check marked "not this server" (kept on disk) is never
+/// used: the primary stays. A one-address server skips this, and any failure
+/// keeps the saved primary.
+@visibleForTesting
+Future<StashServer> chooseFeedWorkAddress(
+  StashServer server, {
+  ProviderContainer Function()? containerFactory,
+  AddressMemory? memory,
+  // The store the address probes read their proxy settings from
+  // (the same one the key and headers are read from).
+  CredentialStore? credentials,
+}) async => (await chooseFeedWorkAddressAndKey(
+  server,
+  containerFactory: containerFactory,
+  memory: memory,
+  credentials: credentials,
+)).server;
+
+/// [chooseFeedWorkAddress], and whether the key and proxy headers may be
+/// sent to the chosen address (rule B: [AddressInUse.mayReceiveKey],
+/// the same rule as the app's session, so a private primary on mobile data
+/// or a marked address gets neither).
+Future<({StashServer server, bool keyAllowed})> chooseFeedWorkAddressAndKey(
+  StashServer server, {
+  ProviderContainer Function()? containerFactory,
+  AddressMemory? memory,
+  CredentialStore? credentials,
+}) async {
+  if (server.more.isEmpty) return (server: server, keyAllowed: true);
+  final ProviderContainer container = (containerFactory ??
+      () => ProviderContainer(
+            overrides: credentials == null
+                ? <Override>[]
+                : <Override>[credentialStoreProvider.overrideWithValue(credentials)],
+          ))();
+  try {
+    // This may be another isolate than the app's; its
+    // preferences cache would not see a mark the app wrote later.
+    await (memory ?? AddressMemory()).reload();
+    final String url = await container
+        .read(addressInUseProvider.notifier)
+        .resolve(server)
+        .timeout(const Duration(seconds: 12));
+    final Set<String> marked = await (memory ?? AddressMemory()).excluded(
+      server.id,
+    );
+    final StashServer chosen =
+        url != server.primaryAddress && marked.contains(url)
+        ? server
+        : server.atAddress(url) ?? server;
+    return (
+      server: chosen,
+      keyAllowed: await container
+          .read(addressInUseProvider.notifier)
+          .mayReceiveKey(server, chosen.baseUrl),
+    );
+  } catch (_) {
+    // The primary is kept; it still has to pass the key rule.
+    bool allowed = true;
+    try {
+      allowed = await container
+          .read(addressInUseProvider.notifier)
+          .mayReceiveKey(server, server.primaryAddress);
+    } catch (_) {
+      // Unreadable network: as before multi-address.
+    }
+    return (server: server, keyAllowed: allowed);
+  } finally {
+    container.dispose();
+  }
+}
+
+/// The session of a background Feed run at the address [at]: rule B, no key and
+/// no proxy headers for an address that may not have them ([keyAllowed] false:
+/// marked, or private and not eligible here). Split out so the gate can be
+/// pinned.
+@visibleForTesting
+Future<ServerSession> feedWorkSession(
+  StashServer at, {
+  required bool keyAllowed,
+  required String? key,
+  required CredentialStore credentials,
+  required String serverId,
+}) async {
+  return ServerSession(
+    server: at,
+    apiKey: keyAllowed ? key : null,
+    // D115: the index build talks to the server like the app does (at an
+    // extra address, with that address's own settings).
+    proxyHeaders: keyAllowed
+        ? await readProxyHeaders(credentials, at)
+        : ProxyHeaders.none,
+    sessionId: '$serverId#feed-work',
+  );
+}
+
 /// Opens [serverId]'s saved server, key (secure storage) and index for a
 /// background run.
-Future<FeedWorkTarget?> openFeedWorkTarget(String serverId) async {
+Future<FeedWorkTarget?> openFeedWorkTarget(
+  String serverId, {
+  // Seam for tests: the store the key and proxy headers are read
+  // from. Default: the device's secure storage, with bounded reads.
+  CredentialStore? credentials,
+}) async {
   final ServerRegistryState? saved =
       (await ServerRegistry().load()).valueOrNull;
   StashServer? server;
@@ -368,15 +479,22 @@ Future<FeedWorkTarget?> openFeedWorkTarget(String serverId) async {
   if (server == null) return null;
   // Bounded reads (stuck-UI 11): a hung Keystore fails this run (retried
   // later) instead of holding the background task forever.
-  final CredentialStore credentials =
-      CachingCredentialStore(SecureCredentialStore());
-  final String? key = (await credentials.readApiKey(serverId)).valueOrNull;
-  final ServerSession session = ServerSession(
-    server: server,
-    apiKey: key,
-    // D115: the index build talks to the server like the app does.
-    proxyHeaders: await readProxyHeaders(credentials, server),
-    sessionId: '$serverId#feed-work',
+  final CredentialStore creds =
+      credentials ?? CachingCredentialStore(SecureCredentialStore());
+  final String? key = (await creds.readApiKey(serverId)).valueOrNull;
+  // Multi-address: a server with extra addresses is built from the
+  // address that answers now, chosen as the app's session does (ranked,
+  // eligible, raced). A one-address server skips this. Any failure keeps
+  // the saved primary, as before.
+  final ({StashServer server, bool keyAllowed}) chosen =
+      await chooseFeedWorkAddressAndKey(server, credentials: creds);
+  final StashServer at = chosen.server;
+  final ServerSession session = await feedWorkSession(
+    at,
+    keyAllowed: chosen.keyAllowed,
+    key: key,
+    credentials: creds,
+    serverId: serverId,
   );
   final FeedIndexStore store = FeedIndexStore(
     await openFeedIndexDatabase(serverId),

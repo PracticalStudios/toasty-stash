@@ -131,6 +131,36 @@ class _GridPageState extends State<_GridPage> {
   // the downloads still loading stop unless something else wants them.
 
   @override
+  void initState() {
+    super.initState();
+    MediaDecodeMemory.fullRecorded.addListener(_onFullRecorded);
+  }
+
+  @override
+  void dispose() {
+    MediaDecodeMemory.fullRecorded.removeListener(_onFullRecorded);
+    super.dispose();
+  }
+
+  /// A no-thumbnail full painted somewhere: rebuild once so a cell picks
+  /// it up (after this frame; nothing is decoded for it).
+  void _onFullRecorded() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// The full of a card with no thumbnail, only when some decode of it has
+  /// painted (null otherwise: no decode is started for a cell's sake).
+  ImageProvider<Object>? _paintedFull(ImageCard card) {
+    if (card.isVideo) return null;
+    final ImageProvider<Object>? full = widget.loader?.provider(card.imageUrl);
+    return full != null && MediaDecodeMemory.paintedOf(full) != null
+        ? full
+        : null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
     // D172 Q4 C: while the page's photos are read, its spinner waits
@@ -168,6 +198,13 @@ class _GridPageState extends State<_GridPage> {
   Widget _cells(BuildContext context, List<ImageCard> cards) {
     final ViewerGridGeometry g = widget.geometry;
     final Offset origin = g.stage.topLeft;
+    final List<ImageProvider<Object>?> thumbs = <ImageProvider<Object>?>[
+      for (final ImageCard c in cards) widget.loader?.provider(c.thumbnailUrl),
+    ];
+    final List<ImageProvider<Object>?> fulls = <ImageProvider<Object>?>[
+      for (int i = 0; i < cards.length; i++)
+        thumbs[i] == null ? _paintedFull(cards[i]) : null,
+    ];
     return Stack(
       children: <Widget>[
         Positioned.fill(
@@ -183,27 +220,69 @@ class _GridPageState extends State<_GridPage> {
           if (g.cellRect(cards, i) case final Rect cell)
             Positioned.fromRect(
               rect: cell.shift(-origin),
-              child: widget.hidden == widget.first + i
-                  ? const SizedBox.shrink()
-                  : StashPressable(
-                      key: ValueKey<String>('feed-theater-cell-$i'),
-                      semanticLabel: cards[i].displayTitle,
-                      pressScale: StashTokens.pressScaleCard,
-                      borderRadius: BorderRadius.zero,
-                      minTarget: Size.zero,
-                      onTap: widget.onOpen == null
-                          ? null
-                          : () => widget.onOpen!(widget.first + i, cell),
-                      child: ViewerGridImage(
-                        thumb: widget.loader?.provider(cards[i].thumbnailUrl),
-                        full: widget.fullRes
-                            ? widget.loader?.provider(cards[i].imageUrl)
-                            : null,
-                        size: cell.size,
-                      ),
-                    ),
+              // Blip fix round 2: the cell a photo is moving to is still
+              // built, only not drawn, so its picture loads during the move
+              // and is there on the landing frame (never the loading fill).
+              child: _HiddenWhile(
+                hidden: widget.hidden == widget.first + i,
+                child: StashPressable(
+                  // Another key while hidden: the cell the photo flies from
+                  // is not "the cell" to anything that looks for it; its
+                  // picture is decoded into the cache meanwhile and is found
+                  // there when the cell is back.
+                  key: ValueKey<String>(
+                    widget.hidden == widget.first + i
+                        ? 'feed-theater-cell-hidden-$i'
+                        : 'feed-theater-cell-$i',
+                  ),
+                  semanticLabel: cards[i].displayTitle,
+                  pressScale: StashTokens.pressScaleCard,
+                  borderRadius: BorderRadius.zero,
+                  minTarget: Size.zero,
+                  onTap: widget.onOpen == null
+                      ? null
+                      : () => widget.onOpen!(widget.first + i, cell),
+                  child: ViewerGridImage(
+                    // A card with no thumbnail draws its full photo as its
+                    // picture ONLY when that full is already decoded and
+                    // painted (the flight's photo does not vanish at landing,
+                    // blip rounds 13-14); a full is never decoded for a cell
+                    // alone, so a grid page costs no extra decodes: the cell
+                    // draws the painted decode itself (round 17).
+                    thumb: thumbs[i] ?? fulls[i],
+                    thumbIsFull: thumbs[i] == null && fulls[i] != null,
+                    full: widget.fullRes
+                        ? widget.loader?.provider(cards[i].imageUrl)
+                        : null,
+                    size: cell.size,
+                  ),
+                ),
+              ),
             ),
       ],
     );
   }
+}
+
+/// [child] kept in the tree but not drawn, heard, focused or tapped while
+/// [hidden] (the same wrapper either way, so the wrapper's own place in the
+/// tree is stable; the child itself is a new element when its key changes,
+/// and finds its picture in the image cache).
+class _HiddenWhile extends StatelessWidget {
+  const _HiddenWhile({required this.hidden, required this.child});
+
+  final bool hidden;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: hidden ? 0 : 1,
+    child: IgnorePointer(
+      ignoring: hidden,
+      child: ExcludeFocus(
+        excluding: hidden,
+        child: ExcludeSemantics(excluding: hidden, child: child),
+      ),
+    ),
+  );
 }

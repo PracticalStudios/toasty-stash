@@ -331,10 +331,25 @@ extension _PlayerScreenControls on _PlayerScreenState {
     if (d == null || writer == null || _oSaving) return;
     final AppLocalizations l = AppLocalizations.of(context);
     final String id = d.card.id;
+    final int before = _oCount ?? d.card.oCounter;
+    final SceneDetailSource? source = ref.read(sceneDetailSourceProvider);
     _rebuild(() => _oSaving = true);
-    final Result<int> r = await writer.addO(id);
+    Result<int> r = await writer.addO(id);
     if (!mounted) return;
     _rebuild(() => _oSaving = false);
+    if (source != null) {
+      r = await settleAddedO(
+        r,
+        before: before,
+        read: () async => (await source.load(id)).valueOrNull?.card.oCounter,
+        late: (int value) {
+          if (!mounted || _sceneId != id) return;
+          _rebuild(() => _oCount = value);
+          _savedScenes.add(id);
+        },
+      );
+      if (!mounted) return;
+    }
     switch (r) {
       case Ok<int>(:final int value):
         if (_sceneId == id) _rebuild(() => _oCount = value);
@@ -382,6 +397,6 @@ extension _PlayerScreenControls on _PlayerScreenState {
     final SceneDetail? d = _detail;
     if (d == null) return;
     final Duration at = _service?.state.value.position ?? Duration.zero;
-    await _open(d, at, autoPlay: true);
+    await _open(d, at, autoPlay: _restoredScene != _sceneId);
   }
 }

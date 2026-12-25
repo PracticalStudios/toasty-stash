@@ -25,6 +25,17 @@ class _Shared {
   /// the player is lost while opening, so the reopen on the next lease
   /// plays ([_takeSharedIntent]).
   bool play = false;
+
+  /// A suggestion was opened beside a playing list: the player page opened
+  /// next is over this one ([over]); this one waits under it, paused.
+  bool suggesting = false;
+  Object? over;
+  PlayerService? held;
+  VoidCallback? hold;
+  bool resume = false;
+
+  /// The video [resume] is about.
+  String? resumeFor;
 }
 
 extension _PlayerScreenShared on _PlayerScreenState {
@@ -38,6 +49,9 @@ extension _PlayerScreenShared on _PlayerScreenState {
         _openScreens.any(
           (_PlayerScreenState o) => !o._disposed && o._sceneId == id,
         );
+    for (final _PlayerScreenState o in _openScreens) {
+      if (o._sh.suggesting && !o._disposed) o._coveredBy(this);
+    }
     _openScreens.add(this);
   }
 
@@ -61,7 +75,10 @@ extension _PlayerScreenShared on _PlayerScreenState {
     if (svc == null || !_sharedWithDocked(svc, lease)) return false;
     final PlayerSnapshot s = svc.state.value;
     final PlayableScene scene = playableSceneFromDetail(detail);
-    final Duration? at = _firstScene && widget.startSeconds != null
+    // D260: "Play all" plays the running video from its beginning too.
+    final Duration? at = _playsList
+        ? Duration.zero
+        : _firstScene && widget.startSeconds != null
         ? _seconds(widget.startSeconds!)
         : null;
     _askResumeNow = false;
@@ -157,7 +174,15 @@ extension _PlayerScreenShared on _PlayerScreenState {
   /// that page, which covers it, so the cover pause stopped the video the
   /// page shows and both holds stayed. It closes instead, as a pop does,
   /// and the run goes back to that page ([_handBackRun]).
+  ///
+  /// The same for a suggestion's page over a playing list: it closes, back
+  /// to the list.
   bool get _playerOnAnotherPage {
+    if (_openScreens.any(
+      (_PlayerScreenState o) => identical(o._sh.over, this),
+    )) {
+      return true;
+    }
     final PlayerService? svc = _service;
     if (svc == null) return false;
     return _openScreens.any(
@@ -274,6 +299,16 @@ extension _PlayerScreenShared on _PlayerScreenState {
 
   void _newRun(SceneDetail d, PlayAccountingCarry? carry) {
     final PlayerService svc = _service!;
+    final String? server = ref.read(playbackServerIdProvider);
+    if (carry == null) _sender.startWatch(server, d.card.id);
+    if (dataStamps[d] case final int read) {
+      _sender.noteServer(
+        server,
+        d.card.id,
+        resumeTimeSeconds: d.card.resumeTimeSeconds,
+        stamp: read,
+      );
+    }
     final PlayAccountingPolicy? policy = ref
         .read(playAccountingPolicyProvider)
         .value;
@@ -293,6 +328,9 @@ extension _PlayerScreenShared on _PlayerScreenState {
       serverId: ref.read(playbackServerIdProvider),
       onSaved: _savedScenes.addAll,
       carry: carry,
+      // D260: started from the beginning, the stored resume point stays
+      // until playback reaches it.
+      keepResumeMs: _playsList ? _resumePointOf(d).inMilliseconds : 0,
     );
     _runOnPlayer[svc] = run;
   }

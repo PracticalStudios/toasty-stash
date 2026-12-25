@@ -223,6 +223,7 @@ class SessionImageLoader {
     required this.apiKey,
     this.proxyHeaders = ProxyHeaders.none,
     this.diskCache,
+    this.serverOrigins = const <String>{},
     this.maxRedirects = kMaxRedirectHops,
     this.limits = const ImageFetchLimits(),
     this.isOnline,
@@ -246,6 +247,12 @@ class SessionImageLoader {
 
   /// Optional disk cache; null keeps only Flutter's in-memory cache.
   final ImageDiskCache? diskCache;
+
+  /// Origins (`scheme://host:port`) of every address of the server. A picture
+  /// on one of them is cached on disk without its origin, so the same server
+  /// reached through two addresses shares one cache; empty (the default)
+  /// keeps the full URL as the key. See [ImageDiskCache.keyForUrl].
+  final Set<String> serverOrigins;
   final int maxRedirects;
   final ImageFetchLimits limits;
 
@@ -305,12 +312,17 @@ class SessionImageLoader {
   /// disk copy is written; tests and shutdown paths that need the copy
   /// wait here. O(running writes).
   Future<void> diskWritesSettled() async {
-    while (_diskWrites.isNotEmpty) {
+    while (_diskWrites.isNotEmpty || _legacyMoves.isNotEmpty) {
       await Future.wait(<Future<void>>[
         for (final _DiskWrite w in _diskWrites.values.toList()) w.done,
+        ..._legacyMoves,
       ]);
     }
   }
+
+  /// Moves of a legacy-keyed entry to its new key still running (the old
+  /// entry is removed once the new one reads back).
+  final Set<Future<void>> _legacyMoves = <Future<void>>{};
 
   // -------------------------------------------------------- freshness
   final Map<Uri, int> _urlVersion = <Uri, int>{};
@@ -495,10 +507,13 @@ class SessionImageLoader {
   Future<void> forget(Uri url) async {
     _invalidate(url, clearFailures: false);
     // A write of these bytes still running would commit after the remove.
-    final _DiskWrite? writing = _diskWrites.remove(url.toString());
+    final String key = diskKeyOf(url);
+    final _DiskWrite? writing = _diskWrites.remove(key);
     if (writing != null) await writing.done;
     try {
-      await diskCache?.remove(url.toString());
+      await diskCache?.remove(key);
+      // An entry an older build stored under the full URL text.
+      if (url.toString() != key) await diskCache?.remove(url.toString());
     } catch (_) {
       // A broken cache has nothing to forget.
     }

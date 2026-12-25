@@ -20,9 +20,12 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/session/server_back.dart';
 import '../../../app/session/server_session.dart';
 import '../../../app/session/session_providers.dart';
+import '../../../core/data_stamp.dart';
 import '../../../core/result.dart';
+import '../../../data/models/entities/scene.dart';
 import '../../../data/models/server_info.dart';
 import '../../feed/state/feed_play_record.dart';
 import '../../settings/prefs/app_preferences.dart';
@@ -40,7 +43,8 @@ export '../service/play_activity_sender.dart';
 /// [PlayActivityWriter] over the active session's scene repository
 /// (generated operations): blocked with an offline failure while the
 /// server can't be reached (O10).
-class SessionPlayActivityWriter implements PlayActivityWriter {
+class SessionPlayActivityWriter
+    implements PlayActivityWriter, PlayActivityReader {
   SessionPlayActivityWriter(this.session, {this.onPlayCounted});
 
   final ServerSession session;
@@ -51,6 +55,23 @@ class SessionPlayActivityWriter implements PlayActivityWriter {
 
   @override
   String get serverId => session.server.id;
+
+  @override
+  bool get isClosed => session.isDisposed;
+
+  @override
+  Future<Result<({double resumeTimeSeconds})?>> readActivity(
+    String sceneId,
+  ) async {
+    final Result<SceneDetail?> r = await session.run(
+      () => session.entities.scenes.detail(sceneId),
+    );
+    return r.map(
+      (SceneDetail? d) => d == null
+          ? null
+          : (resumeTimeSeconds: d.card.resumeTimeSeconds ?? 0),
+    );
+  }
 
   @override
   Future<Result<void>> saveActivity(
@@ -149,6 +170,9 @@ const String _noServer = '';
 /// scene resumes where it stopped even when the server did not get the
 /// value. A server removed from the server list loses its entries.
 ///
+/// A point the server has ([markSent]) gives way to a detail read after
+/// that ([serverHasNewer]); an unsent one stays.
+///
 /// Memory O(S) for S scenes played this run; a save copies only that
 /// server's map.
 class LocalResumeStore extends Notifier<Map<String, Map<String, double>>> {
@@ -169,8 +193,36 @@ class LocalResumeStore extends Notifier<Map<String, Map<String, double>>> {
     return const <String, Map<String, double>>{};
   }
 
+  /// (server id, scene id) -> when the kept point reached the server.
+  final Map<(String, String), int> _sentAt = <(String, String), int>{};
+
+  void markSent(String? serverId, String sceneId, double seconds) {
+    final String key = serverId ?? _noServer;
+    if (state[key]?[sceneId] != seconds) return; // A newer one is waiting.
+    _sentAt[(key, sceneId)] = nextDataStamp();
+  }
+
+  /// Drops the unsent point [seconds] (the server's is newer).
+  void giveWay(String? serverId, String sceneId, double seconds) {
+    final String key = serverId ?? _noServer;
+    if (state[key]?[sceneId] != seconds) return;
+    state = <String, Map<String, double>>{
+      ...state,
+      key: <String, double>{...?state[key]}..remove(sceneId),
+    };
+  }
+
+  /// Whether [detail] was read after the kept point reached the server, so
+  /// its resume point is as new or newer (watched on another device since).
+  bool serverHasNewer(String? serverId, String sceneId, Object detail) {
+    final int? sent = _sentAt[(serverId ?? _noServer, sceneId)];
+    final int? read = dataStamps[detail];
+    return sent != null && read != null && read > sent;
+  }
+
   void put(String? serverId, String sceneId, double seconds) {
     final String key = serverId ?? _noServer;
+    _sentAt.remove((key, sceneId));
     state = <String, Map<String, double>>{
       ...state,
       key: <String, double>{...?state[key], sceneId: seconds},
@@ -209,50 +261,82 @@ T _orIfClosed<T>(Ref ref, T Function() read, T fallback) {
 }
 
 /// The app-wide sender, reading the session writer, the settings, the
-/// server policy and the server list at send time.
-final Provider<PlayActivitySender> playActivitySenderProvider =
-    Provider<PlayActivitySender>(
-      (Ref ref) => PlayActivitySender(
-        writer: () => _orIfClosed<PlayActivityWriter?>(
-          ref,
-          () => ref.read(playActivityWriterProvider),
-          null,
-        ),
-        allowed: () => _orIfClosed<bool>(
-          ref,
-          () => trackingAllowed(
-            savePlayHistory: ref
-                .read(playbackPreferencesProvider)
-                .savePlayHistory,
-            policy: ref.read(playAccountingPolicyProvider).value,
-          ),
-          false,
-        ),
-        onLocalResume: (String? server, String id, double s) {
-          void write() => _orIfClosed<void>(
-            ref,
-            () => ref.read(localResumeProvider.notifier).put(server, id, s),
-            null,
-          );
-          // A screen's dispose releases its tracker while the frame builds
-          // or unmounts the tree (Reels left by a route rebuild), where
-          // Riverpod forbids changing a provider: the write then lands
-          // right after the frame, still before any later user action.
-          if (SchedulerBinding.instance.schedulerPhase ==
-              SchedulerPhase.persistentCallbacks) {
-            scheduleMicrotask(write);
-          } else {
-            write();
-          }
-        },
-        knownServers: () => _orIfClosed<Set<String>?>(
-          ref,
-          () => ref.read(knownServerIdsProvider),
-          null,
-        ),
-        log: ref.read(loggerProvider),
+/// server policy and the server list at send time. What is waiting goes
+/// out when the server comes back, or its next session opens.
+final Provider<PlayActivitySender>
+playActivitySenderProvider = Provider<PlayActivitySender>((Ref ref) {
+  ProviderSubscription<int>? back;
+  ProviderSubscription<AsyncValue<PlayAccountingPolicy>>? opened;
+  late final PlayActivitySender sender;
+  sender = PlayActivitySender(
+    writer: () => _orIfClosed<PlayActivityWriter?>(
+      ref,
+      () => ref.read(playActivityWriterProvider),
+      null,
+    ),
+    allowed: () => _orIfClosed<bool>(
+      ref,
+      () => trackingAllowed(
+        savePlayHistory: ref.read(playbackPreferencesProvider).savePlayHistory,
+        policy: ref.read(playAccountingPolicyProvider).value,
       ),
-    );
+      false,
+    ),
+    onLocalResume: (String? server, String id, double s) {
+      void write() => _orIfClosed<void>(
+        ref,
+        () => ref.read(localResumeProvider.notifier).put(server, id, s),
+        null,
+      );
+      // A screen's dispose releases its tracker while the frame builds
+      // or unmounts the tree (Reels left by a route rebuild), where
+      // Riverpod forbids changing a provider: the write then lands
+      // right after the frame, still before any later user action.
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        scheduleMicrotask(write);
+      } else {
+        write();
+      }
+    },
+    knownServers: () => _orIfClosed<Set<String>?>(
+      ref,
+      () => ref.read(knownServerIdsProvider),
+      null,
+    ),
+    onResumeSent: (String? server, String id, double s) => _orIfClosed<void>(
+      ref,
+      () => ref.read(localResumeProvider.notifier).markSent(server, id, s),
+      null,
+    ),
+    onServerNewer: (String? server, String id, double s) => _orIfClosed<void>(
+      ref,
+      () => ref.read(localResumeProvider.notifier).giveWay(server, id, s),
+      null,
+    ),
+    // Followed from the first write that has to wait, on the container: a
+    // provider nobody watches is paused. The policy loads anew for every
+    // session (another server and back, another address, a new sign-in).
+    onWaiting: () => _orIfClosed<void>(ref, () {
+      back ??= ref.container.listen<int>(
+        serverBackCountProvider,
+        (int? _, int _) => unawaited(sender.sendWaiting()),
+      );
+      opened ??= ref.container.listen<AsyncValue<PlayAccountingPolicy>>(
+        playAccountingPolicyProvider,
+        (_, AsyncValue<PlayAccountingPolicy> next) {
+          if (!next.isLoading) unawaited(sender.sendWaiting());
+        },
+      );
+    }, null),
+    log: ref.read(loggerProvider),
+  );
+  ref.onDispose(() {
+    back?.close();
+    opened?.close();
+  });
+  return sender;
+});
 
 // ---------------------------------------------------------------- session
 
@@ -269,6 +353,7 @@ class PlayAccountingRun {
     required this.serverId,
     this.onSaved,
     PlayAccountingCarry? carry,
+    int keepResumeMs = 0,
   }) : _config = config,
        tracker = PlayActivityTracker(
          sceneId: sceneId,
@@ -278,6 +363,7 @@ class PlayAccountingRun {
          currentPosition: position,
          carriedPlayMs: carry?.playedMs ?? 0,
          playCounted: carry?.counted ?? false,
+         keepResumeMs: keepResumeMs,
        ) {
     _timer = Timer(_config.initialDelay, () {
       if (tracker.isReleased) return;

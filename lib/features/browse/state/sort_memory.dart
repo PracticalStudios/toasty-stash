@@ -10,6 +10,10 @@
 ///   `NATURAL_CI` collation, so 2.jpg comes before 10.jpg) until the user
 ///   picks another with "Use as default". A sort changed inside a gallery
 ///   applies to that visit only.
+/// * Home's row chips remember a pick per chip (owner 2026-11-26, D257
+///   mirror): keyed by the chip's content ([homeChipContentKey]), not its
+///   place, so reordering rows keeps every pick. The row's stored sort
+///   stays its default; nothing is written to Stash.
 /// * For you, Feed and Reels keep no sort memory (Reels has its own
 ///   filter).
 ///
@@ -44,6 +48,7 @@ class SortMemoryState {
     this.loaded = false,
     this.browse = const <BrowseKind, SortSpec>{},
     this.galleryImages,
+    this.homeChips = const <String, SortSpec>{},
   });
 
   /// False until the stored value has been read.
@@ -55,6 +60,24 @@ class SortMemoryState {
   /// The user's default for gallery images; null means file name order.
   final SortSpec? galleryImages;
 
+  /// A Home row chip's picked sort per chip content key
+  /// ([homeChipContentKey]); random without its seed.
+  final Map<String, SortSpec> homeChips;
+
+  /// Most Home chip picks kept; the oldest go first.
+  static const int homeChipsLimit = 60;
+
+  /// [picks] without the oldest ones past [homeChipsLimit] (map order is
+  /// write order).
+  static Map<String, SortSpec> capHomeChips(Map<String, SortSpec> picks) {
+    if (picks.length <= homeChipsLimit) return picks;
+    final Map<String, SortSpec> next = <String, SortSpec>{...picks};
+    while (next.length > homeChipsLimit) {
+      next.remove(next.keys.first);
+    }
+    return next;
+  }
+
   /// The order a gallery's images start in.
   SortSpec get galleryImagesDefault => galleryImages ?? galleryFileNameSort;
 
@@ -63,7 +86,7 @@ class SortMemoryState {
       sort.key == galleryImagesDefault.key &&
       sort.direction == galleryImagesDefault.direction;
 
-  static const int version = 1;
+  static const int version = 2;
 
   Map<String, Object?> toJson() => <String, Object?>{
     'v': version,
@@ -72,6 +95,11 @@ class SortMemoryState {
         e.key.segment: _specJson(e.value),
     },
     'galleryImages': ?_nullableJson(galleryImages),
+    if (homeChips.isNotEmpty)
+      'homeChips': <String, Object?>{
+        for (final MapEntry<String, SortSpec> e in homeChips.entries)
+          e.key: _specJson(e.value),
+      },
   };
 
   /// Reads a stored value; anything unreadable is dropped entry by entry.
@@ -91,9 +119,22 @@ class SortMemoryState {
       }
     }
     final SortSpec? g = _specFrom(raw['galleryImages']);
+    final Map<String, SortSpec> homeChips = <String, SortSpec>{};
+    final Object? h = raw['homeChips'];
+    if (h is Map) {
+      for (final MapEntry<Object?, Object?> e in h.entries) {
+        final String key = '${e.key}';
+        final BrowseKind? kind = BrowseKind.fromSegment(key.split('|').first);
+        final SortSpec? s = _specFrom(e.value);
+        if (kind != null && s != null && rememberableHomeChip(kind, s)) {
+          homeChips[key] = s;
+        }
+      }
+    }
     return SortMemoryState(
       loaded: true,
       browse: browse,
+      homeChips: capHomeChips(homeChips),
       galleryImages: g != null && rememberable(BrowseKind.image, g) ? g : null,
     );
   }
@@ -103,6 +144,13 @@ class SortMemoryState {
   static bool rememberable(BrowseKind kind, SortSpec s) =>
       SortCatalog.lookup(kind.entity, s.key) != null &&
       s.key != 'group_scene_number';
+
+  /// What a Home chip remembers: [rememberable] sorts, and For you on a
+  /// scenes or galleries chip (the direction is stored but ignored).
+  static bool rememberableHomeChip(BrowseKind kind, SortSpec s) =>
+      s.key == forYouSortKey
+      ? kind == BrowseKind.scene || kind == BrowseKind.gallery
+      : rememberable(kind, s);
 
   static Map<String, String> _specJson(SortSpec s) => <String, String>{
     'sort': s.key,
@@ -127,8 +175,10 @@ class SortMemoryState {
     Map<BrowseKind, SortSpec>? browse,
     SortSpec? galleryImages,
     bool clearGalleryImages = false,
+    Map<String, SortSpec>? homeChips,
   }) => SortMemoryState(
     loaded: loaded,
+    homeChips: homeChips ?? this.homeChips,
     browse: browse ?? this.browse,
     galleryImages: clearGalleryImages
         ? null
@@ -159,7 +209,7 @@ class SortMemoryStore {
 
   Future<void> write(SortMemoryState s) async {
     final SharedPreferences p = await _preferences();
-    if (s.browse.isEmpty && s.galleryImages == null) {
+    if (s.browse.isEmpty && s.galleryImages == null && s.homeChips.isEmpty) {
       await p.remove(key);
     } else {
       await p.setString(key, jsonEncode(s.toJson()));
@@ -174,6 +224,18 @@ class SortMemoryController extends Notifier<SortMemoryState> {
   Completer<SortMemoryState> _ready = Completer<SortMemoryState>();
   Future<void> _pending = Future<void>.value();
 
+  /// False until the stored record of the active server has been read: an
+  /// early change is not written before then (it would replace the record
+  /// the read is about to merge it into).
+  bool _storedRead = false;
+
+  /// Home chips whose pick was reset before the stored record arrived: the
+  /// merge drops their stored picks too.
+  final Set<String> _earlyForgot = <String>{};
+
+  /// Stored picks the merge dropped because of [_earlyForgot], for an Undo.
+  final Map<String, SortSpec> _droppedByForget = <String, SortSpec>{};
+
   @override
   SortMemoryState build() {
     final String? id = ref.watch(activeServerProvider.select((s) => s?.id));
@@ -183,8 +245,13 @@ class SortMemoryController extends Notifier<SortMemoryState> {
     final Completer<SortMemoryState> previous = _ready;
     final Completer<SortMemoryState> ready = Completer<SortMemoryState>();
     _ready = ready;
+    _storedRead = false;
+    _earlyForgot.clear();
+    _droppedByForget.clear();
     // Anyone still waiting on an earlier server gets this one's answer.
-    if (!previous.isCompleted) ready.future.then(previous.complete);
+    if (!previous.isCompleted) {
+      ready.future.then(previous.complete);
+    }
     if (id == null) {
       _store = null;
       const SortMemoryState empty = SortMemoryState(loaded: true);
@@ -200,9 +267,17 @@ class SortMemoryController extends Notifier<SortMemoryState> {
           return const SortMemoryState(loaded: true);
         })
         .then((SortMemoryState stored) {
+          // A read that lands after a server switch is a no-op.
           if (!ref.mounted || !identical(_store, store)) return;
+          _storedRead = true;
           final SortMemoryState early = state;
-          if (early.browse.isEmpty && early.galleryImages == null) {
+          for (final MapEntry<String, SortSpec> e in stored.homeChips.entries) {
+            if (_earlyForgot.contains(e.key)) _droppedByForget[e.key] = e.value;
+          }
+          if (early.browse.isEmpty &&
+              early.galleryImages == null &&
+              early.homeChips.isEmpty &&
+              _earlyForgot.isEmpty) {
             state = stored;
           } else {
             // Changed before the stored value arrived: keep both.
@@ -213,6 +288,15 @@ class SortMemoryController extends Notifier<SortMemoryState> {
                   ...early.browse,
                 },
                 galleryImages: early.galleryImages,
+                homeChips: SortMemoryState.capHomeChips(<String, SortSpec>{
+                  for (final MapEntry<String, SortSpec> e
+                      in stored.homeChips.entries)
+                    if (!_earlyForgot.contains(e.key) &&
+                        !early.homeChips.containsKey(e.key))
+                      e.key: e.value,
+                  // Early picks go last: each is the newest.
+                  ...early.homeChips,
+                }),
               ),
             );
           }
@@ -233,6 +317,58 @@ class SortMemoryController extends Notifier<SortMemoryState> {
     _set(
       state.copyWith(browse: <BrowseKind, SortSpec>{...state.browse, kind: s}),
     );
+  }
+
+  /// Remembers [sort] as the pick of the Home chip with content key [key]
+  /// (a chip of [kind]); the oldest picks go past [SortMemoryState.homeChipsLimit].
+  void rememberHomeChip(BrowseKind kind, String key, SortSpec sort) {
+    if (!SortMemoryState.rememberableHomeChip(kind, sort)) return;
+    final SortSpec s = SortSpec(sort.key, sort.direction);
+    if (state.homeChips[key] == s) return;
+    final Map<String, SortSpec> next = <String, SortSpec>{...state.homeChips}
+      ..remove(key)
+      ..[key] = s;
+    _set(state.copyWith(homeChips: SortMemoryState.capHomeChips(next)));
+  }
+
+  /// Drops the picks of Home chips that are not among [live] content keys
+  /// (a row deleted or edited meanwhile), so they do not count against the
+  /// cap or come back on a row that happens to match later. Does nothing
+  /// until the stored memory has been read.
+  void pruneHomeChips(Set<String> live) {
+    if (!state.loaded) return;
+    final Map<String, SortSpec> kept = <String, SortSpec>{
+      for (final MapEntry<String, SortSpec> e in state.homeChips.entries)
+        if (live.contains(e.key)) e.key: e.value,
+    };
+    if (kept.length == state.homeChips.length) return;
+    _set(state.copyWith(homeChips: kept));
+  }
+
+  /// "Reset to default" on a Home chip: it shows its stored sort again.
+  void forgetHomeChip(String key) {
+    // Before the stored read the map may lack a stored pick: note it anyway.
+    if (!_storedRead) _earlyForgot.add(key);
+    if (!state.homeChips.containsKey(key)) return;
+    _set(
+      state.copyWith(
+        homeChips: <String, SortSpec>{...state.homeChips}..remove(key),
+      ),
+    );
+  }
+
+  /// Takes back a [forgetHomeChip] made before the stored read arrived (the
+  /// editor's Undo of a delete): the stored pick of [key] survives the merge.
+  void unforgetHomeChip(BrowseKind kind, String key) {
+    if (!_storedRead) {
+      // The merge has not run: it will now keep the stored pick.
+      _earlyForgot.remove(key);
+      return;
+    }
+    // The merge has run: restore the pick it dropped, if it dropped one.
+    _earlyForgot.remove(key);
+    final SortSpec? dropped = _droppedByForget.remove(key);
+    if (dropped != null) rememberHomeChip(kind, key, dropped);
   }
 
   /// Seeds [kind] with [sort] when nothing is remembered for it yet (the
@@ -269,6 +405,7 @@ class SortMemoryController extends Notifier<SortMemoryState> {
     state = next;
     final SortMemoryStore? store = _store;
     if (store == null) return;
+    if (!_storedRead) return;
     _pending = _pending
         .then((_) => store.write(next))
         .catchError((Object e) => logger.warn('Sort memory not saved: $e'));
@@ -288,12 +425,11 @@ sortMemoryProvider = NotifierProvider<SortMemoryController, SortMemoryState>(
 /// a tap on one of its photos and the viewer's grid first page read the
 /// same order — random included. Recomputed — and the collages with it —
 /// when the user picks a new default with "Use as default".
-final Provider<SortSpec> galleryImagesDefaultSortProvider =
-    Provider<SortSpec>((Ref ref) {
-      final SortSpec sort = ref.watch(
-        sortMemoryProvider.select(
-          (SortMemoryState s) => s.galleryImagesDefault,
-        ),
-      );
-      return sort.withResolvedRandom(math.Random().nextInt);
-    });
+final Provider<SortSpec> galleryImagesDefaultSortProvider = Provider<SortSpec>((
+  Ref ref,
+) {
+  final SortSpec sort = ref.watch(
+    sortMemoryProvider.select((SortMemoryState s) => s.galleryImagesDefault),
+  );
+  return sort.withResolvedRandom(math.Random().nextInt);
+});

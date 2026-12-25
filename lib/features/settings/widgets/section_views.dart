@@ -29,6 +29,7 @@ import 'security_panels.dart';
 import 'server_field_tile.dart';
 import 'settings_text.dart';
 import 'stash_box_panel.dart';
+import 'support_view.dart';
 import 'web_ui_only_groups.dart';
 
 export 'app_section_view.dart'
@@ -175,6 +176,7 @@ class SettingsSectionDetail extends StatelessWidget {
       SectionKind.appLocal => AppSectionView(section: section),
       SectionKind.server => ServerSectionView(section: section),
       SectionKind.admin => AdminSectionView(page: _adminPage(section)),
+      SectionKind.support => const SupportView(),
       SectionKind.link => const SizedBox.shrink(),
     };
   }
@@ -489,7 +491,8 @@ class SaveBar extends ConsumerWidget {
                         child: Text(
                           failure is OfflineFailure
                               ? l.settingsOfflineSaveBlocked
-                              : '${SettingsText.failure(l, failure)} ${l.settingsSaveFailedShort}',
+                              // APPU-7: the button below says Try again.
+                              : '${SettingsText.failure(l, failure).replaceFirst(' ${l.settingsRetry}.', '')} ${l.settingsSaveFailedShort}',
                           style: TextStyle(color: theme.colorScheme.error),
                         ),
                       ),

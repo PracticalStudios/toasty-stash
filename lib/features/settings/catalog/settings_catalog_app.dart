@@ -316,4 +316,5 @@ const Map<String, SettingsSectionId> panelRows = <String, SettingsSectionId>{
   'reelsAutoAdvance': SettingsSectionId.feedReels,
   // D90 2b: the Settings row of the "Fill the screen" toggle.
   'reelsFillScreen': SettingsSectionId.feedReels,
+  'reelsHideControls': SettingsSectionId.feedReels,
 };

@@ -140,6 +140,7 @@ abstract final class BrowseStrings {
     'galleries' => l.browseCritGalleries,
     'scenes' => l.browseCritScenes,
     'date' => l.browseCritDate,
+    'production_date' => l.browseCritProductionDate,
     'created_at' => l.browseCritCreated,
     'play_count' => l.browseCritPlayCount,
     'o_counter' => l.browseCritOCounter,

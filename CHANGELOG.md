@@ -7,6 +7,19 @@ and this project intends to use [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
+### Added
+- Play all: play any list of videos from the top, or start at one with “Play from here”.
+- Slideshow button on image lists and gallery pages.
+
+### Changed
+- Reels controls hide while you watch. Tap to bring them back, or turn this off in Settings.
+- Reels loads again after you sign in again or switch servers.
+- Videos pause when you leave the app, and you come back to where you were.
+- Home loads its chips ahead, so they open faster.
+- If Stash blocks an address or proxy, the app names the setting.
+
 ## [1.0.1] - 2026-11-15
 
 ### Changed
@@ -110,6 +123,7 @@ This is a pre-release for testing ahead of 1.0.0. It is not the final release.
 ### Fixed
 - The Reels seek bar responds to touch again when the tab bar hides and in landscape.
 
+[1.1.0]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.1.0
 [1.0.1]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.1
 [1.0.0]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0
 [1.0.0-beta.5]: https://github.com/PracticalStudios/Toasty-Stash/releases/tag/v1.0.0-beta.5

@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/session/server_run.dart';
 import '../../../ui/media/fitted_sliver_list.dart';
 import '../data/browse_source.dart';
 import 'browse_controller.dart' show BrowseListId;
 
 /// Scroll offset per list, kept outside the render state so scrolling
-/// never rebuilds the list. Reset with the session.
+/// never rebuilds the list. Reset with the server.
 class BrowseScrollMemory extends ChangeNotifier {
   final Map<BrowseListId, double> _offsets = <BrowseListId, double>{};
   final Map<BrowseListId, double> _pending = <BrowseListId, double>{};
@@ -21,6 +22,12 @@ class BrowseScrollMemory extends ChangeNotifier {
       _anchors.putIfAbsent(list, FittedListAnchor.new);
 
   double offsetOf(BrowseListId list) => _offsets[list] ?? 0;
+
+  /// The lists scrolled away from their top.
+  Map<BrowseListId, double> scrolled() => <BrowseListId, double>{
+    for (final MapEntry<BrowseListId, double> e in _offsets.entries)
+      if (e.value > 0) e.key: e.value,
+  };
 
   void remember(BrowseListId list, double offset) {
     if (_disposed || _offsets[list] == offset) return;
@@ -55,6 +62,17 @@ final Provider<BrowseScrollMemory> browseScrollMemoryProvider =
     Provider<BrowseScrollMemory>((Ref ref) {
       ref.watch(browseSourceProvider);
       final BrowseScrollMemory memory = BrowseScrollMemory();
-      ref.onDispose(memory.dispose);
+      // A new session of the same server keeps each list's place.
+      final ServerRun run = ref.read(serverRunProvider);
+      final Object? kept = run.kept[BrowseScrollMemory];
+      if (kept is Map<BrowseListId, double>) {
+        kept.forEach(memory.restoreLater);
+      }
+      void keep() => run.kept[BrowseScrollMemory] = memory.scrolled();
+      run.closing.add(keep);
+      ref.onDispose(() {
+        run.closing.remove(keep);
+        memory.dispose();
+      });
       return memory;
     });

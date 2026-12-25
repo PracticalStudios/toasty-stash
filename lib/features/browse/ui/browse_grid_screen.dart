@@ -12,12 +12,12 @@ import '../../../app/router/tab_pages.dart';
 import '../../../app/shell/window_class.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../ui/ui.dart';
 import '../../image/data/image_list_ref.dart';
 import '../../image/ui/image_viewer_route.dart';
 import '../../player/queue/play_queue_holder.dart';
 import '../browse_routes.dart';
 import '../../home/ui/item_open.dart' show entityLocation;
+import '../data/browse_play_list.dart';
 import '../data/browse_source.dart';
 import '../folders/folder_panel.dart';
 import '../folders/folder_source.dart';
@@ -35,10 +35,12 @@ import 'browse_results.dart';
 import 'browse_reveal_skeleton.dart';
 import 'browse_selection_bar.dart';
 import 'browse_sheet.dart';
+import 'browse_strings.dart';
 import 'browse_toolbar.dart';
 import 'card_menu_kinds.dart';
 import 'filter_panel.dart';
 import 'gallery_card_actions.dart';
+import 'play_all.dart';
 import 'scene_card_actions.dart';
 import '../../../app/shell/auto_hide_bars.dart';
 
@@ -355,47 +357,56 @@ class _BrowseGridScreenState extends ConsumerState<BrowseGridScreen>
     showTabPageInPlace(GoRouter.of(context), BrowseRoutes.grid(kind));
   }
 
-  /// "Play all" (D27.1): the list becomes the player queue from its first
-  /// item, with the sliding window of the fork.
-  /// With the first item already loaded the player opens at once and the
-  /// queue fills in the background (D45.5: the player has no queue — R28);
-  /// only an unloaded first item is read first, for at most
-  /// [SceneCardActions.handoffTimeout].
+  /// "Play all" (D27.1, D260): the list plays from its first video, Up
+  /// next is the list. With that video loaded the player opens at once;
+  /// only an unloaded one is read first.
   Future<void> _playAll() async {
-    final AppLocalizations l = AppLocalizations.of(context);
-    final PlayListSource? list = ref
+    final BrowsePlayListSource? list = ref
         .read(browseListProvider(widget.listId).notifier)
         .playListSource();
-    String? first = list == null
-        ? null
-        : ref.read(browseListProvider(widget.listId)).itemAt(0)?.id;
-    if (list != null && first != null) {
-      unawaited(
-        ref
-            .read(playQueueProvider.notifier)
-            .playList(list, 0)
-            .then<void>((_) {}, onError: (Object _) {}),
-      );
-    } else if (list != null) {
-      try {
-        final PlayQueueHolder queue = ref.read(playQueueProvider.notifier);
-        if (await queue
-            .playList(list, 0)
-            .timeout(SceneCardActions.handoffTimeout)) {
-          first = ref.read(playQueueProvider).currentId;
-        }
-      } on Object {
-        first = null; // Slow or failed read: say so (below).
-      }
-    }
-    if (!mounted) return;
-    if (first == null) {
-      showStashToast(context, message: l.browsePlayAllFailed);
-      return;
-    }
-    ref
-        .read(navIntentsProvider)
-        .push(AppRoutes.playerScene(first, askResume: true));
+    if (list == null) return;
+    await playSceneList(
+      context,
+      list: list,
+      name: BrowseStrings.kindPlural(AppLocalizations.of(context), widget.kind),
+      button: widget.listId,
+      unchanged: _sameList(),
+      sceneId: ref.read(browseListProvider(widget.listId)).itemAt(0)?.id,
+    );
+  }
+
+  /// Whether this screen still shows the list, filters and order it shows
+  /// now.
+  bool Function() _sameList() {
+    final BrowseListId id = widget.listId;
+    final BrowseQuery query = ref.read(browseListProvider(id)).query;
+    return () =>
+        mounted &&
+        widget.listId == id &&
+        identical(ref.read(browseListProvider(id)).query, query);
+  }
+
+  /// The photo viewer on this list's first image, slideshow running
+  /// (D260).
+  void _slideshow() {
+    final BrowseListState st = ref.read(browseListProvider(widget.listId));
+    // The list on screen, also while a new order is still loading.
+    final BrowseQuery query = ref
+        .read(browseListProvider(widget.listId).notifier)
+        .shownQuery;
+    final Map<String, dynamic> filter =
+        query.filterInput ?? const <String, dynamic>{};
+    openImageViewer(
+      context,
+      ImageListRef(
+        filter: filter.isEmpty ? null : filter,
+        sort: query.sort,
+        q: query.trimmedQ,
+        perPage: st.perPage,
+        imageId: st.itemAt(0)?.id,
+      ),
+      slideshow: true,
+    );
   }
 
   /// This list and [item]'s position in it, for continuous playback
@@ -507,17 +518,42 @@ class _BrowseGridScreenState extends ConsumerState<BrowseGridScreen>
     _ => null,
   };
 
-  void _sceneMenu(BrowseItem item) => unawaited(
-    SceneCardActions.showMenu(
-      context,
-      ref,
-      sceneId: item.id,
-      title: item.title,
-      onDetails: () => _openDetail(item),
-      likePost: SceneCardActions.likePostOf(item),
-      rating100: item.rating100,
-    ),
-  );
+  void _sceneMenu(BrowseItem item) {
+    final BrowsePlayListSource? list = ref
+        .read(browseListProvider(widget.listId).notifier)
+        .playListSource();
+    final int? at = ref
+        .read(browseListProvider(widget.listId))
+        .pages
+        ?.indexOfId(item.id);
+    unawaited(
+      SceneCardActions.showMenu(
+        context,
+        ref,
+        sceneId: item.id,
+        title: item.title,
+        onDetails: () => _openDetail(item),
+        likePost: SceneCardActions.likePostOf(item),
+        rating100: item.rating100,
+        onPlayFrom: list == null || at == null
+            ? null
+            : () => unawaited(
+                playSceneList(
+                  context,
+                  list: list,
+                  name: BrowseStrings.kindPlural(
+                    AppLocalizations.of(context),
+                    widget.kind,
+                  ),
+                  button: widget.listId,
+                  unchanged: _sameList(),
+                  index: at,
+                  sceneId: item.id,
+                ),
+              ),
+      ),
+    );
+  }
 
   /// An image opens the viewer on this list at the image's position, so
   /// swiping walks the list in its order (P3.1, D27).
@@ -756,10 +792,21 @@ class _BrowseGridScreenState extends ConsumerState<BrowseGridScreen>
         if (kind == BrowseKind.scene)
           BrowseHeaderAction(
             id: 'play-all',
-            icon: Icons.playlist_play_rounded,
+            icon: Icons.play_arrow_rounded,
+            glyphSize: 22,
             label: l.browsePlayAll,
+            loading: ref.watch(playAllWaitingProvider) == widget.listId,
             onPressed: (ref.watch(browseListProvider(list)).count ?? 0) > 0
                 ? () => unawaited(_playAll())
+                : null,
+          ),
+        if (kind == BrowseKind.image)
+          BrowseHeaderAction(
+            id: 'slideshow',
+            icon: Icons.slideshow_rounded,
+            label: l.imageSlideshowStart,
+            onPressed: (ref.watch(browseListProvider(list)).count ?? 0) > 0
+                ? _slideshow
                 : null,
           ),
       ],

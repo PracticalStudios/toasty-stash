@@ -29,6 +29,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../data/media/session_images.dart';
 import '../../../data/repos/entities/entity_repositories.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../ui/media/media_decode_memory.dart';
 import '../../../ui/ui.dart';
 import '../../feed/ui/feed_media_controls.dart' show feedMediaShadow;
 import 'viewer_grid_cell.dart';

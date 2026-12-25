@@ -10,6 +10,7 @@ import '../../../ui/ui.dart';
 import '../../player/domain/stream_fallback.dart'
     show quietRetryDelay, quietRetryLimit;
 import '../../player/domain/stream_selection.dart' show PlaybackSource;
+import '../../player/service/audio_noisy.dart';
 import '../../player/service/player_providers.dart';
 import '../../player/service/player_service.dart';
 
@@ -60,18 +61,50 @@ class ViewerClip extends ConsumerStatefulWidget {
   ConsumerState<ViewerClip> createState() => _ViewerClipState();
 }
 
-class _ViewerClipState extends ConsumerState<ViewerClip> {
+class _ViewerClipState extends ConsumerState<ViewerClip>
+    with WidgetsBindingObserver {
   PlayerService? _player;
   bool _failedReported = false;
   Timer? _retryTimer;
   int _retries = 0;
   bool _started = false;
   bool _endReported = false;
+  StreamSubscription<void>? _noisy;
+
+  /// Headphones were removed, or the app was left before the clip ever
+  /// played: this clip stays paused.
+  bool _held = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _noisy = ref
+        .read(audioNoisyProvider)
+        .becomingNoisy
+        .listen((_) => _hold());
+    // Made while the app is away (a slideshow moved on).
+    final AppLifecycleState? life = WidgetsBinding.instance.lifecycleState;
+    _held =
+        life == AppLifecycleState.hidden || life == AppLifecycleState.paused;
     unawaited(_open());
+  }
+
+  /// E7, as the other video surfaces: the clip pauses. A slideshow does not
+  /// wait for a paused clip; it counts on as after a clip's end.
+  void _hold() {
+    _held = true;
+    unawaited(_player?.pause());
+    widget.onEvent?.call(ViewerClipEvent.ended);
+    _onState();
+  }
+
+  /// Left before it ever played: it must not start with sound by itself at
+  /// unlock, so it waits on its first frame. A clip that was playing goes on
+  /// at return as before.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden && !_started) _hold();
   }
 
   Future<void> _open() async {
@@ -90,7 +123,11 @@ class _ViewerClipState extends ConsumerState<ViewerClip> {
     if (mounted) setState(() {});
     p.state.addListener(_onState);
     final Result<PlaybackSource> r = await p.open(
-      PlayerOpenRequest.directUrl(id: 'image-${widget.id}', url: url),
+      PlayerOpenRequest.directUrl(
+        id: 'image-${widget.id}',
+        url: url,
+        autoPlay: !_held,
+      ),
     );
     if (!mounted || !identical(_player, p)) return;
     if (r case Err<PlaybackSource>(failure: final Failure f)
@@ -126,6 +163,10 @@ class _ViewerClipState extends ConsumerState<ViewerClip> {
     if (p == null || !mounted) return;
     final PlayerSnapshot s = p.state.value;
     if (s.status == PlayerStatus.failed) return _fail();
+    // Paused before it ever played: its own frame, not the loading look.
+    if (_held && !_started && s.isReady && !s.playing) {
+      setState(() => _started = true);
+    }
     if (s.playing && !_started) {
       _retries = 0;
       setState(() => _started = true);
@@ -162,6 +203,8 @@ class _ViewerClipState extends ConsumerState<ViewerClip> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _noisy?.cancel();
     _retryTimer?.cancel();
     final PlayerService? p = _player;
     _player = null;

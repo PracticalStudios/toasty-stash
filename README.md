@@ -124,7 +124,7 @@ Each page has a header, stats, a favorite button, and a row of chips above an en
 ## Requirements
 
 - Android 8.0 (API 26) or newer. The app is built for phones, tablets and foldables.
-- A Stash server running version v0.30.0 through v0.31.1, reachable from the phone.
+- A Stash server running version v0.30.0 through v0.32.1, reachable from the phone.
 
 ## Install
 

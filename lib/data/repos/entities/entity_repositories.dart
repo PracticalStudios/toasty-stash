@@ -1,6 +1,7 @@
 import 'package:graphql_flutter/graphql_flutter.dart';
 
 import '../../../core/logging.dart';
+import '../../../core/data_stamp.dart';
 import '../../../core/result.dart';
 import '../../connection/server_address.dart';
 import '../../graphql/__generated/operations/entities/galleries.graphql.dart';
@@ -154,6 +155,23 @@ class SceneRepository extends EntityRepository<SceneCard, SceneDetail> {
       Mutation$SceneSaveActivity.fromJson(d);
     },
   );
+
+  /// The detail, stamped with when it was asked for ([dataStamps]): the
+  /// player tells an answer read after a resume point reached the server
+  /// from an older one.
+  @override
+  Future<Result<SceneDetail?>> detail(String id) async {
+    final int asked = nextDataStamp();
+    final Result<SceneDetail?> r = await super.detail(id);
+    final Object? d = switch (r) {
+      Ok<SceneDetail?>(:final SceneDetail? value) => value,
+      Err<SceneDetail?>(failure: PartialDataFailure(:final partialData)) =>
+        partialData,
+      _ => null,
+    };
+    if (d is SceneDetail) dataStamps[d] = asked;
+    return r;
+  }
 
   /// Adds one play (E4); returns the new play count.
   Future<Result<int>> addPlay(String id) => writeField<int>(

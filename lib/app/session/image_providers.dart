@@ -117,11 +117,14 @@ final Provider<SessionImageLoader?> sessionImageLoaderProvider =
         media: session.entities.media,
         client: client,
         diskCache: ref.watch(imageDiskCacheProvider),
+        serverOrigins: session.server.allOrigins,
         proxyHeaders: session.proxyHeaders,
-        apiKey: () => key ??= ref
-            .read(credentialStoreProvider)
-            .readApiKey(session.server.id)
-            .then((Result<String?> r) => r.valueOrNull),
+        apiKey: () => key ??= session.keyWithheld
+            ? Future<String?>.value()
+            : ref
+                  .read(credentialStoreProvider)
+                  .readApiKey(session.server.id)
+                  .then((Result<String?> r) => r.valueOrNull),
         isOnline: () => session.connectivity.isOnline,
       );
       ref.onDispose(loader.close);

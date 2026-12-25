@@ -20,6 +20,7 @@ import '../../browse/model/browse_item.dart';
 import '../../browse/model/browse_kind.dart';
 import '../../browse/state/browse_query.dart';
 import '../../browse/ui/gallery_card_actions.dart';
+import '../../browse/ui/play_all.dart';
 import '../../browse/ui/scene_card_actions.dart';
 import '../../entities/domain/entity_related.dart' show relatedListLocation;
 import '../../entities/state/entity_channel.dart' show performerChipForCard;
@@ -85,13 +86,8 @@ String itemDetailLocation(
       listToken: listToken,
       tab: tab,
     ),
-    ItemStack.feed when FeedRoutes.detailKinds.contains(kind) => FeedRoutes.detail(
-      kind,
-      id,
-      title: title,
-      listToken: listToken,
-      tab: tab,
-    ),
+    ItemStack.feed when FeedRoutes.detailKinds.contains(kind) =>
+      FeedRoutes.detail(kind, id, title: title, listToken: listToken, tab: tab),
     ItemStack.reels when ReelsRoutes.detailKinds.contains(kind) =>
       ReelsRoutes.detail(kind.segment, id, title: title, tab: tab),
     _ => BrowseRoutes.detail(
@@ -153,12 +149,55 @@ class ItemInList {
     required this.query,
     required this.index,
     required this.total,
+    this.listName,
+    this.playButton,
+    this.listStillShown,
   });
 
   final BrowseItem item;
   final BrowseQuery query;
   final int index;
   final int total;
+
+  /// The list's name where the card sits in a list of videos (D260): its
+  /// menu then offers "Play from here". Null elsewhere (Home rows).
+  final String? listName;
+
+  /// The list's Play all button (its working sign, see [playSceneList]);
+  /// null: the list's name.
+  final Object? playButton;
+
+  /// False once the screen no longer shows this list.
+  final bool Function()? listStillShown;
+
+  /// Plays the list from this card; null where there is no list to play.
+  VoidCallback? _playFrom(
+    BuildContext context,
+    WidgetRef ref,
+    ItemOpenHooks hooks,
+  ) {
+    final String? name = listName;
+    final BrowseSource? src = ref.read(browseSourceProvider);
+    if (name == null || src == null || total <= 0) return null;
+    return () {
+      hooks.opening?.call();
+      unawaited(
+        playSceneList(
+          context,
+          list: BrowsePlayListSource.forQuery(
+            source: src,
+            query: query,
+            total: total,
+          ),
+          name: name,
+          button: playButton ?? name,
+          unchanged: listStillShown,
+          index: index,
+          sceneId: item.id,
+        ),
+      );
+    };
+  }
 
   /// The list as a scene play queue, from this card; null without a
   /// session.
@@ -285,6 +324,7 @@ abstract final class ItemOpen {
     ItemStack stack, {
     ItemOpenHooks hooks = ItemOpenHooks.none,
     bool like = true,
+    VoidCallback? onPlayFrom,
   }) => unawaited(
     SceneCardActions.showMenu(
       context,
@@ -295,6 +335,7 @@ abstract final class ItemOpen {
       likePost: SceneCardActions.likePostOf(card.item),
       like: like,
       rating100: card.item.rating100,
+      onPlayFrom: onPlayFrom ?? card._playFrom(context, ref, hooks),
     ),
   );
 

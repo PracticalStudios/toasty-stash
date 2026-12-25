@@ -30,7 +30,7 @@ class NavIntents {
   final bool Function(String sceneId)? expandDocked;
   final Duration _settle;
   Timer? _transition;
-  String? _pending;
+  (String, void Function()?)? _pending;
 
   /// Location currently on top of the active branch stack.
   String get currentLocation => topLocation(_router);
@@ -38,14 +38,24 @@ class NavIntents {
   bool get isTransitioning => _transition?.isActive ?? false;
 
   /// Pushes [location] honoring the queue semantics above.
-  void push(String location) {
+  ///
+  /// [onNewPage] (D260, "Play all") asks for a player page of its own even
+  /// when the mini player shows that video. It runs right before the page is
+  /// pushed, and never when this intent is dropped, so what it records
+  /// belongs to that page alone.
+  void push(String location, {void Function()? onNewPage}) {
     if (isTransitioning) {
-      _pending = location; // last forward intent wins
+      _pending = (location, onNewPage); // last forward intent wins
       return;
     }
     if (location == currentLocation) return; // identical push: no-op
     final String? scene = playerSceneWithoutStart(location);
-    if (scene != null && (expandDocked?.call(scene) ?? false)) return;
+    if (onNewPage == null &&
+        scene != null &&
+        (expandDocked?.call(scene) ?? false)) {
+      return;
+    }
+    onNewPage?.call();
     // On the tab shown now, overlays above the tabs closed first; a page
     // of another tab too, so Back returns here (cross-tab jumps).
     openTabPage(_router, location);
@@ -53,9 +63,9 @@ class NavIntents {
   }
 
   void _flush() {
-    final String? next = _pending;
+    final (String, void Function()?)? next = _pending;
     _pending = null;
-    if (next != null) push(next);
+    if (next != null) push(next.$1, onNewPage: next.$2);
   }
 
   /// Called when the user switches destination: pending forwards are dropped

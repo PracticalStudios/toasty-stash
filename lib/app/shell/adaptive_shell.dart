@@ -261,6 +261,9 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell>
                             proxy: authFailure is ProxyFailure,
                             certificate:
                                 authFailure is CertificateChangedFailure,
+                            blocked: authFailure is StashBlockedFailure
+                                ? authFailure
+                                : null,
                           )
                         : null,
                     version: unsupported != null
@@ -295,7 +298,11 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell>
 /// The active server rejected the saved sign-in mid-session (E13): a
 /// strip with the one recovery, "Edit server".
 class _AuthBanner extends ConsumerStatefulWidget {
-  const _AuthBanner({this.proxy = false, this.certificate = false});
+  const _AuthBanner({
+    this.proxy = false,
+    this.certificate = false,
+    this.blocked,
+  });
 
   /// A reverse proxy refused, not Stash (D115).
   final bool proxy;
@@ -303,6 +310,9 @@ class _AuthBanner extends ConsumerStatefulWidget {
   /// The server's certificate changed (D246 Q5 A): Review certificate
   /// opens the certificate step with the new fingerprint.
   final bool certificate;
+
+  /// Stash's network rules refused: no sign-in fixes it.
+  final StashBlockedFailure? blocked;
 
   @override
   ConsumerState<_AuthBanner> createState() => _AuthBannerState();
@@ -324,9 +334,13 @@ class _AuthBannerState extends ConsumerState<_AuthBanner> {
     final bool certificate = widget.certificate;
     final AppLocalizations l = AppLocalizations.of(context);
     final StashPalette p = StashPalette.of(context);
+    final StashBlockedFailure? blocked = widget.blocked;
     // A changed certificate is the real cause (D223), before an unread
     // sign-in.
-    final bool unread = !certificate && ref.watch(credentialsUnreadProvider);
+    final bool unread =
+        !certificate &&
+        blocked == null &&
+        ref.watch(credentialsUnreadProvider);
     return Semantics(
       key: AdaptiveShell.authBannerKey,
       container: true,
@@ -352,6 +366,12 @@ class _AuthBannerState extends ConsumerState<_AuthBanner> {
                 child: Text(
                   certificate
                       ? l.certificateChangedTitle
+                      : blocked != null
+                      ? switch (blocked.block) {
+                          StashBlock.publicAccess => l.shellPublicBlockedBanner,
+                          StashBlock.untrustedProxy =>
+                            l.shellUntrustedProxyBanner,
+                        }
                       : unread
                       ? l.credentialsUnreadBanner
                       : proxy
@@ -372,7 +392,8 @@ class _AuthBannerState extends ConsumerState<_AuthBanner> {
                         context,
                         ref,
                         proxy: proxy,
-                        certificate: certificate,
+                        // Stash's refusal is checked again at once too.
+                        certificate: certificate || blocked != null,
                       ),
                 size: StashButtonSize.small,
                 variant: StashButtonVariant.text,

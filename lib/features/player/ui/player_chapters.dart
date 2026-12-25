@@ -105,7 +105,7 @@ class ChapterRow extends ConsumerWidget {
     final String title = marker.displayTitle;
     final String time = SceneFormat.markerTime(l, marker);
     final String spokenTime = SceneFormat.markerTimeSpoken(l, marker);
-    final Color ink = current ? p.action : p.textPrimary;
+    final Color ink = current ? p.accentText : p.textPrimary;
     return StashPressable(
       onTap: onTap,
       semanticLabel: current
@@ -158,7 +158,7 @@ class ChapterRow extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.bodySmall?.copyWith(
-                      color: current ? p.action : p.textMuted,
+                      color: current ? p.accentText : p.textMuted,
                     ),
                   ),
                 ],

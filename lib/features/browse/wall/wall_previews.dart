@@ -26,7 +26,8 @@ import '../model/browse_item.dart';
 /// Player factory for wall previews (the session's; tests override it).
 final FutureProvider<PlayerService Function()?> wallPlayerFactoryProvider =
     FutureProvider<PlayerService Function()?>(
-      (Ref ref) => ref.watch(previewPlayerServiceFactoryProvider.future),
+      (Ref ref) =>
+          ref.watch(previewPlayerServiceFactoryProviderNoFocus.future),
     );
 
 /// Native players the wall may hold: the device-class limit shared with
@@ -99,6 +100,13 @@ class WallPreviews {
     active.value = null;
   }
 
+  /// The app is back: the tile playing goes on (one that opened while the
+  /// app was away was held).
+  void resume() {
+    final String? id = active.value;
+    if (!_disposed && id != null) unawaited(pool.peek(id)?.play());
+  }
+
   /// Every preview player released (wall hidden, a tile opened, app in
   /// the background).
   void releaseAll() {
@@ -147,7 +155,10 @@ class _WallPreviewScopeState extends ConsumerState<WallPreviewScope> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onHide: () => _previews?.releaseAll());
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _previews?.releaseAll(),
+      onResume: () => _previews?.resume(),
+    );
   }
 
   @override

@@ -322,7 +322,7 @@ class _ReelsDetailsSheetState extends ConsumerState<ReelsDetailsSheet> {
             child: Text(
               time,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
+                color: p.accentText,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],

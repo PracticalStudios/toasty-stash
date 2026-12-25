@@ -23,6 +23,7 @@ abstract final class SettingsStrings {
     'logs' => l.setSectionLogsLabel,
     'changelog' => l.setSectionChangelogLabel,
     'about' => l.setSectionAboutLabel,
+    'support' => l.setSectionSupportLabel,
     'jobs' => l.setSectionJobsLabel,
     'statistics' => l.setSectionStatisticsLabel,
     'advanced' => l.setSectionAdvancedLabel,
@@ -47,6 +48,7 @@ abstract final class SettingsStrings {
     'logs' => l.setSectionLogsDesc,
     'changelog' => l.setSectionChangelogDesc,
     'about' => l.setSectionAboutDesc,
+    'support' => l.setSectionSupportDesc,
     'jobs' => l.setSectionJobsDesc,
     'statistics' => l.setSectionStatisticsDesc,
     'advanced' => l.setSectionAdvancedDesc,
@@ -244,6 +246,7 @@ abstract final class SettingsStrings {
     'reelsAutoAdvance' => l.reelsAutoAdvance,
     // D90 2b: the Settings row of the "Fill the screen" toggle.
     'reelsFillScreen' => l.reelsFillScreen,
+    'reelsHideControls' => l.reelsHideControls,
     'feedGalleryOpen' => l.settingsFeedGalleryOpenLabel,
     'searchHistory' => l.setAppSearchHistoryLabel,
     'searchMinChars' => l.setAppSearchMinCharsLabel,

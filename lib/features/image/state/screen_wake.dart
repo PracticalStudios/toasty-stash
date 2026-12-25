@@ -29,6 +29,39 @@ final Provider<ScreenWake> screenWakeProvider = Provider<ScreenWake>(
   (Ref ref) => const PlatformScreenWake(),
 );
 
+/// One owner of the screen-on flag, which is a single global switch used by
+/// the slideshow and by every video player: the screen stays on while at
+/// least one [hold] asks for it. O(1) per change, one entry per holder.
+class ScreenWakeHolds {
+  ScreenWakeHolds(this._wake);
+
+  final ScreenWake _wake;
+  final Set<Object> _on = <Object>{};
+
+  /// A new holder; its `keepOn` only adds or drops its own wish.
+  ScreenWake hold() => _ScreenHold(this);
+
+  Future<void> _set(Object holder, bool on) async {
+    final bool was = _on.isNotEmpty;
+    on ? _on.add(holder) : _on.remove(holder);
+    if (_on.isNotEmpty != was) await _wake.keepOn(!was);
+  }
+}
+
+class _ScreenHold implements ScreenWake {
+  _ScreenHold(this._holds);
+
+  final ScreenWakeHolds _holds;
+
+  @override
+  Future<void> keepOn(bool on) => _holds._set(this, on);
+}
+
+final Provider<ScreenWakeHolds> screenWakeHoldsProvider =
+    Provider<ScreenWakeHolds>(
+      (Ref ref) => ScreenWakeHolds(ref.watch(screenWakeProvider)),
+    );
+
 /// Keeps the screen on exactly while [slideshow] runs (enabled and not
 /// paused by the details overlay), like the fork's
 /// `keepScreenOn(slideshowActive)`; releases it on [dispose]. O(1) per

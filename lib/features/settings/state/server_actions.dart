@@ -43,6 +43,9 @@ class SettingsServerActions {
     if (open == null) return const Err(CancelledFailure());
     final (ServerSession session, SettingsRepository repo) = open;
     final StashServer server = session.server;
+    // Rule B: a session that withholds the key (a marked or
+    // ineligible address) is not sent a password either.
+    if (session.keyWithheld) return const Err(OfflineFailure());
     // An unread key is not "no key": guessing wrong would fetch a new key
     // over the saved one. Stop before the login changes.
     final Result<bool> hadKeyRead = await _hasKey(server.id);

@@ -100,6 +100,16 @@ class StatusLine extends StatelessWidget {
         ? const StashSpinner(size: StashTokens.iconSm, strokeWidth: 2)
         : Icon(data.icon, size: StashTokens.iconMd, color: iconColor);
     const double indent = StashTokens.iconMd + StashTokens.space3;
+    // APPU-7: above a Try again button the words do not say it again.
+    final bool retry = data.fixes.any(
+      (StatusFix f) => f.label == AppLocalizations.of(context).connectionActionRetry,
+    );
+    String said(String line) => retry
+        ? line.replaceFirst(
+            ' ${AppLocalizations.of(context).connectionActionRetry}.',
+            '',
+          )
+        : line;
     return Semantics(
       container: true,
       liveRegion: data.announce,
@@ -120,7 +130,7 @@ class StatusLine extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      data.title,
+                      said(data.title),
                       style: text.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w500,
                         color: data.tone == StatusTone.error
@@ -135,7 +145,7 @@ class StatusLine extends StatelessWidget {
                             top: StashTokens.space1 / 2,
                           ),
                           child: Text(
-                            line,
+                            said(line),
                             style: text.bodyMedium?.copyWith(
                               color: p.textMuted,
                             ),
@@ -353,6 +363,12 @@ StatusLineData _found(AppLocalizations l, LiveFound f) {
       title: l.landingStatusProxyLine,
       body: proxyFailureText(l, proxy),
     ),
+    ConnectionError(failure: final StashBlockedFailure f) => StatusLineData(
+      tone: StatusTone.warn,
+      icon: Icons.warning_amber_rounded,
+      title: stashBlockedTitle(l, f),
+      body: stashBlockedText(l, f),
+    ),
     ConnectionAuthRequired() => StatusLineData(
       tone: StatusTone.ok,
       icon: Icons.lock_outline_rounded,
@@ -425,6 +441,12 @@ StatusLineData statusForProblem(
     icon: Icons.error_outline_rounded,
     title: l.connectionErrorNotStash,
     body: l.setupStashNotFoundFolder,
+  ),
+  ConnectionProblem(failure: final StashBlockedFailure f) => StatusLineData(
+    tone: StatusTone.error,
+    icon: Icons.error_outline_rounded,
+    title: stashBlockedTitle(l, f),
+    body: stashBlockedText(l, f),
   ),
   CleanAddressProblem() => StatusLineData(
     tone: StatusTone.warn,

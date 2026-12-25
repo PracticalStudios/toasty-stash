@@ -134,9 +134,13 @@ class ReelsPageRequest {
 enum ReelsSettleStage { awaitingPrepare, awaitingDetail }
 
 class ReelsSettleJob {
-  const ReelsSettleJob(this.page, this.stage);
+  const ReelsSettleJob(this.page, this.stage, {this.held = false});
   final int page;
   final ReelsSettleStage stage;
+
+  /// Headphones were removed while this reel was preparing: it stays
+  /// paused.
+  final bool held;
 }
 
 /// State that exists only while the Reels screen is shown (Kotlin
@@ -168,6 +172,8 @@ class ReelsScreen {
     this.lastSettled,
     this.previousSettled = -1,
     this.settleJob,
+    this.pausedPage,
+    this.restoredPage,
     this.generationKey,
     this.autoAdvanceKey,
   });
@@ -233,6 +239,13 @@ class ReelsScreen {
   final int previousSettled;
   final ReelsSettleJob? settleJob;
 
+  /// The page that comes back paused (it was paused when the app was left).
+  final int? pausedPage;
+
+  /// The reel coming back after the app was left, until it goes on: a tap
+  /// only changes how it comes back.
+  final int? restoredPage;
+
   /// Generation the reload step last ran for on this screen.
   final int? generationKey;
 
@@ -284,6 +297,8 @@ class ReelsScreen {
     bool? preloadBusy,
     Object? lastSettled = _unset,
     int? previousSettled,
+    Object? pausedPage = _unset,
+    Object? restoredPage = _unset,
     Object? settleJob = _unset,
     Object? generationKey = _unset,
     Object? autoAdvanceKey = _unset,
@@ -320,6 +335,12 @@ class ReelsScreen {
         ? this.lastSettled
         : lastSettled as int?,
     previousSettled: previousSettled ?? this.previousSettled,
+      pausedPage: identical(pausedPage, _unset)
+          ? this.pausedPage
+          : pausedPage as int?,
+      restoredPage: identical(restoredPage, _unset)
+          ? this.restoredPage
+          : restoredPage as int?,
     settleJob: identical(settleJob, _unset)
         ? this.settleJob
         : settleJob as ReelsSettleJob?,
@@ -357,6 +378,7 @@ class ReelsState {
     this.loop = true,
     this.autoAdvance = true,
     this.fillScreen = false,
+    this.hideControls = true,
     this.picks = ReelsPicks.none,
     this.likedSceneIds = const <String>{},
     this.sceneDetailId,
@@ -423,6 +445,9 @@ class ReelsState {
   /// D90 2a: true = edge to edge, false = fitted with even margins.
   final bool fillScreen;
 
+  /// D263: the controls leave while a reel is watched.
+  final bool hideControls;
+
   /// What the Filter window narrows by (D197, D229, D253); it narrows the
   /// saved filter. Persisted per server.
   final ReelsPicks picks;
@@ -462,6 +487,7 @@ class ReelsState {
     loop: loop,
     autoAdvance: autoAdvance,
     fillScreen: fillScreen,
+    hideControls: hideControls,
     filterName: filter.name,
     filterId: filter.savedFilterId,
     filterCriteriaJson: filter.criteriaJson,
@@ -505,6 +531,7 @@ class ReelsState {
     bool? loop,
     bool? autoAdvance,
     bool? fillScreen,
+    bool? hideControls,
     ReelsPicks? picks,
     Set<String>? likedSceneIds,
     Object? sceneDetailId = _unset,
@@ -539,6 +566,7 @@ class ReelsState {
     loop: loop ?? this.loop,
     autoAdvance: autoAdvance ?? this.autoAdvance,
     fillScreen: fillScreen ?? this.fillScreen,
+    hideControls: hideControls ?? this.hideControls,
     picks: picks ?? this.picks,
     likedSceneIds: likedSceneIds ?? this.likedSceneIds,
     sceneDetailId: identical(sceneDetailId, _unset)

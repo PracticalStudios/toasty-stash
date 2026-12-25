@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'theme_colors.dart';
+import 'theme_math.dart';
 import 'tokens.dart';
 
 export 'theme_colors.dart';
@@ -72,6 +75,18 @@ ThemeData buildStashChampTheme(
       ? scheme.primary.withValues(alpha: StashTokens.accentSoftOpacity)
       : colors.fill;
   final Color navSelected = accentFills ? scheme.primary : colors.textPrimary;
+  final Color accentText = StashPalette.fromScheme(
+    scheme,
+    colors: colors,
+  ).accentText;
+  // APPU-3: accent-colored words. Only where the plain accent is under
+  // 4.5:1 on a ground do they take the accent text tone.
+  final Color? accentWords =
+      accentText != scheme.primary &&
+          <Color>[colors.wall, colors.card, colors.raised]
+              .any((Color g) => contrast(scheme.primary, g) < 4.5)
+      ? accentText
+      : null;
   return ThemeData(
     colorScheme: scheme,
     textTheme: texts.apply(
@@ -154,9 +169,52 @@ ThemeData buildStashChampTheme(
     ),
     // OC194 F2: text buttons are text, so they take the link role, which
     // the guard-rails keep at 4.5:1 on every ground; the 3:1 accent stays
-    // for graphics and fills. Classic's link is its accent, unchanged.
+    // for graphics and fills. Classic's link is a lighter step of its accent.
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(foregroundColor: colors.link),
+    ),
+    outlinedButtonTheme: accentWords == null
+        ? null
+        : OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(foregroundColor: accentWords),
+          ),
+    listTileTheme: accentWords == null
+        ? null
+        : ListTileThemeData(selectedColor: accentWords),
+    datePickerTheme: accentWords == null
+        ? null
+        : DatePickerThemeData(
+            todayForegroundColor: WidgetStateProperty.resolveWith(
+              (Set<WidgetState> states) =>
+                  states.contains(WidgetState.selected) ? null : accentWords,
+            ),
+          ),
+    // APPU-3: a focused field's floating label is accent-colored text too.
+    // Null where the accent already reads, so nothing changes there.
+    inputDecorationTheme: accentText == scheme.primary
+        ? null
+        : InputDecorationThemeData(
+            floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+              (Set<WidgetState> states) =>
+                  states.contains(WidgetState.focused) &&
+                      !states.contains(WidgetState.error)
+                  ? TextStyle(color: accentText)
+                  : const TextStyle(),
+            ),
+          ),
+    // APPU-1: the Material default draws an off switch in the outline tone on
+    // the raised tone (1.0-1.7:1). Knob and ring take the muted text tone;
+    // on and disabled switches keep the default (null).
+    switchTheme: SwitchThemeData(
+      thumbColor: _offSwitch(colors),
+      trackOutlineColor: _offSwitch(colors),
+    ),
+    // APPU-2: the default unfilled track is the raised tone, the tone of
+    // sheets and windows themselves. It takes the quiet 3:1 edge value the
+    // plugin's slider rail uses, so the filled part stays the strong one.
+    sliderTheme: SliderThemeData(
+      inactiveTrackColor: colors.starEmpty,
+      inactiveTickMarkColor: colors.raised,
     ),
     // D40: primary buttons and selected chips are neutral on the Natural
     // themes. Classic keeps the Material defaults (accent fills).
@@ -184,6 +242,15 @@ ThemeData buildStashChampTheme(
           ),
   );
 }
+
+WidgetStateProperty<Color?> _offSwitch(StashThemeColors colors) =>
+    WidgetStateProperty.resolveWith(
+      (Set<WidgetState> states) =>
+          states.contains(WidgetState.selected) ||
+              states.contains(WidgetState.disabled)
+          ? null
+          : colors.textMuted,
+    );
 
 /// Maps a theme color set [colors] — plus the live accent [action] (null:
 /// the theme's own accent) — onto a complete [ColorScheme].
@@ -455,6 +522,28 @@ class StashPalette extends ThemeExtension<StashPalette> {
   /// value: the accent darkened by 12%.
   static Color pressedStep(Color accent) =>
       Color.lerp(accent, StashTokens.mediaShadow, 0.12)!;
+
+  /// Accent-colored words (APPU-3): the accent itself where it reads on a
+  /// card. Else the link role when that is a step of the same color, else
+  /// (a picked accent) the accent nudged until it reads, so it keeps
+  /// tinting the words. Classic Stash takes [link] under the same test on
+  /// its sheets (APPU-4). Fills, icons and progress keep [action].
+  Color get accentText {
+    if (!accentFills &&
+        contrast(action, card) >= 4.5 &&
+        contrast(action, raised) >= 4.5) {
+      return action;
+    }
+    final double gap =
+        (HSLColor.fromColor(action).hue - HSLColor.fromColor(link).hue).abs();
+    if (math.min(gap, 360 - gap) <= 15) return link;
+    return nudgeLightness(
+      action,
+      <Color>[wall, surface, card, raised, fill],
+      4.5,
+      lighter: luminance(wall) < 0.25,
+    );
+  }
 
   /// Soft accent container fill (audit `accent-soft`).
   Color get actionSoft =>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/session/address_in_use.dart' show addressInUseProvider;
 import '../../app/session/session_providers.dart';
 import '../../app/theme/tokens.dart';
 import '../../core/result.dart';
@@ -97,6 +98,7 @@ class _ServerTile extends ConsumerWidget {
       server: server,
       active: active,
       showCertificateNotice: true,
+      addressInUse: ref.watch(addressInUseProvider)[server.id],
       onTap: () => _run(context, ref, _ServerAction.switchTo),
       trailing: PopupMenuButton<_ServerAction>(
         key: ValueKey<String>('server-menu-${server.id}'),

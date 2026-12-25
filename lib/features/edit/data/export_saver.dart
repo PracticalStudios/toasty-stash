@@ -152,9 +152,11 @@ final Provider<ExportSaver?> exportSaverProvider = Provider<ExportSaver?>((
   return SessionExportSaver(
     session,
     client: client,
-    apiKey: () => ref
-        .read(credentialStoreProvider)
-        .readApiKey(session.server.id)
-        .then((Result<String?> r) => r.valueOrNull),
+    apiKey: () => session.keyWithheld
+        ? Future<String?>.value()
+        : ref
+              .read(credentialStoreProvider)
+              .readApiKey(session.server.id)
+              .then((Result<String?> r) => r.valueOrNull),
   );
 });

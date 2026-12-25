@@ -27,6 +27,13 @@ class ServerAddress {
   /// by it (ARCHITECTURE §3, A10).
   late final String id = sha256.convert(utf8.encode(canonical)).toString();
 
+  /// A second, third... id for this address, for a server added at an address
+  /// whose [id] a saved server already holds (that server's first address was
+  /// edited later and it kept its id). [variant] 1 is [id].
+  String idVariant(int variant) => variant <= 1
+      ? id
+      : sha256.convert(utf8.encode('$canonical#$variant')).toString();
+
   /// `scheme://host:port/path` with the port always explicit.
   String get canonical =>
       '${base.scheme}://$hostPart:${base.port}${base.path}';

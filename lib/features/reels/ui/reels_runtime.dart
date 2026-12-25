@@ -16,7 +16,8 @@ import '../../../core/result.dart';
 import '../../../data/media/video_start_cache.dart' show VideoStartPrefetch;
 import '../../../data/repos/entities/entity_repositories.dart';
 import '../../browse/domain/saved_filter.dart';
-import '../../player/domain/play_accounting.dart' show NowMs;
+import '../../player/domain/play_accounting.dart'
+    show NowMs, PlayActivityTracker;
 import '../../player/service/player_service.dart';
 import '../../player/service/video_activity.dart' show VideoActivity;
 import '../data/reels_prefs_store.dart';
@@ -85,6 +86,24 @@ class ReelsScreenInputs {
   final ReelsTracking? tracking;
 }
 
+/// Where Reels was when the app was left (hidden), kept in memory only.
+class _Place {
+  _Place({
+    required this.sceneId,
+    required this.generation,
+    required this.positionMs,
+    required this.durationMs,
+    required this.paused,
+  });
+  final String sceneId;
+  final int generation;
+  final int positionMs;
+  final int durationMs;
+  bool paused;
+  int playMs = 0;
+  bool counted = false;
+}
+
 /// The controller plus everything its effects need. Widgets listen to it.
 ///
 /// Memory: O(n) scene cards for n listed scenes (20 per page) and at most
@@ -135,6 +154,7 @@ class ReelsRuntime extends ChangeNotifier {
       LinkedHashMap<String, SceneDetail>();
 
   ReelsPlayers? _players;
+  _Place? _place;
   ReelsScreenHost? _host;
   ReelsScreenInputs? _inputs;
   Timer? _sampler;
@@ -201,6 +221,19 @@ class ReelsRuntime extends ChangeNotifier {
 
   void _enter(ReelsScreenInputs inputs) {
     _aheadBack = false; // A new screen visit starts forward (N1).
+    _Place? place = _place;
+    // The list changed or the reel left it meanwhile: the old place is gone.
+    if (place != null &&
+        (place.generation != state.generation ||
+            sceneAt(
+                  ReelsPoolPolicy.initialPage(
+                    state.currentIndex,
+                    state.sceneIds.length,
+                  ),
+                ) !=
+                place.sceneId)) {
+      place = _place = null;
+    }
     _players = ReelsPlayers(
       // D201 note: Reels holds the index build, muted or not.
       create: () => VideoActivity.shared.alwaysCounting(inputs.createPlayer()),
@@ -212,10 +245,26 @@ class ReelsRuntime extends ChangeNotifier {
       tracking: inputs.tracking,
       maxLive: inputs.maxLivePlayers,
       prefetch: prefetch,
+      resume: place == null
+          ? null
+          : (
+              sceneId: place.sceneId,
+              at: Duration(milliseconds: place.positionMs),
+            ),
+      carry: place == null
+          ? null
+          : (
+              sceneId: place.sceneId,
+              playMs: place.playMs,
+              counted: place.counted,
+            ),
       log: _log,
     );
     dispatch(
       ReelsScreenEntered(
+        paused: place?.paused ?? false,
+        positionMs: place?.positionMs ?? 0,
+        durationMs: place?.durationMs ?? 0,
         skip: inputs.skip,
         savePlayHistory: inputs.savePlayHistory,
         serverTrackActivity: inputs.serverTrackActivity,
@@ -225,16 +274,68 @@ class ReelsRuntime extends ChangeNotifier {
   }
 
   /// The screen is hidden: players released, watch time saved.
-  void leaveScreen() {
+  /// [keepPlace]: the app was left, so the next visit goes on where this
+  /// one was.
+  void leaveScreen({bool keepPlace = false}) {
     _inputs = null;
     _sampler?.cancel();
     _sampler = null;
+    final _Place? place = keepPlace ? _placeNow() : null;
+    final PlayActivityTracker? tracker = _players?.trackers?.current;
     if (state.screen != null) dispatch(const ReelsScreenLeft());
+    if (place != null && tracker != null && tracker.sceneId == place.sceneId) {
+      place
+        ..playMs = tracker.totalPlayMs
+        ..counted = tracker.playCountIncremented;
+    }
+    _place = place;
     final ReelsPlayers? p = _players;
     _players = null;
     if (p != null && !p.isDisposed) unawaited(p.dispose());
     _host = null;
   }
+
+  _Place? _placeNow() {
+    final ReelsScreen? sc = state.screen;
+    if (sc == null) return _place;
+    final String? id = sceneAt(sc.settledPage);
+    if (id == null) return null;
+    // A player still loading has no position of its own yet.
+    final _Place? before = _place?.sceneId == id ? _place : null;
+    final PlayerSnapshot? s = _players?.serviceOf(sc.settledPage)?.state.value;
+    final bool loaded =
+        sc.sceneInSlotOf(sc.settledPage) == id && (s?.isReady ?? false);
+    final _Place place = _Place(
+      sceneId: id,
+      generation: state.generation,
+      positionMs: loaded
+          ? s!.position.inMilliseconds
+          : (before?.positionMs ?? 0),
+      durationMs: loaded
+          ? s!.duration.inMilliseconds
+          : (before?.durationMs ?? 0),
+      paused:
+          sc.isPaused ||
+          (sc.settleJob?.held ?? false) ||
+          sc.pausedPage == sc.settledPage,
+    );
+    if (before != null) {
+      place
+        ..playMs = before.playMs
+        ..counted = before.counted;
+    }
+    return place;
+  }
+
+  /// The kept place would be heard if it went on.
+  bool get placeWouldSound =>
+      _place != null && !_place!.paused && state.effectiveVolume > 0;
+
+  /// Headphones removed or other audio while away: it comes back paused.
+  void holdPlace() => _place?.paused = true;
+
+  /// Reels was left for another tab: nothing is kept.
+  void dropPlace() => _place = null;
 
   /// Either tracking setting changed while shown.
   void trackingChanged({
@@ -348,8 +449,9 @@ class ReelsRuntime extends ChangeNotifier {
             dispatch(ReelsSettlePrepareFinished(epoch));
           }),
         );
-      case ReelsPlay(:final int page):
-        p?.play(page);
+      case ReelsPlay(:final int page, :final bool paused):
+        _place = null; // Its reel is prepared: the player holds the place.
+        p?.play(page, paused: paused);
       case ReelsPause(:final int page):
         p?.pause(page);
       case ReelsSetRepeat(:final int page, :final bool repeatOne):

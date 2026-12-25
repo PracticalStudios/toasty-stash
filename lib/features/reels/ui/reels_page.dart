@@ -20,14 +20,17 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/media/session_images.dart';
+import '../../../app/theme/accent_controller.dart' show playerThemeProvider;
 import '../../../app/theme/tokens.dart';
 import '../../../core/offline/connectivity.dart';
 import '../../../core/result.dart';
 import '../../../data/repos/entities/entity_repositories.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import '../../connection/auth_recovery.dart';
 import '../../player/service/player_service.dart';
 import '../../player/ui/player_stage.dart' show SnapshotSelect;
 import 'reels_chrome.dart';
@@ -527,17 +530,23 @@ ReelsListState reelsListStateOf({
 /// first load runs: black and the delayed buffering ring (O-F25). The
 /// fork has no offline state, and neither has this (D57.7–8): an
 /// unreachable server leaves the page black and quiet until it answers;
-/// an error keeps a block with a retry.
+/// an error keeps a block with a retry, or "Edit server" (in the dark
+/// look) for a rejected sign-in.
 class ReelsListStatePage extends StatelessWidget {
   const ReelsListStatePage({
     super.key,
     required this.state,
     required this.onRetry,
     required this.onChangeFilter,
+    this.failure,
   });
 
   final ReelsListState state;
   final VoidCallback onRetry;
+
+  /// Why the load failed ([ReelsListState.error]); a rejected sign-in
+  /// offers "Edit server" (A11).
+  final Failure? failure;
 
   /// Kept for callers; the fork's empty page has no action.
   final VoidCallback onChangeFilter;
@@ -566,12 +575,18 @@ class ReelsListStatePage extends StatelessWidget {
       ReelsListState.offline => const SizedBox.expand(
         key: ValueKey<String>('reels-quiet'),
       ),
-      ReelsListState.error => StateBlock(
-        key: const ValueKey<String>('reels-error'),
-        kind: StateBlockKind.error,
-        title: l.reelsErrorTitle,
-        actionLabel: l.reelsRetry,
-        onAction: onRetry,
+      ReelsListState.error
+          when failure != null && isAuthRecoveryFailure(failure!) =>
+        _DarkLook(child: AuthRecoveryBlock(failure: failure!)),
+      // The page is black in every look: the block takes the dark look.
+      ReelsListState.error => _DarkLook(
+        child: StateBlock(
+          key: const ValueKey<String>('reels-error'),
+          kind: StateBlockKind.error,
+          title: l.reelsErrorTitle,
+          actionLabel: l.reelsRetry,
+          onAction: onRetry,
+        ),
       ),
       ReelsListState.empty => plain('reels-empty', l.reelsNoResults),
     };
@@ -581,4 +596,17 @@ class ReelsListStatePage extends StatelessWidget {
       child: StashStateSwap(phase: state, child: child),
     );
   }
+}
+
+/// [child] in the look the watch page uses in a light theme (D96.3C).
+class _DarkLook extends ConsumerWidget {
+  const _DarkLook({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Theme(
+    data: ref.watch(playerThemeProvider) ?? Theme.of(context),
+    child: child,
+  );
 }

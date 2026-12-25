@@ -68,8 +68,16 @@ final class ReelsScreenEntered extends ReelsIntent {
     required this.savePlayHistory,
     required this.serverTrackActivity,
     this.skip = const ReelsSkipAmounts(),
+    this.paused = false,
+    this.positionMs = 0,
+    this.durationMs = 0,
   });
   final ReelsSkipAmounts skip;
+
+  /// Back after the app was left: the reel was paused, and where it was.
+  final bool paused;
+  final int positionMs;
+  final int durationMs;
   final bool savePlayHistory;
   final bool serverTrackActivity;
 }
@@ -314,6 +322,11 @@ final class ReelsToggleAutoAdvance extends ReelsIntent {
 /// sheet); only the look changes, no reload.
 final class ReelsToggleFillScreen extends ReelsIntent {
   const ReelsToggleFillScreen();
+}
+
+/// D263: "Hide controls while watching" turned on or off (Settings).
+final class ReelsToggleHideControls extends ReelsIntent {
+  const ReelsToggleHideControls();
 }
 
 // ---- The Filter window's picks (D197, D229, D253) ----------------------

@@ -16,9 +16,11 @@ extension _FeedRetry on FeedPreviews {
       if (_disposed || _suspended || _current != key || slot == null) return;
       if (!slot.failed) return;
       _retries[key] = done + 1;
+      final bool paused = slot.userPaused;
       _release(key);
       _current = null;
       setCurrent(key);
+      _slots[key]?.userPaused = paused; // A held card stays held.
     });
   }
 }

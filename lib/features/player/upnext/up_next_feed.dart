@@ -27,14 +27,17 @@ import '../../feed/domain/feed_items.dart';
 import '../../feed/engine/feed_engine.dart' show FeedItemType, feedItemKey;
 import '../../foryou/engine/foryou_engine.dart';
 import '../../foryou/state/foryou_service.dart';
-import '../../playlists/data/playlist_source.dart' show playlistSourceProvider;
+import '../../playlists/data/playlist_source.dart'
+    show PlaylistSource, playlistSourceProvider;
 import '../../playlists/state/playlist_playback.dart';
 import 'feed_pager_up_next.dart';
+import 'list_up_next.dart';
 import 'playlist_up_next.dart';
 import 'up_next_scope.dart';
 
 export 'feed_pager_up_next.dart'
     show FeedPagerRequest, feedPagerRequestProvider;
+export 'list_up_next.dart' show sceneListReaderProvider;
 export 'playlist_up_next.dart' show PlaylistNow;
 export 'up_next_scope.dart';
 
@@ -116,6 +119,7 @@ class UpNextState {
     this.playlist,
     this.playingId,
     this.generation = 0,
+    this.listOpen = false,
   });
 
   /// Scenes to play next that are in memory, in For you order.
@@ -157,6 +161,9 @@ class UpNextState {
   /// Bumped each time a re-ranked list replaces the shown one (D213: the
   /// rows cross-fade once).
   final int generation;
+
+  /// The playlist's own list is open (it starts closed).
+  final bool listOpen;
 
   /// Positions in the list (dropped ones included).
   int get length => items.length + gap;
@@ -207,6 +214,7 @@ class UpNextState {
     String? playingId,
     bool clearPlaying = false,
     int? generation,
+    bool? listOpen,
   }) => UpNextState(
     items: items ?? this.items,
     history: history ?? this.history,
@@ -220,6 +228,7 @@ class UpNextState {
     playlist: playlist ?? this.playlist,
     playingId: clearPlaying ? null : playingId ?? this.playingId,
     generation: generation ?? this.generation,
+    listOpen: listOpen ?? this.listOpen,
   );
 }
 
@@ -266,6 +275,11 @@ class UpNextFeed extends Notifier<UpNextState> {
   /// later page never repeats one: O(positions) short ids.
   final Set<String> _listed = <String>{};
 
+  /// Every scene a For you read has answered with since the list started:
+  /// a read with none but these adds nothing new, and the list is over (a
+  /// source that repeats itself is never read again and again).
+  final Set<String> _offered = <String>{};
+
   /// Cards of played scenes, so Previous can put them back in the list.
   final Map<String, SceneCard> _played = <String, SceneCard>{};
 
@@ -278,12 +292,61 @@ class UpNextFeed extends Notifier<UpNextState> {
   /// Videos played since Shuffle started, the playing one included.
   int _shuffled = 1;
 
+  /// While a playlist plays: the player's other list, the suggestions for
+  /// the playing video (For you, [suggest]), and the playlist's own videos,
+  /// which it leaves out.
+  final UpNextKey suggestionsKey = UpNextKey();
+  ProviderSubscription<UpNextState>? _suggestions;
+  Future<Set<String>?>? _playlistIds;
+
+  /// The playlist's ids in list order, once read: the place of any video.
+  List<String>? _listOrder;
+
+  /// The video that was playing when the order changed under it: it is
+  /// number 1 and is taken out of the order that follows. [_leadAt] is its
+  /// place there, null until a page or the ids show it.
+  String? _lead;
+  int? _leadAt;
+
+  /// Videos a row tap went to: Previous from one reads on from where it
+  /// lands, not back to the row.
+  final Set<String> _jumped = <String>{};
+
+  /// Loop has read into its next round: the order of the round still shown,
+  /// the next round's places, and its first videos while they wait for the
+  /// last one of this round ([_turned]: still waiting).
+  (int?,)? _round;
+  Map<String, int> _nextPos = <String, int>{};
+  List<SceneCard>? _ahead;
+  bool _turned = false;
+
+  /// The read in flight went round to the start of the playlist.
+  bool _wrapped = false;
+
+  /// A suggestions list only: the videos it leaves out, and how many reads
+  /// in a row added nothing ([dryReads] end it: with most of the library in
+  /// the playlist, For you is not read to its end).
+  Future<Set<String>?>? _without;
+  int _dry = 0;
+  static const int dryReads = 5;
+
+  /// Longest wait for the ids of a whole playlist (thousands: one answer).
+  static const Duration idsWait = Duration(seconds: 30);
+
+  /// Places in the random order (Shuffle) of the videos read, and the
+  /// header's number of each video moved to (Previous shows it again).
+  final Map<String, int> _randomPos = <String, int>{};
+  final Map<String, int> _shown = <String, int>{};
+
   /// The Feed pager's own pick (D194), else null.
   FeedPagerSource? _pager;
 
   /// Up next is the Feed pager's pick (D194): a player opened from a Feed
   /// card. The list is walked in order and never re-ranked per video.
   bool get isPager => _pager != null;
+
+  /// Up next is a video list ("Play all", D260): see [PlaylistUpNext.isList].
+  bool get isList => _pl?.isList ?? false;
 
   @override
   UpNextState build() {
@@ -326,7 +389,18 @@ class UpNextFeed extends Notifier<UpNextState> {
   ///   its head).
   /// - A scene the player did not move to (another player route over this
   ///   one, a new video while another docks): its own list, from scratch.
-  void start(SceneCard about) {
+  ///
+  /// [list] is the video list the player page was opened to play (D260). A
+  /// list asked for the video already here starts it again as that list.
+  void start(SceneCard about, {PlaylistPlayRequest? list}) {
+    final PlaylistPlayRequest? asked = ref
+        .read(playlistPlayRequestProvider.notifier)
+        .pendingList;
+    if (_about != null &&
+        asked?.sceneId == about.id &&
+        !identical(_pl?.request, asked)) {
+      _reset();
+    }
     final bool moved = _current == about.id;
     if (_about != null && !moved) _reset();
     _current = about.id;
@@ -334,13 +408,15 @@ class UpNextFeed extends Notifier<UpNextState> {
     if (_about == null) {
       _about = about;
       _listFor = about.id;
-      _beginPlaylist(about.id);
+      _beginPlaylist(about.id, list);
       if (_pl == null) _beginPager(about.id);
       unawaited(_read(restart: true));
+      _suggest(about);
       return;
     }
     if (_listFor == about.id) return;
     _listFor = about.id;
+    if (_pl != null) _suggest(about);
     if (_pl != null || _pager != null) return;
     _about = about;
     _replace = true;
@@ -367,23 +443,42 @@ class UpNextFeed extends Notifier<UpNextState> {
     _pager = null;
     _shuffled = 1;
     _listed.clear();
+    _offered.clear();
     _played.clear();
     _plPos.clear();
+    _randomPos.clear();
+    _shown.clear();
+    _suggestions?.close();
+    _suggestions = null;
+    _playlistIds = null;
+    _without = null;
+    _dry = 0;
     _endSourceWait(null);
+    _listOrder = null;
+    _lead = null;
+    _leadAt = null;
+    _jumped.clear();
+    _round = null;
+    _ahead = null;
+    _turned = false;
+    _wrapped = false;
     state = const UpNextState();
   }
 
   /// A playlist asked for this player (Play all, Shuffle, a row tap): Up
   /// next becomes that playlist from [firstId] on (taken once).
-  void _beginPlaylist(String firstId) {
-    final PlaylistPlayRequest? req = ref
+  void _beginPlaylist(String firstId, PlaylistPlayRequest? held) {
+    final PlaylistPlayRequest? taken = ref
         .read(playlistPlayRequestProvider.notifier)
         .take(firstId);
-    final source = ref.read(playlistSourceProvider);
-    if (req == null || source == null) return;
-    _pl = PlaylistUpNext(source: source, request: req);
-    _plPos[firstId] = req.position;
-    _shuffled = 1;
+    final PlaylistPlayRequest? req = held?.sceneId == firstId ? held : taken;
+    if (req == null) return;
+    final UpNextPageRead? read = _readerOf(req);
+    if (read == null) return;
+    _pl = PlaylistUpNext(page: read, request: req);
+    (req.shuffleSeed == null ? _plPos : _randomPos)[firstId] = req.position;
+    _shuffled = req.position + 1;
+    _shown[firstId] = req.position + 1;
     state = state.copyWith(
       playlist: PlaylistNow(
         name: req.name,
@@ -395,6 +490,254 @@ class UpNextFeed extends Notifier<UpNextState> {
     );
   }
 
+  UpNextPageRead? _readerOf(PlaylistPlayRequest req) {
+    if (req.list case final SceneListQuery list) {
+      return ref.read(sceneListReaderProvider)?.call(list);
+    }
+    final PlaylistSource? source = ref.read(playlistSourceProvider);
+    if (source == null) return null;
+    return (int page, int perPage, int? shuffleSeed) => source.scenesOf(
+      req.listId,
+      page: page,
+      perPage: perPage,
+      shuffleSeed: shuffleSeed,
+    );
+  }
+
+  /// The ids of the whole playlist: one request of ids only (nothing when
+  /// the playlist was already read as ids), ~50 bytes a video in memory.
+  /// Null when they cannot be read: then there are no suggestions, rather
+  /// than ones that may be the playlist's own videos.
+  Future<Set<String>?> _idsOf(PlaylistPlayRequest req) async =>
+      (await _orderOf(req, null))?.toSet();
+
+  /// The playlist's ids in list order, or in [seed]'s random order.
+  Future<List<String>?> _orderOf(PlaylistPlayRequest req, int? seed) async {
+    if (req.list?.ids case final List<String> ids) {
+      return seed == null
+          ? ids
+          : (<String>[...ids]..shuffle(math.Random(seed)));
+    }
+    try {
+      final SceneListIds? read = ref.read(sceneListIdsProvider);
+      if (read == null) return null;
+      final SceneListQuery list =
+          req.list ??
+          SceneListQuery(
+            sort: 'group_scene_number',
+            direction: 'ASC',
+            filter: PlaylistRepository.sceneFilterOf(req.listId),
+          );
+      final Result<List<String>> r = await read(
+        seed == null
+            ? list
+            : SceneListQuery(
+                sort: 'random_$seed',
+                direction: 'ASC',
+                q: list.q,
+                filter: list.filter,
+              ),
+        req.total,
+      ).timeout(idsWait);
+      return r.valueOrNull;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// A playlist plays [about]: the suggestions beside it are read for it.
+  /// They never hold up the playlist.
+  void _suggest(SceneCard about) {
+    final PlaylistUpNext? pl = _pl;
+    if (pl == null) return;
+    final Future<Set<String>?> ids = _playlistIds ??= _idsOf(pl.request);
+    unawaited(
+      ids.then((Set<String>? read) {
+        if (!identical(_playlistIds, ids)) return;
+        if (read == null) _playlistIds = null;
+        _listOrder = read?.toList();
+      }),
+    );
+    _suggestions ??= ref.listen<UpNextState>(
+      upNextFeedProvider(suggestionsKey),
+      (UpNextState? _, UpNextState _) {},
+    );
+    ref.read(upNextFeedProvider(suggestionsKey).notifier).suggest(about, ids);
+  }
+
+  /// This list is the suggestions beside a playlist: For you for [about],
+  /// re-ranked for each new one like Up next, leaving out [without].
+  void suggest(SceneCard about, Future<Set<String>?> without) {
+    if (_listFor == about.id) return;
+    final bool first = _about == null;
+    _about = about;
+    _current = about.id;
+    _listFor = about.id;
+    _played[about.id] = about;
+    _without = without;
+    _dry = 0;
+    if (!first) {
+      _replace = true;
+      _listed
+        ..clear()
+        ..addAll(_played.keys);
+    }
+    unawaited(_read(restart: true));
+  }
+
+  /// Opens or closes the playlist's own list.
+  void toggleList() => state = state.copyWith(listOpen: !state.listOpen);
+
+  /// The playing video, its place in the play order (-1 when it leads it,
+  /// null when not known) and what names that order.
+  SceneCard? get playingCard => _played[_current];
+  int? get playingPlace => _placeOf(_current);
+  Object? get orderKey =>
+      (_pl?.request, _round == null ? _pl?.shuffleSeed : _round!.$1, _lead);
+
+  /// The video ahead of the order, and its own place in it when known.
+  SceneCard? get leadCard => _played[_lead];
+  int? get leadPlace => _leadAt;
+
+  /// The place of [id] in the play order, when known.
+  int? _placeOf(String? id) {
+    if (id != null && id == _lead) return -1;
+    if (_pl?.shuffled ?? false) return _randomPos[id];
+    final int at = _plPos[id] ?? _listOrder?.indexOf(id ?? '') ?? -1;
+    return at < 0 ? null : at;
+  }
+
+  /// The number (1 .. total) of video [id] at [place] of the play order.
+  int numberAt(String? id, int place) {
+    if (place < 0 || id == _lead) return 1;
+    final int total = state.playlist?.total ?? 0;
+    int number = place + 1;
+    if (_lead != null) {
+      // Not seen yet, the leading video is taken to come later, except
+      // from the last page: that page shows it when it is there.
+      final int? d = _leadAt;
+      final bool after = d != null
+          ? place > d
+          : place ~/ pageSize == (total - 1) ~/ pageSize;
+      if (!after) number = place + 2;
+    }
+    return total > 0 ? math.min(number, total) : number;
+  }
+
+  /// The leading video's own place is [place]: the numbers follow.
+  void _foundLead(int place) {
+    if (_lead == null || _leadAt != null) return;
+    _leadAt = place;
+    final PlaylistNow? now = state.playlist;
+    final int? at = _placeOf(_current);
+    if (now == null) return;
+    state = state.copyWith(
+      playlist: now.copyWith(
+        position: at == null ? now.position : numberAt(_current, at),
+      ),
+    );
+  }
+
+  /// Leaves the next round that was read ahead: back to the order of the
+  /// round being played, at its end.
+  bool _leaveNextRound() {
+    final (int?,)? round = _round;
+    final PlaylistUpNext? pl = _pl;
+    if (round == null || pl == null) return false;
+    _round = null;
+    _ahead = null;
+    _turned = false;
+    _wrapped = false;
+    pl.reorder(round.$1, from: pl.total);
+    return true;
+  }
+
+  /// One page of the playlist in its play order (the opened list).
+  Future<Result<EntityPage<SceneCard>>>? orderPage(int page, int perPage) {
+    final PlaylistUpNext? pl = _pl;
+    if (pl == null) return null;
+    final Future<Result<EntityPage<SceneCard>>> read = pl.page(
+      page,
+      perPage,
+      _round == null ? pl.shuffleSeed : _round!.$1,
+    );
+    unawaited(
+      read.then((Result<EntityPage<SceneCard>> r) {
+        if (!ref.mounted || !identical(_pl, pl) || _lead == null) return;
+        final int at =
+            r.valueOrNull?.items.indexWhere((SceneCard c) => c.id == _lead) ??
+            -1;
+        if (at >= 0) _foundLead((page - 1) * perPage + at);
+      }),
+    );
+    return read;
+  }
+
+  /// A tap on a row of the opened list: [card], at [place] of the play order
+  /// and numbered [position] in the header, plays; the list goes on after it.
+  SceneCard? jumpTo(SceneCard card, int place, int position, String fromId) {
+    final PlaylistUpNext? pl = _pl;
+    final PlaylistNow? now = state.playlist;
+    if (pl == null || now == null || card.id == _current) return null;
+    // Read ahead into the next round: a row is of this one.
+    final bool left = _leaveNextRound();
+    final int at = left || state.gap > 0
+        ? -1
+        : state.items.indexWhere((SceneCard c) => c.id == card.id);
+    _played[card.id] = card;
+    _current = card.id;
+    if (card.id != _lead) {
+      (pl.shuffled ? _randomPos : _plPos)[card.id] = place;
+    }
+    _jumped.add(card.id);
+    _shuffled = position;
+    _shown[card.id] = position;
+    state = state.copyWith(
+      history: <String>[
+        ...state.history.where((String id) => id != fromId),
+        fromId,
+      ],
+      items: at < 0 ? const <SceneCard>[] : state.items.sublist(at + 1),
+      gapAt: 0,
+      gap: 0,
+      playlist: now.copyWith(position: position),
+      clearPlaying: true,
+    );
+    if (at < 0) {
+      _readFrom(pl, place + 1);
+    } else if (state.items.length < lowWater) {
+      unawaited(_read(restart: false));
+    }
+    return card;
+  }
+
+  /// Drops what is read ahead and reads the playlist again from [place].
+  void _readFrom(PlaylistUpNext pl, int place) {
+    _leaveNextRound();
+    pl.reorder(pl.shuffleSeed, from: place);
+    _wrapped = false;
+    _serial++;
+    _reading = false;
+    _exhausted = false;
+    state = state.copyWith(
+      items: const <SceneCard>[],
+      gapAt: 0,
+      gap: 0,
+      exhausted: false,
+      loadingMore: false,
+      moreFailed: false,
+    );
+    unawaited(_read(restart: true));
+  }
+
+  /// [id] could not be played and was skipped: Previous passes over it.
+  void forget(String id) => state = state.copyWith(
+    history: <String>[
+      for (final String h in state.history)
+        if (h != id) h,
+    ],
+  );
+
   /// The Feed's full screen was left (D194: the pager is that full
   /// screen's only): moves no longer count as shown in the Feed. D213 Q2 A:
   /// the Feed's list stays as it is (no swap while the video plays on);
@@ -404,6 +747,7 @@ class UpNextFeed extends Notifier<UpNextState> {
   void endPager() {
     if (_pager == null) return;
     _pager = null;
+    _offered.clear(); // For you takes over from the pager.
     final SceneCard? now = _current == null ? null : _played[_current];
     if (now != null) _about = now;
     if (_exhausted) {
@@ -430,6 +774,23 @@ class UpNextFeed extends Notifier<UpNextState> {
     if (pl == null || now == null) return;
     pl.loop = on;
     state = state.copyWith(playlist: now.copyWith(loop: on));
+    if (!on && _round != null) {
+      // What was read of the next round is not played: the list ends.
+      // [_turned]: the videos waiting are still this round's.
+      final bool keep = _turned;
+      _leaveNextRound();
+      _serial++;
+      _reading = false;
+      _exhausted = true;
+      state = state.copyWith(
+        items: keep ? state.items : const <SceneCard>[],
+        gapAt: keep ? state.gapAt : 0,
+        gap: keep ? state.gap : 0,
+        loading: false,
+        loadingMore: false,
+        exhausted: true,
+      );
+    }
     if (on && _exhausted) {
       _exhausted = false;
       unawaited(_read(restart: false));
@@ -438,19 +799,36 @@ class UpNextFeed extends Notifier<UpNextState> {
 
   /// Shuffle on (a new random order after the playing video) or off
   /// (playlist order, from the playing video's place when it is known).
+  /// Never waits for the ids: a video whose place is not known leads.
   void setPlaylistShuffle(bool on) {
     final PlaylistUpNext? pl = _pl;
     final PlaylistNow? now = state.playlist;
     if (pl == null || now == null || pl.shuffled == on) return;
     int position = 1;
+    _shown.clear();
+    _jumped.clear();
+    _round = null;
+    _ahead = null;
+    _turned = false;
+    _wrapped = false;
+    final String? playing = _current;
+    final int at = on
+        ? -1
+        : _plPos[playing] ?? _listOrder?.indexOf(playing ?? '') ?? -1;
+    _lead = at < 0 ? playing : null;
+    _leadAt = null;
     if (on) {
-      pl.reorder(PlaylistUpNext.newSeed());
-      _shuffled = 1;
+      _randomPos.clear();
+      final int seed = PlaylistUpNext.newSeed();
+      pl.reorder(seed);
+      if (playing != null) _findLead(pl, playing, seed);
     } else {
-      final int at = _plPos[_current] ?? -1;
       pl.reorder(null, from: at + 1);
-      position = at + 1;
+      position = math.max(1, at + 1);
+      if (at < 0) _placeLater(pl);
     }
+    _shuffled = position;
+    if (playing != null) _shown[playing] = position;
     _exhausted = false;
     _reading = false;
     state = state.copyWith(
@@ -458,9 +836,39 @@ class UpNextFeed extends Notifier<UpNextState> {
       gapAt: 0,
       gap: 0,
       exhausted: false,
-      playlist: now.copyWith(shuffle: on, position: on ? 1 : position),
+      playlist: now.copyWith(shuffle: on, position: position),
     );
     unawaited(_read(restart: true));
+  }
+
+  /// Where [playing] is in the order of [seed], from the ids, whenever they
+  /// come (nothing waits for them; a page can show it first).
+  void _findLead(PlaylistUpNext pl, String playing, int seed) {
+    unawaited(
+      _orderOf(pl.request, seed).then((List<String>? read) {
+        if (!ref.mounted || !identical(_pl, pl)) return;
+        if (pl.shuffleSeed != seed || _lead != playing) return;
+        final int at = read?.indexOf(playing) ?? -1;
+        if (at >= 0) _foundLead(at);
+      }),
+    );
+  }
+
+  /// Shuffle went off before the ids were read: the playing video's place
+  /// is taken from them when they come.
+  void _placeLater(PlaylistUpNext pl) {
+    unawaited(
+      _playlistIds?.then((Set<String>? read) {
+        if (!ref.mounted || !identical(_pl, pl) || pl.shuffled) return;
+        final PlaylistNow? now = state.playlist;
+        final int at = read?.toList().indexOf(_current ?? '') ?? -1;
+        if (now == null || at < 0 || _lead == null) return;
+        _lead = null;
+        _leadAt = null;
+        state = state.copyWith(playlist: now.copyWith(position: at + 1));
+        _readFrom(pl, at + 1);
+      }),
+    );
   }
 
   /// The header's "3 / 8" after the player moved to [id].
@@ -469,14 +877,18 @@ class UpNextFeed extends Notifier<UpNextState> {
     final PlaylistNow? now = state.playlist;
     if (pl == null || now == null) return;
     final int delta = forward ? 1 : -1;
+    final int? place = _placeOf(id);
     int position;
-    if (pl.shuffled) {
-      _shuffled = math.max(1, _shuffled + delta);
-      position = _shuffled;
+    if (place != null) {
+      position = numberAt(id, place);
     } else {
-      position = (_plPos[id] ?? now.position - 1 + delta) + 1;
+      final int counted = (pl.shuffled ? _shuffled : now.position) + delta;
+      position = forward ? counted : _shown[id] ?? counted;
     }
-    if (now.total > 0) position = position.clamp(1, now.total);
+    position = math.max(1, position);
+    if (now.total > 0) position = math.min(position, now.total);
+    _shuffled = position;
+    _shown[id] = position;
     state = state.copyWith(playlist: now.copyWith(position: position));
   }
 
@@ -557,6 +969,22 @@ class UpNextFeed extends Notifier<UpNextState> {
     _current = prev;
     _listFor = prev;
     _syncPlaylist(prev, forward: false);
+    if (_pl case final PlaylistUpNext pl) {
+      // A row tap can have left [prev] far from the video it was left for:
+      // what follows is then what follows [prev] in the list.
+      // Reached by a row tap, [currentId] can be far from [prev]: what
+      // follows is then what follows [prev]. Else it comes next again.
+      final bool jumped = _jumped.remove(currentId);
+      final bool left = _leaveNextRound();
+      final int? from = _placeOf(prev);
+      final int? was = _placeOf(currentId);
+      if (jumped && from != null && (left || was != from + 1)) {
+        _readFrom(pl, from + 1);
+      } else if (left && was != null) {
+        _readFrom(pl, math.max(0, was));
+      }
+      if (_played[prev] case final SceneCard c) _suggest(c);
+    }
     return prev;
   }
 
@@ -573,6 +1001,18 @@ class UpNextFeed extends Notifier<UpNextState> {
   }
 
   void _moveTo(SceneCard c, String fromId) {
+    if (_round != null && !_turned) {
+      // On into the next round: its order and numbers from here.
+      _round = null;
+      _lead = null;
+      _leadAt = null;
+      if (_pl?.shuffled ?? false) {
+        _randomPos
+          ..clear()
+          ..addAll(_nextPos);
+      }
+    }
+    _jumped.remove(c.id);
     _played[c.id] = c;
     _current = c.id;
     // D213 Q1 D: a For you list is re-ranked for [c] right after the move
@@ -613,27 +1053,81 @@ class UpNextFeed extends Notifier<UpNextState> {
     }
   }
 
-  /// The next playlist videos (Loop starts again after the last one).
+  /// The next playlist videos (Loop starts again after the last one). The
+  /// next round is read while videos of this one are still to play, and
+  /// joins the list when the last of them plays.
   Future<Result<List<SceneCard>>> _readPlaylist(PlaylistUpNext pl) async {
+    if (_ahead case final List<SceneCard> ahead) {
+      if (state.items.isNotEmpty) {
+        return const Ok<List<SceneCard>>(<SceneCard>[]);
+      }
+      _ahead = null;
+      _turned = false;
+      _wrapped = true;
+      return Ok<List<SceneCard>>(ahead);
+    }
     Result<PlaylistChunk> r = await pl.read(pageSize);
-    if (r case Ok<PlaylistChunk>(value: PlaylistChunk(:final cards))
-        when cards.isEmpty && (state.playlist?.loop ?? false)) {
-      pl.rewind();
-      if (pl.shuffled) pl.reorder(PlaylistUpNext.newSeed());
+    // A page of nothing but the leading video: on to the next one.
+    if (r
+        case Ok<PlaylistChunk>(
+          value: PlaylistChunk(:final cards, :final places),
+        )
+        when _round == null && cards.length == 1 && cards.single.id == _lead) {
+      _foundLead(places.single);
       r = await pl.read(pageSize);
     }
-    return r.map((PlaylistChunk chunk) {
-      if (!pl.shuffled) {
-        for (int i = 0; i < chunk.cards.length; i++) {
-          _plPos[chunk.cards[i].id] = chunk.first + i;
-        }
+    if (r case Ok<PlaylistChunk>(value: PlaylistChunk(:final cards))
+        when cards.isEmpty && !_turned && (state.playlist?.loop ?? false)) {
+      pl.rewind();
+      _round = (pl.shuffleSeed,);
+      _nextPos = <String, int>{};
+      if (pl.shuffled) pl.reorder(PlaylistUpNext.newSeed());
+      _turned = true;
+      r = await pl.read(pageSize);
+    }
+    // A new random order that starts with the video this round ends on
+    // would skip it (never twice in a row): draw another one. About one
+    // round in [total] costs a page read more.
+    for (int draw = 0; draw < 8; draw++) {
+      if (!_turned || !pl.shuffled || pl.total < 2) break;
+      final String? ends = state.items.lastOrNull?.id ?? _current;
+      if (r.valueOrNull?.cards.firstOrNull?.id != ends) break;
+      pl.reorder(PlaylistUpNext.newSeed());
+      r = await pl.read(pageSize);
+    }
+    if (r case Err<PlaylistChunk>(:final Failure failure)) {
+      return Err<List<SceneCard>>(failure);
+    }
+    final PlaylistChunk chunk = (r as Ok<PlaylistChunk>).value;
+    final List<SceneCard> cards = <SceneCard>[];
+    for (int i = 0; i < chunk.cards.length; i++) {
+      final String id = chunk.cards[i].id;
+      final int place = chunk.places[i];
+      if (_round != null) {
+        (pl.shuffled ? _nextPos : _plPos)[id] = place;
+      } else if (id == _lead) {
+        _foundLead(place);
+        continue;
+      } else if (!pl.shuffled) {
+        _plPos[id] = place;
+      } else if (id != _current) {
+        _randomPos[id] = place;
       }
-      final PlaylistNow? now = state.playlist;
-      if (now != null && now.total != pl.total) {
-        state = state.copyWith(playlist: now.copyWith(total: pl.total));
+      cards.add(chunk.cards[i]);
+    }
+    final PlaylistNow? now = state.playlist;
+    if (now != null && now.total != pl.total) {
+      state = state.copyWith(playlist: now.copyWith(total: pl.total));
+    }
+    if (_turned) {
+      if (state.items.isNotEmpty) {
+        _ahead = cards;
+        return const Ok<List<SceneCard>>(<SceneCard>[]);
       }
-      return chunk.cards;
-    });
+      _turned = false;
+      _wrapped = true;
+    }
+    return Ok<List<SceneCard>>(cards);
   }
 
   /// A page once the For you source is there. No source after [sourceWait]
@@ -706,8 +1200,31 @@ class UpNextFeed extends Notifier<UpNextState> {
         : source != null
         ? source.page(about, restart: restart, count: pageSize)
         : _pageWhenSourceOpens(about, restart: restart, serial: serial));
+    Set<String>? out = const <String>{};
+    if (_without case final Future<Set<String>?> without) out = await without;
     if (!ref.mounted || serial != _serial) return;
+    if (out == null) {
+      // Asked for again with the next video.
+      _reading = false;
+      _exhausted = true;
+      _listFor = null;
+      state = state.copyWith(
+        loading: false,
+        loadingMore: false,
+        exhausted: true,
+      );
+      return;
+    }
     _reading = false;
+    // Loop, at the end of a round with videos of it still to play: nothing
+    // is added until the last one of them.
+    if (pl != null &&
+        pl.loop &&
+        state.items.isNotEmpty &&
+        (r.valueOrNull?.isEmpty ?? false)) {
+      state = state.copyWith(loading: false, loadingMore: false);
+      return;
+    }
     final bool replace = _replace;
     _replace = false;
     switch (r) {
@@ -723,7 +1240,12 @@ class UpNextFeed extends Notifier<UpNextState> {
           );
           return;
         }
-        if (value.isEmpty) _exhausted = true;
+        if (restart) _offered.clear();
+        bool fresh = false;
+        for (final SceneCard c in value) {
+          if (_offered.add(c.id)) fresh = true;
+        }
+        if (value.isEmpty || (pl == null && !fresh)) _exhausted = true;
         // The re-ranked list takes the old one's place in one swap (D213:
         // one state change; the mark goes with the old list).
         final List<SceneCard> kept = replace
@@ -732,15 +1254,26 @@ class UpNextFeed extends Notifier<UpNextState> {
         // A playlist may show a video again (Loop); only the playing one
         // and the ones already listed are left out.
         if (pl != null) _listed.clear();
+        // A new round plays the last video again at its place in it, unless
+        // that would be right away.
+        final bool round = _wrapped;
+        _wrapped = false;
         _listed
-          ..addAll(<String>[?_current])
+          ..addAll(<String>[if (!round) ?_current])
           ..addAll(pl == null ? state.history : const <String>[])
           ..addAll(kept.map((SceneCard c) => c.id));
         List<SceneCard> items = <SceneCard>[
           ...kept,
           for (final SceneCard c in value)
-            if (_listed.add(c.id)) c,
+            if (!out.contains(c.id) &&
+                !(round && c.id == value.first.id && c.id == _current) &&
+                _listed.add(c.id))
+              c,
         ];
+        if (_without != null) {
+          _dry = items.length > kept.length ? 0 : _dry + 1;
+          if (_dry >= dryReads) _exhausted = true;
+        }
         int gapAt = replace ? 0 : state.gapAt;
         int gap = replace ? 0 : state.gap;
         // B2-4: keep at most [windowItems]; drop the oldest page after the
@@ -768,7 +1301,10 @@ class UpNextFeed extends Notifier<UpNextState> {
           generation: replace ? state.generation + 1 : null,
         );
         // Everything on this page was already played or listed.
-        if (pl == null && value.isNotEmpty && state.items.length < lowWater) {
+        if (pl == null &&
+            !_exhausted &&
+            value.isNotEmpty &&
+            state.items.length < lowWater) {
           unawaited(_read(restart: false));
         }
       case Err<List<SceneCard>>() when replace:

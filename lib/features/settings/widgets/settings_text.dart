@@ -30,6 +30,9 @@ abstract final class SettingsText {
   static String failure(AppLocalizations l, Failure f) => switch (f) {
     OfflineFailure() || DnsFailure() => l.settingsFailureOffline,
     AuthFailure() => l.settingsFailureAuth,
+    StashBlockedFailure(block: StashBlock.publicAccess) =>
+      l.stashPublicBlockedBody,
+    StashBlockedFailure() => l.stashUntrustedProxyBody,
     ForbiddenFailure() => l.settingsFailureForbidden,
     // Review L2: the proxy in front of the server said no, not Stash.
     ProxyFailure() => l.settingsFailureProxy,

@@ -16,6 +16,7 @@ import '../../../app/theme/tokens.dart';
 import '../../../core/offline/connectivity.dart';
 import '../../../core/result.dart';
 import '../../../data/media/session_images.dart';
+import '../../../ui/media/media_decode_memory.dart';
 import '../../../data/models/settings/server_settings.dart' show SettingTarget;
 import '../../../data/repos/entities/entity_repositories.dart';
 import '../../../data/repos/settings/settings_repository.dart';
@@ -114,7 +115,11 @@ class ImageViewerScreen extends ConsumerStatefulWidget {
     this.seed,
     this.onSingle,
     this.standIn,
+    this.slideshow = false,
   });
+
+  /// The slideshow starts once the list is read (D260; not restored).
+  final bool slideshow;
 
   final ImageListRef list;
 
@@ -153,6 +158,11 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
 
   /// The move between the modes in progress ([ViewerFlight]).
   ViewerFlight? _flight;
+
+  /// False while a move to the grid waits for its photo's first paint (the
+  /// single view stays drawn); [_holdTimer] ends a wait that never ends.
+  bool _flightPainted = true;
+  Timer? _holdTimer;
   late final AnimationController _flightCtl = AnimationController(vsync: this)
     ..addStatusListener(_flightStatus);
   late final Animation<double> _flightT = CurvedAnimation(
@@ -265,13 +275,17 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
       ..onPullEnd = _onPullEnd;
     _zoom.pull.addListener(_onPull);
     _slideshow.addListener(_rebuild);
-    _wake = SlideshowWakeLock(_slideshow, ref.read(screenWakeProvider));
+    _wake = SlideshowWakeLock(
+      _slideshow,
+      ref.read(screenWakeHoldsProvider).hold(),
+    );
     _standIn = widget.grid ? null : widget.standIn;
   }
 
   @override
   void dispose() {
     _standInEnd?.cancel();
+    _holdTimer?.cancel();
     _zoom.pull.removeListener(_onPull);
     _zoom
       ..removeListener(_onZoom)
@@ -293,6 +307,8 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
       ..dispose();
     _pager?.dispose();
     _preloader.clear();
+    // The re-kept grid fulls go with the viewer (blip round 19).
+    MediaDecodeMemory.evictKept();
     _scrubPhoto.dispose();
     _fadeCap?.cancel();
     _fadeOut.dispose();
@@ -387,6 +403,9 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
     return c;
   }
 
+  /// [ImageViewerScreen.slideshow] still to start.
+  late bool _slideshowDue = widget.slideshow;
+
   void _onController() {
     final ImageViewerController? c = _ctl;
     if (c == null || !mounted) return;
@@ -394,6 +413,11 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
     final bool ready = c.images.phase == ImageListPhase.ready;
     if (ready && _savedRef.value != encoded) {
       _savedRef.value = encoded;
+    }
+    // Before the list is read there is no next photo to move to.
+    if (ready && _slideshowDue) {
+      _slideshowDue = false;
+      _slideshow.start();
     }
     // N1: opened straight on a photo in single mode (First image, a gallery
     // card, a restore), read the grid page holding it as soon as the list is
@@ -757,9 +781,11 @@ class _ImageViewerScreenState extends ConsumerState<ImageViewerScreen>
           : !_overlay.value && !_zoom.isZoomed && !toGrid && _flight == null,
       onPopInvokedWithResult: (bool didPop, Object? _) {
         if (didPop) return;
-        // Back during the open runs the photo back into its cell (P3-3).
+        // Back during the open runs the photo back into its cell (P3-3);
+        // during a move to the grid (held or moving) it lands on the grid at
+        // once (one press; a second press leaves the viewer).
         if (_flight != null) {
-          _reverseOpen();
+          if (!_reverseOpen()) _cutHold();
           return;
         }
         if (_grid.value) return;

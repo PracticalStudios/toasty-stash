@@ -115,7 +115,7 @@ class _PhotoCard extends StatelessWidget {
     // a picture that is loading or failed keeps the card's loading look
     // (the raised fill), endlessly at worst (D150.1). StashPicture claims
     // the picture itself (it no longer borrows the opener's claim, the
-    // CM-001 rotation case of fix/performer-rotate) and asks again quietly.
+    // CM-001 rotation case) and asks again quietly.
     Widget picture = img == null
         ? placeholder
         : StashPicture(

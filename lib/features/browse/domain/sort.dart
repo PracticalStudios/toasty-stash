@@ -21,6 +21,11 @@ enum SortDirection {
   }
 }
 
+/// The pick key of "For you" as a Home chip's sort (owner 2026-12-01). Not
+/// a server sort: the row is ranked by the For you engine. It is remembered
+/// only for a Home chip of scenes or galleries (`SortMemoryState.rememberableHomeChip`).
+const String forYouSortKey = 'foryou';
+
 /// One sort key the server accepts for an entity.
 class SortOptionDef {
   const SortOptionDef(

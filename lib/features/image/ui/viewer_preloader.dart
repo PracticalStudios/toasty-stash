@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../data/media/session_images.dart';
 import '../../../data/repos/entities/entity_repositories.dart';
+import '../../../ui/media/media_decode_memory.dart';
 import '../state/image_paged_list.dart';
 import 'viewer_image.dart';
 
@@ -187,11 +188,53 @@ class ViewerPreloader {
     for (final MapEntry<ImageProvider<Object>, _Held> e in held.entries) {
       if (keep.containsKey(e.key)) continue;
       e.value.want?.release(abandoned: e.key);
-      e.key.evict();
+      // A decode a grid cell holds as its picture stays live (blip round 17).
+      MediaDecodeMemory.evictUnlessHeld(e.key);
     }
     held
       ..clear()
       ..addAll(keep);
+  }
+
+  /// Drops every decode and warm-up but the decodes of [card]'s own
+  /// thumbnail and full (blip rounds 6-7: a cold move to the grid, whose
+  /// flight paints that thumbnail and full, finds them still decoded or
+  /// pending instead of starting them again under a held single view that
+  /// still owns the full). Kept by SOURCE, at any box: after a device
+  /// rotation at rest the preloader still holds the keys of its last settle's
+  /// window, which is the box a turned page and flight use (blip round 13),
+  /// so no guess about the box is made. Only other cards' decodes go.
+  /// [clear] drops the rest after the landing.
+  void clearExceptCurrent({
+    required ImageCard card,
+    required SessionImageLoader? loader,
+  }) {
+    for (final ImageFetchTicket t in _warm) {
+      t.release();
+    }
+    _warm = <ImageFetchTicket>[];
+    Map<ImageProvider<Object>, _Held> only(
+      Map<ImageProvider<Object>, _Held> held,
+      String? url,
+    ) {
+      final Object? source = loader?.provider(url)?.pictureIdentityOrNull;
+      return <ImageProvider<Object>, _Held>{
+        if (source != null)
+          for (final MapEntry<ImageProvider<Object>, _Held> e in held.entries)
+            if (_sourceOf(e.key) == source) e.key: e.value,
+      };
+    }
+
+    _replace(_decoded, only(_decoded, card.isVideo ? null : card.imageUrl));
+    _replace(_thumbs, only(_thumbs, card.thumbnailUrl));
+  }
+
+  /// The source (the picture identity) of a held decode, whatever its box.
+  static Object? _sourceOf(ImageProvider<Object> key) {
+    final ImageProvider<Object> inner = key is ResizeImage
+        ? key.imageProvider
+        : key;
+    return inner.pictureIdentityOrNull;
   }
 
   /// Drops every decode and warm-up (viewer closed, list replaced).
@@ -224,4 +267,12 @@ ImageProvider<Object> _withWant(ImageProvider<Object> decode, ImageWant want) {
     policy: decode.policy,
     allowUpscaling: decode.allowUpscaling,
   );
+}
+
+extension on ImageProvider<Object> {
+  /// The source of this provider (a session image's URL), else null.
+  Object? get pictureIdentityOrNull {
+    final ImageProvider<Object> self = this;
+    return self is SessionNetworkImage ? self.pictureIdentity : null;
+  }
 }

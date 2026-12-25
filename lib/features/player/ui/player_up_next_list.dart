@@ -16,6 +16,8 @@
 /// placeholders of the same size.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SliverConstraints;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,9 +29,12 @@ import '../../../ui/ui.dart';
 import '../../browse/model/browse_item.dart';
 import '../../browse/ui/browse_card.dart';
 import '../upnext/up_next_feed.dart';
+import 'player_play_list.dart';
 import 'player_screen_providers.dart' show playerLeaseProvider;
 import 'player_tokens.dart';
 import 'player_up_next_header.dart';
+
+export 'player_play_list.dart' show PlayRowTap, UpNextListActions;
 
 /// Opens a performer's page from an Up next card's circle (D66.1). The
 /// player provides it so the circle takes the same path as the header's
@@ -65,10 +70,17 @@ class UpNextSliver extends ConsumerWidget {
     this.onPerformer,
     this.inset = EdgeInsets.zero,
     this.pending = false,
+    this.onRow,
+    this.onSuggestion,
   });
 
-  /// A card was tapped (plays it).
+  /// A card was tapped (plays it). While a playlist plays: the next one.
   final ValueChanged<SceneCard> onPick;
+
+  /// While a playlist plays: a row of its opened list, and a suggestion,
+  /// were tapped; null falls back to the inherited [UpNextListActions].
+  final PlayRowTap? onRow;
+  final ValueChanged<SceneCard>? onSuggestion;
 
   /// The side column or the fullscreen panel: one card per row, as wide
   /// as the column; false: under the video (Home's grid columns, edge to
@@ -96,33 +108,295 @@ class UpNextSliver extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Widget list = _list(context, ref);
-    // D104 6 A: while a playlist plays, its header sits over the list.
+    // D104 6 A: while a playlist plays, its header sits over its next video,
+    // and the suggestions follow.
+    final UpNextKey key = UpNextScope.of(context);
     if (ref.watch(
-          upNextFeedProvider(UpNextScope.of(context))
-              .select((UpNextState s) => s.playlist),
+          upNextFeedProvider(key).select((UpNextState s) => s.playlist),
         ) ==
         null) {
-      return list;
+      return _list(context, ref);
     }
+    return SliverLayoutBuilder(
+      builder: (BuildContext context, SliverConstraints box) => Consumer(
+        builder: (BuildContext context, WidgetRef ref, _) =>
+            _playlist(context, ref, box, key),
+      ),
+    );
+  }
+
+  /// The playlist's top, then its next video's card (closed) or its own list
+  /// (open), then "Suggestions" and their cards. Under the video on an
+  /// upright tablet the two are side by side.
+  Widget _playlist(
+    BuildContext context,
+    WidgetRef ref,
+    SliverConstraints box,
+    UpNextKey key,
+  ) {
+    final UpNextState s = ref.watch(upNextFeedProvider(key));
+    final PlaylistNow? now = s.playlist;
+    if (now == null) return _list(context, ref);
+    final UpNextFeed feed = ref.read(upNextFeedProvider(key).notifier);
+    final UpNextKey sugKey = feed.suggestionsKey;
+    final UpNextState sug = ref.watch(upNextFeedProvider(sugKey));
+    final UpNextFeed sugFeed = ref.read(upNextFeedProvider(sugKey).notifier);
+    final UpNextListActions? actions = UpNextListActions.maybeOf(context);
+    final ValueChanged<SceneCard> pickSuggestion =
+        onSuggestion ?? actions?.onSuggestion ?? onPick;
+    final PlayRowTap? row = onRow ?? actions?.onRow;
+
+    // The next video: none after the last one.
+    final SceneCard? next = s.next;
+    final bool last = !now.loop && now.position >= now.total;
+    final bool nextComing =
+        next == null && !last && (s.loading || s.loadingMore);
+    final bool nextFailed = next == null && !last && (s.failed || s.moreFailed);
+    // The title and the section come with the first suggestion: none, still
+    // loading or failed leaves nothing behind (the whole library playing).
+    final bool some = sug.length > 0;
+    Widget title(EdgeInsets padding) => Padding(
+      padding: padding,
+      child: Text(
+        AppLocalizations.of(context).playerSuggestions,
+        key: const ValueKey<String>('player-suggestions-title'),
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+    );
+    final Widget below = title(
+      EdgeInsets.fromLTRB(
+        inset.left,
+        StashTokens.space1,
+        inset.right,
+        StashTokens.space3,
+      ),
+    );
+    Widget suggestions(UpNextState state) =>
+        _list(context, ref, given: state, from: sugKey, pick: pickSuggestion);
+    Widget nextCard() => _list(
+      context,
+      ref,
+      given: s.copyWith(
+        loading: next == null && nextComing,
+        items: <SceneCard>[?next],
+        gapAt: 0,
+        gap: 0,
+        loadingMore: false,
+        moreFailed: false,
+        exhausted: true,
+      ),
+      from: key,
+      pick: onPick,
+      built: (_) {},
+      tail: false,
+    );
+
+    final double width = box.crossAxisExtent - inset.horizontal;
+    final int columns = side
+        ? 1
+        : MediaGridLayout.of(context, gridWidth: width).columns;
+    final bool two =
+        columns > 1 &&
+        MediaQuery.sizeOf(context).width >= 600 &&
+        (next != null || nextComing || s.listOpen);
+    if (two) {
+      final MediaGridLayout grid = MediaGridLayout.of(
+        context,
+        gridWidth: width,
+      );
+      final double col = grid.cardWidth;
+      final Widget top = SliverToBoxAdapter(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: inset.left + col,
+              child: PlaylistUpNextHeader(
+                inset: EdgeInsets.only(left: inset.left),
+              ),
+            ),
+            const SizedBox(width: StashTokens.cardGap),
+            if (some) title(const EdgeInsets.only(top: 14)),
+          ],
+        ),
+      );
+      if (!s.listOpen) {
+        // The next video is the first card of the grid; the suggestions
+        // follow it.
+        final List<SceneCard> cards = <SceneCard>[?next, ...sug.items];
+        return SliverMainAxisGroup(
+          slivers: <Widget>[
+            top,
+            if (!some)
+              nextCard()
+            else
+              _list(
+                context,
+                ref,
+                given: sug.copyWith(
+                  items: cards,
+                  gapAt: next != null ? 1 + sug.gapAt : 0,
+                  // Its place waits for it while it is read.
+                  gap: nextComing ? 1 : sug.gap,
+                ),
+                from: sugKey,
+                pick: (SceneCard c) =>
+                    c.id == next?.id ? onPick(c) : pickSuggestion(c),
+                built: (int i) => sugFeed.rowBuilt(i - 1),
+              ),
+          ],
+        );
+      }
+      // Open: the list takes the first column, two cards tall; suggestions
+      // stand beside it and go on under it.
+      final double card = MediaCardMetrics.cardSize(context, col).height;
+      final int beside = 2 * (columns - 1);
+      Widget beneath(int i) => SizedBox(
+        width: col,
+        height: card,
+        child: i < sug.length
+            ? _card(
+                context,
+                AppLocalizations.of(context),
+                sug,
+                i,
+                bleed: false,
+                pick: pickSuggestion,
+              )
+            : null,
+      );
+      return SliverMainAxisGroup(
+        slivers: <Widget>[
+          top,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: inset.left,
+                right: inset.right,
+                bottom: StashTokens.gridRowGap,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SizedBox(
+                    width: col,
+                    child: PlayBox(
+                      height: 2 * card + StashTokens.gridRowGap,
+                      onRow: row,
+                    ),
+                  ),
+                  const SizedBox(width: StashTokens.cardGap),
+                  Expanded(
+                    child: Column(
+                      children: <Widget>[
+                        for (int r = 0; r < 2; r++) ...<Widget>[
+                          if (r > 0)
+                            const SizedBox(height: StashTokens.gridRowGap),
+                          Row(
+                            children: <Widget>[
+                              for (int k = 0; k < columns - 1; k++) ...<Widget>[
+                                if (k > 0)
+                                  const SizedBox(width: StashTokens.cardGap),
+                                beneath(r * (columns - 1) + k),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (sug.length > beside)
+            suggestions(
+              sug.copyWith(
+                items: sug.items.sublist(math.min(beside, sug.items.length)),
+                gapAt: math.max(0, sug.gapAt - beside),
+              ),
+            ),
+        ],
+      );
+    }
+
+    // One column: the header stays over the first column of a tablet grid.
+    final bool half = !side && columns > 1;
+    final double room =
+        box.viewportMainAxisExtent -
+        math.min(box.precedingScrollExtent, StashTokens.space3) -
+        PlayRows.headerExtent(context) -
+        (some && box.viewportMainAxisExtent > 600 ? 104 : StashTokens.space4);
     return SliverMainAxisGroup(
       slivers: <Widget>[
-        SliverToBoxAdapter(child: PlaylistUpNextHeader(inset: inset)),
-        list,
+        SliverToBoxAdapter(
+          child: PlaylistUpNextHeader(
+            inset: half
+                ? inset.copyWith(
+                    right: (box.crossAxisExtent + StashTokens.cardGap) / 2,
+                  )
+                : inset,
+          ),
+        ),
+        if (s.listOpen)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: inset.left,
+                right: inset.right,
+                bottom: StashTokens.gridRowGap,
+              ),
+              child: PlayBox(
+                height: math.max(room, PlayRows.rowExtent(context, 112)),
+                onRow: row,
+              ),
+            ),
+          )
+        else if (next != null || nextFailed)
+          nextFailed
+              ? _list(
+                  context,
+                  ref,
+                  given: s.copyWith(
+                    items: const <SceneCard>[],
+                    gapAt: 0,
+                    gap: 0,
+                    loading: false,
+                    failed: true,
+                  ),
+                  from: key,
+                )
+              : nextCard()
+        else if (nextComing)
+          SliverPadding(
+            padding: EdgeInsets.only(left: inset.left, right: inset.right),
+            sliver: const SliverToBoxAdapter(child: _CardSkeleton()),
+          ),
+        if (some) ...<Widget>[
+          SliverToBoxAdapter(child: below),
+          suggestions(sug),
+        ],
       ],
     );
   }
 
-  Widget _list(BuildContext context, WidgetRef ref) {
+  /// The cards of one list: the player's own, or [given] (read from the
+  /// feed [from]) with [pick] as their tap.
+  Widget _list(
+    BuildContext context,
+    WidgetRef ref, {
+    UpNextState? given,
+    UpNextKey? from,
+    ValueChanged<SceneCard>? pick,
+    void Function(int last)? built,
+    bool tail = true,
+  }) {
     final AppLocalizations l = AppLocalizations.of(context);
     final StashPalette p = StashPalette.of(context);
     final TextTheme t = Theme.of(context).textTheme;
-    final UpNextState s = ref.watch(
-      upNextFeedProvider(UpNextScope.of(context)),
-    );
-    final UpNextFeed feed = ref.read(
-      upNextFeedProvider(UpNextScope.of(context)).notifier,
-    );
+    final UpNextKey key = from ?? UpNextScope.of(context);
+    final UpNextState s = given ?? ref.watch(upNextFeedProvider(key));
+    final UpNextFeed feed = ref.read(upNextFeedProvider(key).notifier);
     final EdgeInsets gutters = EdgeInsets.only(
       left: inset.left,
       right: inset.right,
@@ -179,7 +453,9 @@ class UpNextSliver extends ConsumerWidget {
     }
     // D172 Q4 C: the loading row stays in the list (empty when idle) so
     // its spinner can wait 0.3 s and then stay at least 0.5 s.
-    final Widget tail = s.moreFailed
+    final Widget end = !tail
+        ? const SizedBox.shrink()
+        : s.moreFailed
         ? _MoreFailedRow(onRetry: feed.loadMore)
         : _LoadingMoreRow(loading: s.loadingMore);
     const int extra = 1;
@@ -214,9 +490,9 @@ class UpNextSliver extends ConsumerWidget {
           return SliverList.builder(
             itemCount: rows + extra,
             itemBuilder: (BuildContext context, int r) {
-              if (r >= rows) return Padding(padding: gutters, child: tail);
+              if (r >= rows) return Padding(padding: gutters, child: end);
               final int last = ((r + 1) * columns).clamp(0, s.length) - 1;
-              feed.rowBuilt(last);
+              (built ?? feed.rowBuilt)(last);
               return Padding(
                 padding: rowPad,
                 child: Row(
@@ -231,7 +507,14 @@ class UpNextSliver extends ConsumerWidget {
                             ? null
                             : height,
                         child: _slot(
-                          _card(context, l, s, r * columns + k, bleed: bleed),
+                          _card(
+                            context,
+                            l,
+                            s,
+                            r * columns + k,
+                            bleed: bleed,
+                            pick: pick,
+                          ),
                           s.generation,
                         ),
                       ),
@@ -264,6 +547,7 @@ class UpNextSliver extends ConsumerWidget {
     UpNextState s,
     int i, {
     required bool bleed,
+    ValueChanged<SceneCard>? pick,
   }) {
     if (i >= s.length) return null;
     final SceneCard? c = s.cardAt(i);
@@ -276,7 +560,7 @@ class UpNextSliver extends ConsumerWidget {
     final BrowseItem item = BrowseItem.fromScene(c);
     final Widget card = BrowseItemCard(
       item: item,
-      onTap: () => onPick(c),
+      onTap: () => (pick ?? onPick)(c),
       // D213 Q1 D: the card playing now, while the old list waits for the
       // one re-ranked for it, says so where the card line ends (the app's
       // "Now playing" words; a tap on it does nothing).

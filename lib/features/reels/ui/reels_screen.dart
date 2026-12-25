@@ -66,6 +66,7 @@ import '../../scene/ui/scene_format.dart';
 import '../../settings/prefs/app_preferences.dart';
 import '../data/reels_source.dart';
 import '../domain/reels_domain.dart';
+import 'reels_auto_hide.dart';
 import 'reels_chrome.dart';
 import 'reels_details_sheet.dart';
 import 'reels_hearts.dart';
@@ -85,6 +86,7 @@ import 'reels_volume.dart';
 import 'reels_windows.dart';
 
 part 'reels_screen_chrome.dart';
+part 'reels_screen_hide.dart';
 part 'reels_screen_scroll.dart';
 part 'reels_screen_views.dart';
 
@@ -123,6 +125,14 @@ class _ReelsViewState extends ConsumerState<ReelsView>
   ReelsRuntime? _rt;
   PageController? _pager;
 
+  /// D263: the controls leave while a reel is watched.
+  late final ReelsAutoHide _autoHide = ReelsAutoHide(watching: _reelCount);
+
+  /// The reel the controls were last brought back for.
+  (int, String)? _hideReel;
+
+  late final VoidCallback _hideListener = _syncAutoHide;
+
   /// The last Filter or Sort tap made before the screen state existed
   /// (a return to Reels, a slow start). It opens that window once the
   /// screen is entered; leaving Reels or losing the server drops it.
@@ -133,7 +143,12 @@ class _ReelsViewState extends ConsumerState<ReelsView>
   int _earlyTapAtMs = 0;
   static const int _earlyTapMaxAgeMs = 5000;
   bool _shown = false;
-  AppLifecycleState? _life;
+
+  /// The app left the screen (hidden or paused) and is not resumed yet; or
+  /// this screen was made while it was not in front. `inactive` alone
+  /// (shade, split screen, a system window) changes nothing.
+  bool _away = false;
+  int _awaySerial = 0;
   ValueListenable<TickerModeData>? _ticker;
   final FocusNode _focus = FocusNode(debugLabel: 'reels');
   StreamSubscription<void>? _noisy;
@@ -175,10 +190,15 @@ class _ReelsViewState extends ConsumerState<ReelsView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _life = WidgetsBinding.instance.lifecycleState;
+    final AppLifecycleState? life = WidgetsBinding.instance.lifecycleState;
+    _away = life != null && life != AppLifecycleState.resumed;
     // E7: headphones unplugged pause the reel playing (R22).
     _noisy = ref.read(audioNoisyProvider).becomingNoisy.listen((_) {
-      if (_shown) _dispatch(const ReelsAudioBecomingNoisy());
+      if (_shown) {
+        _dispatch(const ReelsAudioBecomingNoisy());
+      } else {
+        _rt?.holdPlace();
+      }
     });
   }
 
@@ -198,7 +218,26 @@ class _ReelsViewState extends ConsumerState<ReelsView>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _life = state;
+    if (state == AppLifecycleState.resumed) {
+      final ReelsRuntime? rt = _rt;
+      // Not aloud over another app's audio or a call: ask first.
+      if (_away && (rt?.placeWouldSound ?? false)) {
+        final int asked = ++_awaySerial;
+        unawaited(
+          ref.read(audioNoisyProvider).otherAudioActive().then((bool other) {
+            if (!mounted || asked != _awaySerial) return;
+            if (other) rt!.holdPlace();
+            _away = false;
+            _syncLater();
+          }),
+        );
+        return;
+      }
+      _away = false;
+    } else if (state != AppLifecycleState.inactive) {
+      _awaySerial++;
+      _away = true;
+    }
     _syncLater();
   }
 
@@ -214,6 +253,8 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.removeListener(_syncLater);
     _rt?.removeListener(_flushEarlyTap);
+    _rt?.removeListener(_hideListener);
+    _autoHide.dispose();
     if (_shown) _rt?.leaveScreen();
     _setEdgeToEdge();
     _pager?.dispose();
@@ -234,17 +275,23 @@ class _ReelsViewState extends ConsumerState<ReelsView>
 
   /// The tab is the one in view and the app is in front.
   bool get _tabActive {
-    final AppLifecycleState? life = _life;
-    return mounted &&
-        (_ticker?.value.enabled ?? false) &&
-        (life == null || life == AppLifecycleState.resumed);
+    return mounted && (_ticker?.value.enabled ?? false) && !_away;
   }
 
   bool get _wantShown {
     return _tabActive &&
         ref.read(reelsSourceProvider) != null &&
-        ref.read(reelsPlayerFactoryProvider).value != null;
+        ref.read(reelsPlayerFactoryProvider).value != null &&
+        !_sessionOpening;
   }
+
+  /// A list not started yet waits for a session being opened (a server
+  /// switch): until then source and players are the closed session's.
+  bool get _sessionOpening =>
+      !_shown &&
+      !(_rt?.started ?? false) &&
+      ((ref.read(serverSessionProvider).value?.isDisposed ?? false) ||
+          ref.read(reelsPlayerFactoryProvider).isLoading);
 
   void _sync() {
     if (!mounted) return;
@@ -253,11 +300,15 @@ class _ReelsViewState extends ConsumerState<ReelsView>
       // Server switch: the old runtime's screen goes away with it.
       if (_shown) _hide();
       _rt?.removeListener(_flushEarlyTap);
+      _rt?.removeListener(_hideListener);
       _earlyTap = null;
-      _rt = rt..addListener(_flushEarlyTap);
+      _rt = rt
+        ..addListener(_flushEarlyTap)
+        ..addListener(_hideListener);
     }
     // A kept tap lives only while Reels is in view with a server.
     if (!_tabActive || ref.read(reelsSourceProvider) == null) _earlyTap = null;
+    if (!_away && !(_ticker?.value.enabled ?? false)) rt.dropPlace();
     final bool want = _wantShown;
     if (want && !_shown) {
       _show();
@@ -284,12 +335,16 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     setState(() => _pager = PageController(initialPage: start));
     _setEdgeToEdge();
     _focus.requestFocus();
+    _hideReel = null;
+    _syncAutoHide();
+    _autoHide.active = true;
   }
 
   void _hide() {
     _shown = false;
     _earlyTap = null;
-    _rt?.leaveScreen();
+    _autoHide.active = false;
+    _rt?.leaveScreen(keepPlace: _away);
     _setEdgeToEdge();
     final PageController? old = _pager;
     if (mounted) setState(() => _pager = null);
@@ -495,11 +550,15 @@ class _ReelsViewState extends ConsumerState<ReelsView>
     }
   }
 
+  // ------------------------------------------------------ auto-hide (D263)
+
   ReelsPageGestures _gestures(int page) {
     bool settled() => _rt?.state.screen?.settledPage == page;
     return ReelsPageGestures(
       onTap: () {
         if (!settled()) return;
+        // D263: a tap brings everything back.
+        _autoHide.revealAll();
         // D163: the flash follows what the controller did (it ignores a
         // tap while an overlay is open or the player is still opening).
         _dispatchFlashing(
@@ -634,6 +693,12 @@ class _ReelsViewState extends ConsumerState<ReelsView>
       // Fork: any other key still shows the controls and is passed on
       // (`ReelsPage.kt:427-428,480`).
       _dispatch(const ReelsKeyDown(ReelsKey.other));
+      // D263: except the phone's volume keys.
+      if (k != LogicalKeyboardKey.audioVolumeUp &&
+          k != LogicalKeyboardKey.audioVolumeDown &&
+          k != LogicalKeyboardKey.audioVolumeMute) {
+        _autoHide.revealAll();
+      }
       return KeyEventResult.ignored;
     }
     final PlayerSnapshot? s = _settledSnapshot;

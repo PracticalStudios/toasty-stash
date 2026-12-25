@@ -129,8 +129,9 @@ class GlobalSearchController extends Notifier<GlobalSearchState> {
   }
 
   /// Search now (keyboard search action, "Search …" row, a recent search);
-  /// the text is remembered once it finds something (S8).
-  void submit(String text, {bool force = false}) {
+  /// the text is remembered once it finds something (S8). [remember] is
+  /// false when a restored page runs its search again.
+  void submit(String text, {bool force = false, bool remember = true}) {
     _suggestDebounce?.cancel();
     _suggestGeneration++;
     _newSuggestAbort();
@@ -141,7 +142,7 @@ class GlobalSearchController extends Notifier<GlobalSearchState> {
         suggestionsFor: '',
       );
     }
-    _rememberPending = true;
+    _rememberPending = remember;
     _run(text, force: force);
     _settle();
   }

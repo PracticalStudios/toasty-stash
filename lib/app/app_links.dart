@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/ui.dart' show showStashToast;
 
-/// External address the About and Support pages open (D101): the project's
+/// External address the Support page opens (D101): the project's
 /// Patreon page. A value that keeps the `YOUR-` placeholder hides its row,
 /// so no dead link ships.
 const String patreonUrl = 'https://www.patreon.com/c/toastystash';
@@ -20,8 +20,8 @@ const String reportIssueUrl = 'https://github.com/$releasesRepo/issues';
 /// A value that still carries the shipped `YOUR-` placeholder.
 bool isPlaceholderLink(String url) => url.contains('YOUR-');
 
-/// True once the Patreon address is real. The About "Support the app" row is
-/// hidden until then (D101 Q1 A).
+/// True once the Patreon address is real. The Settings "Support the app" row
+/// is hidden until then.
 bool get supportLinksConfigured => !isPlaceholderLink(patreonUrl);
 
 /// The platform channel (MainActivity, `toasty.stash/network`) that

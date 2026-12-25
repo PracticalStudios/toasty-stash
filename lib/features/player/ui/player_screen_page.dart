@@ -29,22 +29,26 @@ extension _PlayerScreenPage on _PlayerScreenState {
               backgroundColor: _seeThrough
                   ? Colors.transparent
                   : StashTokens.playerBackground,
-              body: UpNextPerformerOpener(
-                open: _openPerformerPage,
-                child: _withMenu(
-                  context,
-                  PlayerSurround(
-                    chrome: _dockMotion?.chrome ?? kAlwaysCompleteAnimation,
-                    mode: mode,
-                    stage: stage,
-                    detail: detail,
-                    actions: actions,
-                    onPickUpNext: _pickUpNext,
-                    video: (_peekLive() ?? _service)?.state, // D89 3a
-                    videoAspectHint: PlayerSurround.metadataAspectOf(detail),
-                    // A skeleton only while a server is there to load from.
-                    loading: loading,
-                    onPerformer: _openPerformerPage,
+              body: UpNextListActions(
+                onRow: _pickListRow,
+                onSuggestion: _openSuggestion,
+                child: UpNextPerformerOpener(
+                  open: _openPerformerPage,
+                  child: _withMenu(
+                    context,
+                    PlayerSurround(
+                      chrome: _dockMotion?.chrome ?? kAlwaysCompleteAnimation,
+                      mode: mode,
+                      stage: stage,
+                      detail: detail,
+                      actions: actions,
+                      onPickUpNext: _pickUpNext,
+                      video: (_peekLive() ?? _service)?.state, // D89 3a
+                      videoAspectHint: PlayerSurround.metadataAspectOf(detail),
+                      // A skeleton only while a server is there to load from.
+                      loading: loading,
+                      onPerformer: _openPerformerPage,
+                    ),
                   ),
                 ),
               ),

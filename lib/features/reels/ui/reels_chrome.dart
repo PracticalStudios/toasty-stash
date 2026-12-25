@@ -94,6 +94,13 @@ abstract final class ReelsLook {
   /// Bottom scrim height (mockup B3 `.grad`).
   static const double scrim = 150;
 
+  /// D263: with the info row gone, a low scrim stays under the progress
+  /// line ([scrimEnd], the bottom scrim's own shade); with the top row
+  /// gone and the picture filling the screen, one stays behind the clock
+  /// ([topScrimStart]), down to this far under the status bar.
+  static const double lowScrim = 64;
+  static const double clockScrimTail = 24;
+
   /// "2×" label: 16 dp under the top row (68 dp below the safe top).
   static const double speedTop = 68;
   static const Duration speedFade = Duration(milliseconds: 150);
@@ -125,7 +132,12 @@ class ReelsChromeFade extends StatelessWidget {
     required this.name,
     required this.visible,
     required this.child,
+    this.fadeOut,
   });
+
+  /// D263: how long the controls take to leave on their own, at an even
+  /// pace; null: the quick fade of a hold or a drag.
+  final Duration? fadeOut;
 
   /// Key of the fade (tests read its opacity).
   final String name;
@@ -140,8 +152,11 @@ class ReelsChromeFade extends StatelessWidget {
       child: AnimatedOpacity(
         key: ValueKey<String>(name),
         opacity: visible ? 1 : 0,
-        duration: StashMotion.of(context, ReelsLook.chromeFade),
-        curve: ReelsLook.ease,
+        duration: StashMotion.of(
+          context,
+          visible ? ReelsLook.chromeFade : fadeOut ?? ReelsLook.chromeFade,
+        ),
+        curve: visible || fadeOut == null ? ReelsLook.ease : Curves.linear,
         child: child,
       ),
     ),
@@ -417,6 +432,37 @@ class ReelsScrim extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: <Color>[Colors.transparent, ReelsLook.scrimEnd],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// D263: a shade that stays where the controls left: black fading from
+/// [top] to [bottom] over [height].
+class ReelsKeptScrim extends StatelessWidget {
+  const ReelsKeptScrim({
+    super.key,
+    required this.height,
+    required this.top,
+    required this.bottom,
+  });
+
+  final double height;
+  final Color top;
+  final Color bottom;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: SizedBox(
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[top, bottom],
           ),
         ),
       ),

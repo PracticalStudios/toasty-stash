@@ -49,6 +49,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../../../core/playback_activity.dart';
 import 'player_backend.dart';
 import 'player_types.dart';
 
@@ -64,6 +65,20 @@ class PlatformPlayerBackend implements PlayerBackend {
   /// The plugin's one-time `init()` per platform instance (it disposes
   /// every native player, so never twice).
   static final Expando<Future<void>> _inits = Expando<Future<void>>();
+
+  /// The plugin's "mix with others" switch per platform instance (off until
+  /// set). It is one global value, read when a native player is made.
+  static final Expando<bool> _mix = Expando<bool>();
+
+  /// Sets the switch for the player made next. Call it right before the
+  /// create, with no await between: both calls then reach the platform in
+  /// this order, so no other player's create can land in between.
+  void _setMix(bool mix) {
+    final VideoPlayerPlatform p = platform;
+    if ((_mix[p] ?? false) == mix) return;
+    _mix[p] = mix;
+    unawaited(p.setMixWithOthers(mix).catchError((Object _) {}));
+  }
 
   Future<void> _ready() {
     final VideoPlayerPlatform p = platform;
@@ -108,6 +123,10 @@ class PlatformPlayer extends ChangeNotifier
 
   bool _initialized = false;
   bool _playing = false;
+
+  /// [pause] was the last of play/pause asked, so a start asked for when
+  /// the player was made no longer applies.
+  bool _pauseAsked = false;
   bool _buffering = false;
   bool _completed = false;
   Duration _position = Duration.zero;
@@ -151,7 +170,25 @@ class PlatformPlayer extends ChangeNotifier
   }
 
   void _notify() {
+    _reportPlaying();
     if (!_disposed) notifyListeners();
+  }
+
+  /// What [playbackActivity] last heard from this player.
+  bool _reportedPlaying = false;
+
+  /// Tells [playbackActivity] when this player opens or closes (playing or
+  /// paused, not failed). Multi-address: an address switch waits while one is
+  /// open.
+  void _reportPlaying() {
+    // Review S3: a paused player counts too (an address switch rebuilds the
+    // session and closes the media relay its stream URL points at); only a
+    // closed or failed one does not.
+    final bool now =
+        !_disposed && _error == null && (_initialized || _playing);
+    if (now == _reportedPlaying) return;
+    _reportedPlaying = now;
+    playbackActivity.report(playing: now);
   }
 
   @override
@@ -171,6 +208,7 @@ class PlatformPlayer extends ChangeNotifier
     int? id;
     try {
       await _backend._ready();
+      _backend._setMix(options.mixWithOthers);
       id = await _p.createWithOptions(
         VideoCreationOptions(
           dataSource: DataSource(
@@ -227,7 +265,7 @@ class PlatformPlayer extends ChangeNotifier
     // Play-when-ready: frames flow as soon as the player is ready. A
     // play() asked before the player existed applies now too (as the
     // controller applies it at ready).
-    if (play || _playing) {
+    if ((play || _playing) && !_pauseAsked) {
       _playing = true;
       await _p.play(id);
     }
@@ -311,6 +349,7 @@ class PlatformPlayer extends ChangeNotifier
     final int? id = _playerId;
     if (_initialized && _position == _duration) await seekTo(Duration.zero);
     final bool was = _playing;
+    _pauseAsked = false;
     _playing = true;
     _notify();
     if (id == null || _disposed) return;
@@ -323,6 +362,9 @@ class PlatformPlayer extends ChangeNotifier
   @override
   Future<void> pause() async {
     final int? id = _playerId;
+    _pauseAsked = true;
+    // A pause asked while the app is away wins over going on at return.
+    _lifecycle?._wasPlaying = false;
     _playing = false;
     _timer?.cancel();
     _notify();
@@ -440,6 +482,7 @@ class PlatformPlayer extends ChangeNotifier
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _reportPlaying();
     _timer?.cancel();
     _lifecycle?.detach();
     // A wait for ready ends now (initialize never hangs on a disposed
@@ -480,8 +523,9 @@ class _Lifecycle with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      _wasPlaying = _player._playing;
+      final bool was = _player._playing;
       unawaited(_player.pause());
+      _wasPlaying = was;
     } else if (state == AppLifecycleState.resumed && _wasPlaying) {
       unawaited(_player.play());
     }

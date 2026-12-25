@@ -334,11 +334,12 @@ extension _PlayerScreenMini on _PlayerScreenState {
   /// the mini player on screen now (the caller opens the scene as usual).
   bool _expandFromList(PlayerPresentation pres) {
     if (!mounted || _disposed || !_isMini) return false;
-    if (_coverPaused) {
-      _coverPaused = false;
-      unawaited(_service?.play());
-    }
+    final bool ours = _coverPaused;
+    _coverPaused = false;
     _expand(pres);
+    // After the expand: no longer the mini player, so the cover still up
+    // does not pause it again ([_onStartedPlaying]).
+    if (ours) unawaited(_service?.play());
     return true;
   }
 
@@ -361,6 +362,26 @@ extension _PlayerScreenMini on _PlayerScreenState {
         (v.firstFrame ?? v.position > Duration.zero)) {
       FirstFrameGate.markShowing(s, v);
     }
+  }
+
+  /// The player went from not playing to playing. A mini player that was
+  /// still loading when a full-screen page covered it is paused now: the
+  /// cover's own check ([_followCover], run by the build) saw no playing
+  /// video.
+  void _onStartedPlaying() {
+    _scheduleHide();
+    // Not inside the player's notification: the service still reports this
+    // "playing" snapshot after it (VideoActivity). All is checked again.
+    scheduleMicrotask(() {
+      // `docked` is null once an expand or a close is under way.
+      if (mounted &&
+          !_disposed &&
+          _isMini &&
+          _pres?.controller.docked != null &&
+          !TickerMode.valuesOf(context).enabled) {
+        _followCover(false); // Pauses only a video still playing.
+      }
+    });
   }
 
   /// Paused while a full-screen page covers the mini player; plays again

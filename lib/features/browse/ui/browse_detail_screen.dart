@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app.dart' show appRouterProvider;
 import '../../../app/router/nav_intents.dart';
+import '../../../data/models/entities/gallery.dart';
+import '../../gallery/state/gallery_detail_controller.dart';
 
 import '../../../ui/ui.dart';
 import '../../../l10n/app_localizations.dart';
@@ -80,6 +82,9 @@ class BrowseDetailScreen extends StatelessWidget {
           // group page, as YouTube has it on every top bar.
           if (id.isNotEmpty && entityDetailKinds.contains(kind))
             const _SearchAction(),
+          // D260: the gallery's photos as a slideshow.
+          if (id.isNotEmpty && kind == BrowseKind.gallery)
+            _SlideshowAction(id: id),
           // Edit and delete this item (P3.2 / P3.3 / D6).
           if (id.isNotEmpty) EditItemMenu(kind: kind, id: id),
         ],
@@ -165,6 +170,31 @@ class _GalleryVisitState extends ConsumerState<_GalleryVisit> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// A gallery page's slideshow button (D260); takes no taps until the
+/// gallery is read and has a photo.
+class _SlideshowAction extends ConsumerWidget {
+  const _SlideshowAction({required this.id});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final int count = ref.watch(
+      galleryDetailControllerProvider(
+        id,
+      ).select((DetailState<GalleryDetail> s) => s.detail?.card.imageCount ?? 0),
+    );
+    return StashIconButton(
+      key: const ValueKey<String>('gallery-slideshow'),
+      icon: Icons.slideshow_rounded,
+      semanticLabel: AppLocalizations.of(context).imageSlideshowStart,
+      onPressed: count > 0
+          ? () => ref.read(galleryViewHandleProvider(id)).slideshow?.call()
+          : null,
+    );
+  }
 }
 
 /// The magnifier of an entity page (S14): opens search in the stack shown

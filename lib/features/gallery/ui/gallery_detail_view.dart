@@ -45,6 +45,15 @@ import 'gallery_sort_bubble.dart';
 part 'gallery_detail_layouts.dart';
 part 'gallery_detail_skeleton.dart';
 
+/// What the page's app bar asks of the gallery view below it.
+class GalleryViewHandle {
+  /// Opens the first photo of the order on screen, slideshow on (D260).
+  VoidCallback? slideshow;
+}
+
+final galleryViewHandleProvider = Provider.autoDispose
+    .family<GalleryViewHandle, String>((Ref ref, String id) => GalleryViewHandle());
+
 /// Gallery detail body (P3.1, matrix D9/D10; fork `GalleryPage`,
 /// prototype `buildGallery`) for `/browse/gallery/<id>`; the Browse detail
 /// frame supplies the app bar.
@@ -222,9 +231,10 @@ class _GalleryDetailViewState extends ConsumerState<GalleryDetailView>
     );
   }
 
-  void _viewImages() => openImageViewer(
+  void _viewImages({bool slideshow = false}) => openImageViewer(
     context,
     ImageListRef.gallery(widget.id, sort: _images?.list.sort ?? _gridSort),
+    slideshow: slideshow,
   );
 
   /// Chapter image indexes count in the gallery order (1-based).
@@ -364,6 +374,8 @@ class _GalleryDetailViewState extends ConsumerState<GalleryDetailView>
     final DetailState<GalleryDetail> st = ref.watch(
       galleryDetailControllerProvider(widget.id),
     );
+    ref.watch(galleryViewHandleProvider(widget.id)).slideshow = () =>
+        _viewImages(slideshow: true);
     final String kindName = BrowseStrings.kindOne(
       l,
       BrowseKind.gallery,

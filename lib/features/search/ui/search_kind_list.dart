@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import '../../browse/data/browse_play_list.dart';
 import '../../browse/data/browse_source.dart';
 import '../../browse/model/browse_item.dart';
 import '../../browse/model/browse_kind.dart';
@@ -29,6 +30,7 @@ import '../../browse/ui/browse_sheets.dart' show showSortSheet;
 import '../../browse/ui/browse_strings.dart';
 import '../../browse/ui/card_menu_kinds.dart';
 import '../../browse/ui/filter_panel.dart' show showFilterSheet;
+import '../../browse/ui/play_all.dart';
 import '../../home/ui/item_open.dart';
 import '../search_routes.dart';
 import 'search_chips.dart' show searchChipMaxTextScale;
@@ -92,6 +94,41 @@ class _SearchKindListState extends ConsumerState<SearchKindList> {
     );
   }
 
+  /// "Play from here" (D260): this list from [item], in the order shown (a
+  /// Random list keeps its seed). Null until the list can be played.
+  VoidCallback? _playFrom(BrowseItem item) {
+    final BrowsePlayListSource? list = ref
+        .read(browseListProvider(_list).notifier)
+        .playListSource();
+    final int? at = ref
+        .read(browseListProvider(_list))
+        .pages
+        ?.indexOfId(item.id);
+    if (list == null || at == null) return null;
+    return () {
+      widget.onOpened();
+      final BrowseListId id = _list;
+      final BrowseQuery query = ref.read(browseListProvider(id)).query;
+      unawaited(
+        playSceneList(
+          context,
+          list: list,
+          name: BrowseStrings.kindPlural(
+            AppLocalizations.of(context),
+            BrowseKind.scene,
+          ),
+          button: id,
+          unchanged: () =>
+              mounted &&
+              _list == id &&
+              identical(ref.read(browseListProvider(id)).query, query),
+          index: at,
+          sceneId: item.id,
+        ),
+      );
+    };
+  }
+
   ItemOpenHooks get _hooks => ItemOpenHooks(opening: widget.onOpened);
 
   void _open(BrowseItem item) => ItemOpen.tap(
@@ -112,6 +149,7 @@ class _SearchKindListState extends ConsumerState<SearchKindList> {
       _card(i),
       widget.origin.stack,
       hooks: _hooks,
+      onPlayFrom: _playFrom(i),
     ),
     BrowseKind.gallery => (BrowseItem i) => ItemOpen.galleryMenu(
       context,
@@ -197,9 +235,39 @@ class _TitleLine extends StatelessWidget {
 /// criteria when there are any). Sort and Filter open Browse's own sheets
 /// for [list]; search's own text and base filter are never counted.
 class SearchKindBarEnd extends ConsumerWidget {
-  const SearchKindBarEnd({super.key, required this.list});
+  const SearchKindBarEnd({
+    super.key,
+    required this.list,
+    required this.onOpened,
+  });
 
   final BrowseListId list;
+
+  /// Before the list plays (remembers the search).
+  final VoidCallback onOpened;
+
+  /// "Play all" (D260): the list on screen, in its order.
+  void _playAll(BuildContext context, WidgetRef ref) {
+    final BrowsePlayListSource? source = ref
+        .read(browseListProvider(list).notifier)
+        .playListSource();
+    if (source == null) return;
+    onOpened();
+    final BrowseQuery query = ref.read(browseListProvider(list)).query;
+    unawaited(
+      playSceneList(
+        context,
+        list: source,
+        name: BrowseStrings.kindPlural(AppLocalizations.of(context), list.kind),
+        button: list,
+        unchanged: () =>
+            context.mounted &&
+            (context.widget as SearchKindBarEnd).list == list &&
+            identical(ref.read(browseListProvider(list)).query, query),
+        sceneId: ref.read(browseListProvider(list)).itemAt(0)?.id,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -221,6 +289,16 @@ class SearchKindBarEnd extends ConsumerWidget {
             semanticLabel: l.searchSortSemantic(sort),
             onTap: () => unawaited(showSortSheet(context, ref, list)),
           ),
+          if (list.kind == BrowseKind.scene) ...<Widget>[
+            const SizedBox(width: StashTokens.space2),
+            _OutlinedChip(
+              key: const ValueKey<String>('search-kind-play-all'),
+              icon: Icons.play_arrow_rounded,
+              semanticLabel: l.browsePlayAll,
+              loading: ref.watch(playAllWaitingProvider) == list,
+              onTap: (st.count ?? 0) > 0 ? () => _playAll(context, ref) : null,
+            ),
+          ],
           const SizedBox(width: StashTokens.space2),
           _OutlinedChip(
             key: const ValueKey<String>('search-kind-filter'),
@@ -246,6 +324,7 @@ class _OutlinedChip extends StatelessWidget {
     required this.onTap,
     this.label,
     this.trailing,
+    this.loading = false,
   });
 
   final IconData icon;
@@ -253,8 +332,13 @@ class _OutlinedChip extends StatelessWidget {
   /// Null: an icon-only chip (the Filter icon).
   final String? label;
   final String semanticLabel;
-  final VoidCallback onTap;
+
+  /// Null: greyed out, nothing to tap yet.
+  final VoidCallback? onTap;
   final IconData? trailing;
+
+  /// The working sign in place of the icon.
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -266,6 +350,7 @@ class _OutlinedChip extends StatelessWidget {
         );
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: semanticLabel,
       onTap: onTap,
       excludeSemantics: true,
@@ -295,7 +380,18 @@ class _OutlinedChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(icon, size: StashTokens.iconXs, color: p.textPrimary),
+                  if (loading)
+                    StashSpinner(size: StashTokens.iconXs, color: p.textPrimary)
+                  else
+                    Icon(
+                      icon,
+                      size: StashTokens.iconXs,
+                      color: onTap != null
+                          ? p.textPrimary
+                          : p.textPrimary.withValues(
+                              alpha: StashTokens.disabledOpacity,
+                            ),
+                    ),
                   if (label != null) ...<Widget>[
                     const SizedBox(width: StashTokens.space1),
                     ConstrainedBox(

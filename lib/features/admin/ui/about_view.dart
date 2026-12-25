@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show appBuildName, appBuildNumber;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/router/push_transition.dart';
 import '../../../app/app_links.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/empty_value.dart';
@@ -14,7 +13,6 @@ import '../../../ui/ui.dart';
 import '../../settings/catalog/setting_definitions.dart';
 import '../../settings/settings_routes.dart';
 import '../../settings/widgets/section_views.dart' show SettingsGroupCard;
-import '../../settings/widgets/support_view.dart';
 import '../state/admin_providers.dart';
 import '../state/app_update_controller.dart';
 import '../state/whats_new_tag.dart';
@@ -198,25 +196,6 @@ class AboutView extends ConsumerWidget {
                     ),
                   ],
                 ),
-                if (supportLinksConfigured)
-                  SettingsGroupCard(
-                    title: null,
-                    children: <Widget>[
-                      ListTile(
-                        key: const ValueKey<String>('admin-about-support'),
-                        leading: const Icon(Icons.favorite_border),
-                        title: Text(l.adminAboutSupport),
-                        subtitle: Text(l.adminAboutSupportDesc),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          StashPushRoute<void>(
-                            context: context,
-                            builder: (_) => const SupportScreen(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 SettingsGroupCard(
                   title: l.adminAboutServer,
                   children: serverRows,
@@ -238,7 +217,7 @@ class AboutView extends ConsumerWidget {
                     ),
                   ],
                 ),
-                // D101 B1: like Support, a row whose address is still the
+                // D101 B1: like Settings › Support, a row whose address is still the
                 // shipped `YOUR-` placeholder stays hidden (no dead or
                 // squattable link).
                 if (!isPlaceholderLink(sourceCodeUrl) ||

@@ -36,7 +36,7 @@ class ReelsFilterNote extends StatelessWidget {
       style: TextStyle(
         fontSize: 12,
         color: accent
-            ? Theme.of(context).colorScheme.primary
+            ? StashPalette.of(context).accentText
             : StashPalette.of(context).textTertiary,
       ),
     ),
@@ -564,7 +564,7 @@ class _ReelsRatingEditorState extends State<ReelsRatingEditor> {
             child: Text(
               l.reelsFilterClearRating,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
+                color: StashPalette.of(context).accentText,
                 fontSize: 14.5,
               ),
             ),

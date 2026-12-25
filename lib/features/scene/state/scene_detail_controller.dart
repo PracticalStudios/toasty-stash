@@ -116,13 +116,29 @@ class SceneDetailController extends DetailLoadController<SceneDetail> {
       OCountChange.decrement => previous > 0 ? previous - 1 : 0,
       OCountChange.reset => 0,
     };
-    final DetailChange<int> r = await optimisticWrite<int>(
+    DetailChange<int> r = await optimisticWrite<int>(
       before: d,
       previous: previous,
       next: next,
       apply: _withO,
       write: () => source.changeO(sceneId, change),
     );
+    if (change == OCountChange.increment && ref.mounted) {
+      if (r case DetailChangeNotSaved<int>(:final Failure failure)) {
+        final Result<int> settled = await settleAddedO(
+          Err<int>(failure),
+          before: previous,
+          read: () async =>
+              (await source.load(sceneId)).valueOrNull?.card.oCounter,
+          late: (int _) {
+            if (ref.mounted) unawaited(refresh());
+          },
+        );
+        if (settled case Ok<int>(:final int value)) {
+          r = DetailChangeSaved<int>(saved: value, previous: previous);
+        }
+      }
+    }
     if (r is DetailChangeSaved<int> && ref.mounted) unawaited(refresh());
     return OChange(r, change, removed: removed);
   }

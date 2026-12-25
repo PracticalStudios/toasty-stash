@@ -79,6 +79,14 @@ abstract interface class PlayerService {
   Future<void> dispose();
 }
 
+/// A separate interface so other services (test fakes) need not implement
+/// it.
+abstract interface class PlayerHeldOpen {
+  /// The latest open asked to play but ended paused: a pause arrived while
+  /// it ran, or the app was not in front.
+  bool get openHeld;
+}
+
 /// Output volume of a player service. A separate interface so services
 /// that never change volume (the main player, test fakes) need not
 /// implement it; the Feed's muted inline previews use it (F4).

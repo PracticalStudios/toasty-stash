@@ -396,13 +396,15 @@ class StashThemeColors {
     textTertiary: StashTokens.textMuted,
     accent: StashTokens.accentAction,
     accentPressed: StashTokens.accentActionPressed,
-    link: StashTokens.textLink,
+    // APPU-4: a step lighter than the web UI's #48AFF0 and #FF7B7B, which
+    // were 4.0 and 3.9 on the Classic sheet; 4.59 and 4.62 now (D118.6).
+    link: Color(0xFF64BBF2),
     onAccent: StashTokens.onAccent,
     like: StashTokens.like,
     star: StashTokens.star,
     starEmpty: StashTokens.starEmpty,
     danger: StashTokens.danger,
-    dangerInk: StashTokens.dangerInk,
+    dangerInk: Color(0xFFFF9595),
     onDanger: StashTokens.onDanger,
     success: StashTokens.success,
     queued: StashTokens.queued,

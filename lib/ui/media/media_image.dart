@@ -130,7 +130,16 @@ class MediaImage extends StatelessWidget {
     this.standIn,
     this.fadeIn = true,
     this.onShown,
+    this.reusePainted = false,
   }) : assert(image == null || builder == null);
+
+  /// A finished decode of [image]'s picture that painted elsewhere under
+  /// another resize policy (the viewer's window-size `fit` full) is drawn
+  /// as it is when its real pixels cover this box, instead of a new decode
+  /// at this box's size (blip round 17: a no-thumbnail grid cell; no second
+  /// fetch). While shown it is held live by this widget's [StashPicture]
+  /// and released when the widget goes. Off by default.
+  final bool reusePainted;
 
   final ImageProvider<Object>? image;
 
@@ -215,6 +224,7 @@ class MediaImage extends StatelessWidget {
             standIn: standIn == null ? null : decode.apply(standIn!),
             fadeIn: fadeIn,
             onShown: onShown,
+            reusePainted: reusePainted,
           );
         } else {
           child = MediaPlaceholder(
@@ -248,9 +258,11 @@ class _LoadedImage extends StatefulWidget {
     this.standIn,
     this.fadeIn = true,
     this.onShown,
+    this.reusePainted = false,
   });
 
   final ImageProvider<Object> image;
+  final bool reusePainted;
   final ImageProvider<Object>? standIn;
   final ValueChanged<ImageProvider<Object>>? onAbandon;
   final bool fadeIn;
@@ -300,6 +312,23 @@ class _LoadedImageState extends State<_LoadedImage> {
   /// picture until then).
   bool _standGone = false;
 
+  /// Blip round 10: [_stand] is much larger (in decoded pixels) than the
+  /// cell's own decode (the viewer's window-size full under a cell-size
+  /// thumbnail). It stays while the cell's own picture is on its way (a slow
+  /// one never turns a painted cell grey) and goes only when that picture
+  /// fails for good ([_standFailed]) or the cell unmounts, so the extra
+  /// memory is bounded by the cell's life. A cheap stand is never dropped.
+  /// A stand of the SAME source as the cell's picture is never marked big: it
+  /// is the right picture, kept on gone, and can be up to one window-size
+  /// decode per cell until the cell unmounts (blip round 13).
+  bool _bigStand = false;
+  bool _standFailed = false;
+
+  /// The [MediaDecodeMemory.hold] on a reused painted decode drawn as
+  /// [_target] ([_LoadedImage.reusePainted]); released when the target
+  /// changes or the widget goes (blip round 17).
+  Object? _heldKey;
+
   @override
   void initState() {
     super.initState();
@@ -313,7 +342,20 @@ class _LoadedImageState extends State<_LoadedImage> {
   }
 
   @override
+  void deactivate() {
+    // Deactivate runs parent-first: the child Image has not been
+    // deactivated yet, so its stream listener still keeps the decode live.
+    // A held decode goes back to the keep-alive cache so a rebuilt page
+    // finds it (blip round 18); it would be gone from `dispose` on, where
+    // the last listener is already removed. Do not move this call.
+    MediaDecodeMemory.keepFinished(_heldKey);
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
+    MediaDecodeMemory.release(_heldKey);
+    _heldKey = null;
     // The picture's claim (and the abandoned decode) is StashPicture's.
     if (!_shown) widget.onAbandon?.call(_target);
     super.dispose();
@@ -342,15 +384,64 @@ class _LoadedImageState extends State<_LoadedImage> {
     _swap = false;
     _instant = false;
     _standGone = false;
+    _standFailed = false;
+    _bigStand = false;
+    MediaDecodeMemory.release(_heldKey);
+    _heldKey = null;
     final ImageProvider<Object> want = widget.image;
     final ResizeImage? prev = MediaDecodeMemory.earlier(want);
     _stand = null;
-    if (prev != null && MediaDecodeMemory.covers(prev, want as ResizeImage)) {
+    // Only the tile's own picture is taken as the target: a decode of another
+    // picture of the photo (the viewer's full recorded as a thumbnail stand)
+    // only stands in under the tile's own (blip round 7).
+    // With [MediaImage.reusePainted] a finished decode of the same picture
+    // under another resize policy is the target when its real pixels cover
+    // the box (blip round 17): no second fetch or decode.
+    if (prev != null &&
+        prev.imageProvider == (want as ResizeImage).imageProvider &&
+        (MediaDecodeMemory.covers(prev, want) ||
+            (widget.reusePainted &&
+                MediaDecodeMemory.coversInPixels(prev, want)))) {
       _target = prev;
+      // The cell draws a decode it did not start: it holds it, so an owner
+      // evicting it keeps it live while shown (the next flight finds it).
+      if (widget.reusePainted) _heldKey = MediaDecodeMemory.hold(prev);
     } else {
       _target = want;
       _stand = prev ?? _heldStand(want);
+      _markBigStand(want);
     }
+  }
+
+  /// Sets [_bigStand]: [_stand]'s real decoded pixels are at least four
+  /// times the area of [want]'s box (a one-side decode takes its other side
+  /// from the stand's own aspect, the same picture's).
+  void _markBigStand(ImageProvider<Object> want) {
+    final ImageProvider<Object>? s = _stand;
+    if (s is! ResizeImage || want is! ResizeImage) return;
+    // The same source (the flight's window thumbnail, or a same-URL decode
+    // under another policy) is the right picture, so it is kept on gone too
+    // whatever its pixels; it can be up to one window-size decode per cell
+    // until the cell unmounts (blip rounds 12-13).
+    if (s.imageProvider == want.imageProvider) return;
+    final Size? px = MediaDecodeMemory.decodedSize(s);
+    if (px == null || px.isEmpty) return;
+    final int? ww = want.width, wh = want.height;
+    final double? w =
+        ww?.toDouble() ?? (wh == null ? null : wh * px.aspectRatio);
+    final double? h =
+        wh?.toDouble() ?? (ww == null ? null : ww / px.aspectRatio);
+    if (w == null || h == null) return;
+    _bigStand = px.width * px.height >= 4 * w * h;
+  }
+
+  /// The cell's own picture failed for good: a big stand goes (the cell shows
+  /// its placeholder), a cheap one stays.
+  void _onOwnStatus(PictureStatus s) {
+    if (s != PictureStatus.gone || !_bigStand || _standFailed || !mounted) {
+      return;
+    }
+    setState(() => _standFailed = true);
   }
 
   /// [_LoadedImage.standIn] when its picture has painted before and is still
@@ -392,6 +483,7 @@ class _LoadedImageState extends State<_LoadedImage> {
       fit: widget.fit,
       width: widget.width,
       height: widget.height,
+      onStatus: _onOwnStatus,
       frameBuilder: (BuildContext context, Widget img, int? frame, bool sync) {
         final bool loaded = sync || frame != null;
         if (loaded) {
@@ -424,7 +516,9 @@ class _LoadedImageState extends State<_LoadedImage> {
         // decode simply stays painted under the picture (one extra decode
         // held, nothing visible).
         final bool keepStand =
-            stand != null && (!loaded || (fades && !_standGone));
+            stand != null &&
+            !_standFailed &&
+            (!loaded || (fades && !_standGone));
         // D51.4: the surface colour fills what the image leaves empty; it
         // fades in with the image, over the loading fill.
         final Widget shown = letterbox == null

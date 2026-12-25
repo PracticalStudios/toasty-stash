@@ -22,6 +22,7 @@ import '../../player/service/video_activity.dart' show waitForVideoIdle;
 import '../data/feed_source.dart';
 import '../index/feed_index_store.dart';
 import '../index/feed_index_sync.dart' show FeedCancelled;
+import '../state/feed_files_hold.dart' show feedFilesHeldProvider;
 import '../state/feed_providers.dart';
 import 'feed_background_build.dart';
 import 'feed_index_worker.dart';
@@ -32,6 +33,8 @@ final Provider<FeedIndexBackground?> feedIndexBackgroundProvider =
     Provider<FeedIndexBackground?>((Ref ref) {
       final FeedSource? source = ref.watch(feedSourceProvider);
       if (source == null) return null;
+      // A merge of two saved servers replaces the files: no build meanwhile.
+      if (ref.watch(feedFilesHeldProvider)) return null;
       final ServerSession? session = ref.read(serverSessionProvider).value;
       // First-load fix: the screens' own network work goes first.
       bool foregroundBusy() {

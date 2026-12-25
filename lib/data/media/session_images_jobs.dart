@@ -245,13 +245,13 @@ extension _Jobs on SessionImageLoader {
   }
 
   Future<ImageBytes> _load(_Job job) async {
-    final String key = job.url.toString();
+    final String key = diskKeyOf(job.url);
     final ImageDiskCache? disk = diskCache;
     if (!job.fresh && disk != null) {
       // Downloaded moments ago and still being written: those bytes.
       final Uint8List? writing = _diskWrites[key]?.bytes;
       if (writing != null) return (bytes: writing, fromDisk: true);
-      final Uint8List? cached = await _readDisk(disk, key);
+      final Uint8List? cached = await _readDiskOrLegacy(disk, key, job.url);
       _checkLive(job);
       if (cached != null && cached.isNotEmpty) {
         return (bytes: cached, fromDisk: true);
@@ -271,7 +271,7 @@ extension _Jobs on SessionImageLoader {
         // Bytes still being written are newer than the disk copy.
         final Uint8List? writing = _diskWrites[key]?.bytes;
         if (writing != null) return (bytes: writing, fromDisk: true);
-        final Uint8List? cached = await _readDisk(disk, key);
+        final Uint8List? cached = await _readDiskOrLegacy(disk, key, job.url);
         _checkLive(job);
         if (cached != null && cached.isNotEmpty) {
           return (bytes: cached, fromDisk: true);
@@ -316,6 +316,47 @@ extension _Jobs on SessionImageLoader {
     entry = (bytes: bytes, done: done);
     _diskWrites[key] = entry;
     return true;
+  }
+
+  /// The disk key of [url]: origin-free for the server's own addresses (see
+  /// [ImageDiskCache.keyForUrl]), the full URL text otherwise.
+  String diskKeyOf(Uri url) => ImageDiskCache.keyForUrl(url, serverOrigins);
+
+  /// The entry of [key]; on a miss, the entry an older build stored under
+  /// the full URL text of [url] (it had the origin in its key). A legacy hit
+  /// is moved to [key] lazily: written under [key] behind the read, and the
+  /// old entry removed once that write ended, so nothing is downloaded again
+  /// and the old entry does not sit in the budget. A write skipped over the
+  /// pending cap leaves the old entry in place.
+  Future<Uint8List?> _readDiskOrLegacy(
+    ImageDiskCache disk,
+    String key,
+    Uri url,
+  ) async {
+    final Uint8List? cached = await _readDisk(disk, key);
+    if (cached != null) return cached;
+    final String legacy = url.toString();
+    if (legacy == key) return null;
+    final Uint8List? old = await _readDisk(disk, legacy);
+    if (old == null || old.isEmpty || _closed) return old;
+    if (_writeBehind(disk, key, old)) {
+      final Future<void>? done = _diskWrites[key]?.done;
+      // The old entry goes only once the new one is really on disk: a write
+      // that was skipped (a closed loader, a clear, an error) leaves both
+      // as they were, never two empty keys.
+      late final Future<void> move;
+      move = (done ?? Future<void>.value())
+          .then((_) async {
+            final Uint8List? written = await _readDisk(disk, key);
+            if (written != null && written.isNotEmpty) {
+              await disk.remove(legacy);
+            }
+          })
+          .then<void>((_) {}, onError: (Object _) {})
+          .whenComplete(() => _legacyMoves.remove(move));
+      _legacyMoves.add(move);
+    }
+    return old;
   }
 
   static Future<Uint8List?> _readDisk(ImageDiskCache disk, String key) async {

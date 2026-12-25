@@ -99,6 +99,8 @@ class ServerProbe {
         // A reverse proxy answered for the server (D115): found, and the
         // setup names the proxy's refusal.
         ConnectionError(failure: ProxyFailure()) => ProbeFound(a, r),
+        // Stash answered and said why it refuses.
+        ConnectionError(failure: StashBlockedFailure()) => ProbeFound(a, r),
         ConnectionError(:final failure) =>
           isConnectivityFailure(failure) || failure is TlsFailure
               ? ProbeNothing(a, failure)

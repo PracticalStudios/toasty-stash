@@ -19,6 +19,7 @@
 /// again, quietly, once the server answers (D57.7–8).
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,7 @@ import '../../../core/offline/connectivity.dart';
 import '../../../core/result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import '../../browse/data/browse_play_list.dart';
 import '../../browse/data/browse_source.dart';
 import '../../browse/model/browse_item.dart';
 import '../../browse/model/browse_kind.dart';
@@ -39,6 +41,7 @@ import '../../browse/thumbs/card_preview_scope.dart';
 import '../../browse/ui/browse_card.dart' show galleryGridDelegate;
 import '../../browse/ui/browse_strings.dart';
 import '../../browse/ui/card_menu_kinds.dart' show cardHasMenu;
+import '../../browse/ui/play_all.dart';
 import '../../connection/auth_recovery.dart';
 import '../../foryou/ui/foryou_card_feedback.dart';
 import '../../home/ui/home_shelf.dart';
@@ -87,6 +90,17 @@ class SearchResults extends ConsumerWidget {
   /// "Scenes with X · All N": the top result's scenes as a list inside
   /// search (review r2 P2-2).
   final VoidCallback onTopScenes;
+
+  static const String _topPlayButton = 'search-top-play';
+
+  /// Whether these results for [query] are still the ones shown.
+  static bool Function() _sameSearch(
+    BuildContext context,
+    WidgetRef ref,
+    String query,
+  ) =>
+      () =>
+          context.mounted && ref.read(searchControllerProvider).query == query;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -140,6 +154,7 @@ class SearchResults extends ConsumerWidget {
       hooks: hooks,
     );
     final SearchTop? top = s.top;
+    final bool topWaiting = ref.watch(playAllWaitingProvider) == _topPlayButton;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
         final double gutter = searchGutter(box.maxWidth);
@@ -220,6 +235,15 @@ class SearchResults extends ConsumerWidget {
               query: query,
               index: math.max(0, page.items.indexOf(item)),
               total: page.count,
+              listName: item.kind != BrowseKind.scene
+                  ? null
+                  : keyPrefix == 'search-top-scene'
+                  ? searchScenesOfTitle(l, top!.item)
+                  : BrowseStrings.kindPlural(l, item.kind),
+              playButton: keyPrefix == 'search-top-scene'
+                  ? _topPlayButton
+                  : keyPrefix,
+              listStillShown: _sameSearch(context, ref, s.query),
             ),
             stack: stack,
             hooks: hooks,
@@ -251,20 +275,30 @@ class SearchResults extends ConsumerWidget {
                 top: top,
                 gutter: gutter,
                 onOpen: () => open(top.item),
+                waiting: topWaiting,
                 onPlayAll: topScenes.isEmpty
                     ? null
-                    : () => ItemOpen.tap(
-                        context,
-                        ref,
-                        ItemInList(
-                          item: top.page!.items.first,
-                          query: top.scenesQuery,
-                          index: 0,
-                          total: top.page!.count,
-                        ),
-                        stack,
-                        hooks: hooks,
-                      ),
+                    : () {
+                        final BrowseSource? src = ref.read(
+                          browseSourceProvider,
+                        );
+                        if (src == null) return;
+                        hooks.opening?.call();
+                        unawaited(
+                          playSceneList(
+                            context,
+                            list: BrowsePlayListSource.forQuery(
+                              source: src,
+                              query: top.scenesQuery,
+                              total: top.page!.count,
+                            ),
+                            name: searchScenesOfTitle(l, top.item),
+                            button: _topPlayButton,
+                            unchanged: _sameSearch(context, ref, s.query),
+                            sceneId: top.page!.items.first.id,
+                          ),
+                        );
+                      },
               );
         final String? topTitle = top == null
             ? null

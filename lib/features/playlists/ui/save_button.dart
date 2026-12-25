@@ -38,7 +38,7 @@ SaveActions saveActionsFor(
 }) => SaveActions(
   saved: sceneIsSaved(ref, sceneId, cardGroups: cardGroups),
   onTap: () => saveVideoTap(context, sceneId, cardGroups: cardGroups),
-  onLongPress: () => showSaveToSheet(context, sceneId),
+  onLongPress: () => showSaveToSheet(context, sceneId, cardGroups: cardGroups),
 );
 
 /// Icon-only Save button, drawn like the like heart (a scrim pill over

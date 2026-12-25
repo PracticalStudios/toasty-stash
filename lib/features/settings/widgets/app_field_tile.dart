@@ -126,7 +126,7 @@ class AppFieldTile extends ConsumerWidget {
   static Widget _valueText(BuildContext context, String shown, String spoken) {
     final Text text = Text(
       shown,
-      style: TextStyle(color: Theme.of(context).colorScheme.primary),
+      style: TextStyle(color: StashPalette.of(context).accentText),
     );
     return spoken == shown ? text : Spoken(label: spoken, child: text);
   }

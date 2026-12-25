@@ -198,7 +198,9 @@ class PlayActivityTracker {
     required this.currentPosition,
     int carriedPlayMs = 0,
     bool playCounted = false,
-  }) : _timestamp = now(),
+    int keepResumeMs = 0,
+  }) : _keepResumeMs = keepResumeMs,
+       _timestamp = now(),
        _totalPlayMs = carriedPlayMs > 0 ? carriedPlayMs : 0,
        _incrementedPlayCount = playCounted;
 
@@ -215,6 +217,18 @@ class PlayActivityTracker {
   final PositionMs currentPosition;
 
   int _timestamp;
+
+  /// The stored resume point of a video that was started from the beginning
+  /// instead ("Play all", D260): it stays stored until playback reaches it,
+  /// then positions are saved as usual. 0: nothing to keep.
+  int _keepResumeMs;
+
+  /// The position to store for [positionMs].
+  int _kept(int positionMs) {
+    if (positionMs < _keepResumeMs) return _keepResumeMs;
+    _keepResumeMs = 0;
+    return positionMs;
+  }
 
   /// Starts at the carried playing time and play count of an earlier
   /// tracker on the same continuous watch ([carriedPlayMs], [playCounted]:
@@ -257,6 +271,8 @@ class PlayActivityTracker {
       }
     }
     _timestamp = nowMs;
+    // Reaching the kept point counts between two saves too.
+    if (_isPlaying && _keepResumeMs > 0) _kept(currentPosition());
     return out;
   }
 
@@ -318,7 +334,7 @@ class PlayActivityTracker {
   /// (Kotlin, with the default minimum of 0, counted a play on release even
   /// when nothing had played).
   List<PlayActivityCommand> _save(int? positionMs, int durationMs) {
-    final position = positionMs ?? currentPosition();
+    final position = _kept(positionMs ?? currentPosition());
     final d = _duration;
     final playDuration = durationMs >= 1 ? durationMs / 1000.0 : null;
     if (d == null) {

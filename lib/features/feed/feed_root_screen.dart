@@ -237,7 +237,12 @@ class _FeedViewState extends ConsumerState<FeedView>
   FeedPreviews? _previews;
   PlayerService Function()? _factory;
   ValueListenable<TickerModeData>? _ticker;
-  AppLifecycleState? _life;
+
+  /// The app left the screen (hidden or paused) and is not resumed yet; or
+  /// this screen was made while it was not in front. `inactive` alone
+  /// (shade, split screen, a system window) changes nothing.
+  bool _away = false;
+  int _awaySerial = 0;
   bool _shown = false;
   bool _measureQueued = false;
   bool _restoring = false;
@@ -265,7 +270,8 @@ class _FeedViewState extends ConsumerState<FeedView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _life = WidgetsBinding.instance.lifecycleState;
+    final AppLifecycleState? life = WidgetsBinding.instance.lifecycleState;
+    _away = life != null && life != AppLifecycleState.resumed;
     _scroll.addListener(_onScroll);
     // E7: headphones unplugged pause an unmuted card (R22).
     _noisy = ref
@@ -290,7 +296,25 @@ class _FeedViewState extends ConsumerState<FeedView>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _life = state;
+    if (state == AppLifecycleState.resumed) {
+      // Not aloud over another app's audio or a call: ask first.
+      if (_away && (_previews?.placeWouldSound ?? false)) {
+        final int asked = ++_awaySerial;
+        unawaited(
+          ref.read(audioNoisyProvider).otherAudioActive().then((bool other) {
+            if (!mounted || asked != _awaySerial) return;
+            if (other) _previews?.holdPlace();
+            _away = false;
+            _syncShown();
+          }),
+        );
+        return;
+      }
+      _away = false;
+    } else if (state != AppLifecycleState.inactive) {
+      _awaySerial++;
+      _away = true;
+    }
     _syncShown();
   }
 
@@ -308,10 +332,7 @@ class _FeedViewState extends ConsumerState<FeedView>
   }
 
   bool get _wantShown {
-    final AppLifecycleState? life = _life;
-    return mounted &&
-        (_ticker?.value.enabled ?? false) &&
-        (life == null || life == AppLifecycleState.resumed);
+    return mounted && (_ticker?.value.enabled ?? false) && !_away;
   }
 
   /// Shown / hidden (tab switch, app background, covered by the player):
@@ -323,6 +344,7 @@ class _FeedViewState extends ConsumerState<FeedView>
       return;
     }
     if (!mounted) return;
+    if (!_away && !(_ticker?.value.enabled ?? false)) _previews?.dropPlace();
     final bool want = _wantShown;
     if (want == _shown) return;
     _shown = want;
@@ -331,7 +353,7 @@ class _FeedViewState extends ConsumerState<FeedView>
       _previews?.resume();
       _queueMeasure();
     } else {
-      _previews?.suspend();
+      _previews?.suspend(keepPlace: _away);
     }
   }
 

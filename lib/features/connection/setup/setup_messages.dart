@@ -40,6 +40,13 @@ String setupProblemText(AppLocalizations l, SetupProblem problem) =>
       CleartextBlockedProblem() => l.connectionUnencryptedBlocked,
       CredentialsMissingProblem() => l.setupCredentialsMissing,
       CredentialsRejectedProblem() => l.connectionResultAuthRejectedBody,
+      // Multi-address: the address is another saved server's (nothing saved).
+      SaveProblem(
+        failure: AddressSavedElsewhereFailure(:final serverName),
+      ) =>
+        l.addrSavedAs(serverName),
+      SaveProblem(failure: AddressKeyNeededFailure()) => l.addrKeyNeeded,
+      SaveProblem(failure: AddressNotProvenFailure()) => l.addrNotProven,
       SaveProblem() => l.connectionSaveFailed,
       ServerOfflineProblem() => l.serverSetupOffline,
       ServerSetupFailedProblem(:final failure) => l.serverSetupFailed(
@@ -96,10 +103,25 @@ String proxyFailureText(AppLocalizations l, ProxyFailure f) => switch (f.kind) {
   ProxyRefusal.loginPage => l.proxyErrorLoginPage(f.loginHost ?? ''),
 };
 
+/// Which of Stash's network rules refused, in a few words.
+String stashBlockedTitle(AppLocalizations l, StashBlockedFailure f) =>
+    switch (f.block) {
+      StashBlock.publicAccess => l.stashPublicBlockedTitle,
+      StashBlock.untrustedProxy => l.stashUntrustedProxyTitle,
+    };
+
+/// The rule and its fix on the Stash server.
+String stashBlockedText(AppLocalizations l, StashBlockedFailure f) =>
+    switch (f.block) {
+      StashBlock.publicAccess => l.stashPublicBlockedBody,
+      StashBlock.untrustedProxy => l.stashUntrustedProxyBody,
+    };
+
 /// Why a connection failed, with the fix, in plain words.
 String connectionFailureText(AppLocalizations l, Failure failure) =>
     switch (failure) {
       final ProxyFailure f => proxyFailureText(l, f),
+      final StashBlockedFailure f => stashBlockedText(l, f),
       OfflineFailure() => l.connectionErrorOffline,
       TimeoutFailure() => l.connectionErrorTimeout,
       DnsFailure() => l.connectionErrorDns,

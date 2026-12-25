@@ -34,7 +34,7 @@ String logLevelLabel(AppLocalizations l, ServerLogLevel v) => switch (v) {
 Color logLevelColor(StashPalette p, ServerLogLevel v) => switch (v) {
   ServerLogLevel.error => p.dangerInk,
   ServerLogLevel.warning => p.queued,
-  ServerLogLevel.progress => p.action,
+  ServerLogLevel.progress => p.accentText,
   ServerLogLevel.info || ServerLogLevel.unknown => p.textPrimary,
   ServerLogLevel.trace || ServerLogLevel.debug => p.textMuted,
 };

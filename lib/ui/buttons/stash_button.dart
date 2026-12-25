@@ -85,7 +85,7 @@ class StashButton extends StatelessWidget {
         p.textPrimary,
         p.outline,
       ),
-      StashButtonVariant.text => (Colors.transparent, p.action, null),
+      StashButtonVariant.text => (Colors.transparent, p.accentText, null),
       StashButtonVariant.danger => (Colors.transparent, p.dangerInk, p.danger),
     };
 

@@ -55,6 +55,7 @@ class ConnectAddressPage extends ConsumerStatefulWidget {
     this.advancedBuilder,
     this.forceOpenAdvanced = false,
     this.onAdvancedOpened,
+    this.addressesBuilder,
   });
 
   final TextEditingController controller;
@@ -103,6 +104,10 @@ class ConnectAddressPage extends ConsumerStatefulWidget {
 
   /// The Advanced door was used (the section is now on the page).
   final VoidCallback? onAdvancedOpened;
+
+  /// The server's addresses list (multi-address, editing only), built by its
+  /// owner; shown under the field while the keyboard is down.
+  final WidgetBuilder? addressesBuilder;
 
   @override
   ConsumerState<ConnectAddressPage> createState() => _ConnectAddressPageState();
@@ -580,6 +585,13 @@ class _ConnectAddressPageState extends ConsumerState<ConnectAddressPage> {
               widget.onPick(r);
             },
             onRemove: widget.onRemove,
+          ),
+        if (widget.addressesBuilder != null &&
+            !widget.connecting &&
+            !keyboard)
+          Padding(
+            padding: const EdgeInsets.only(top: StashTokens.space4),
+            child: widget.addressesBuilder!(context),
           ),
         // The one door to the less-used functions (D157 Q1 A); hidden
         // while typing (keyboard up) and while connecting, as drawn.

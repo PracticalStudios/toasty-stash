@@ -43,6 +43,8 @@ class ReelsWatchTrackers {
     required String sceneId,
     required double? sceneDurationSeconds,
     required PositionMs currentPosition,
+    int carriedPlayMs = 0,
+    bool playCounted = false,
   }) {
     final t = PlayActivityTracker(
       sceneId: sceneId,
@@ -50,6 +52,8 @@ class ReelsWatchTrackers {
       config: config,
       now: now,
       currentPosition: currentPosition,
+      carriedPlayMs: carriedPlayMs,
+      playCounted: playCounted,
     );
     _attached.add(_Attached(slot, t));
     _current = t;

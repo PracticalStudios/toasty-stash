@@ -2,6 +2,7 @@
 // limits). Labels live in lib/l10n/app_en.arb; see settings_strings.dart.
 import 'package:flutter/material.dart';
 
+import '../../../app/app_links.dart';
 import '../../../data/models/settings/server_settings.dart';
 import 'setting_definitions.dart';
 
@@ -9,8 +10,8 @@ export 'settings_catalog_app.dart' show appFields, panelRows;
 
 /// Settings categories in display order (D50: the app sections people
 /// open first, then the active server's, server activity, and
-/// Advanced and About at the bottom). Nested sections are not listed; they
-/// open from their parent.
+/// Advanced, About and Support at the bottom). Nested sections are not
+/// listed; they open from their parent.
 const List<SectionDef> settingsSections = <SectionDef>[
   SectionDef(
     SettingsSectionId.general,
@@ -109,6 +110,12 @@ const List<SectionDef> settingsSections = <SectionDef>[
     SectionKind.admin,
     Icons.info_outline,
   ),
+  SectionDef(
+    SettingsSectionId.support,
+    SectionGroup.bottom,
+    SectionKind.support,
+    Icons.favorite_border,
+  ),
   // Opened from Advanced (D50.8).
   SectionDef(
     SettingsSectionId.system,
@@ -141,6 +148,11 @@ const List<SectionDef> settingsSections = <SectionDef>[
     parent: SettingsSectionId.about,
   ),
 ];
+
+/// False for a section that is left out of the list, search and routes:
+/// Support while its address is still the shipped placeholder.
+bool sectionShown(SettingsSectionId id) =>
+    id != SettingsSectionId.support || supportLinksConfigured;
 
 /// The definition of section [id].
 SectionDef sectionDef(SettingsSectionId id) =>

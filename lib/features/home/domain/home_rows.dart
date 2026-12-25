@@ -51,6 +51,15 @@ class HomeRowSpec {
   /// text and sort (a random sort's seed included).
   late final String key = '${query.kind.segment}|${jsonEncode(query.toJson())}';
 
+  /// Identity of the chip's content for a remembered sort pick: kind, text,
+  /// criteria (and base criteria), the saved filter's id and the row's
+  /// stored sort key and direction (no random seed). Not part of it: the
+  /// place in the row list (reordering rows in Customize keeps every pick)
+  /// and the saved filter's name (renaming it keeps the pick); a row whose
+  /// criteria or stored sort are edited is a new chip. Identical rows share
+  /// one pick (by design).
+  late final String contentKey = homeChipContentKey(query);
+
   @override
   bool operator ==(Object other) =>
       other is HomeRowSpec && other.key == key && other.index == index;
@@ -118,7 +127,10 @@ List<HomeRowSpec> resolveHomeRows(
         out.add(
           HomeRowSpec(
             index: i,
-            query: BrowseQuery(kind: kind, sort: sort.withResolvedRandom(seed)),
+            query: BrowseQuery(
+              kind: kind,
+              sort: sort.freshForEntry().withResolvedRandom(seed),
+            ),
             message: homeRowMessageOf(messageId),
             name: _customTitle(raw),
           ),
@@ -133,7 +145,9 @@ List<HomeRowSpec> resolveHomeRows(
         out.add(
           HomeRowSpec(
             index: i,
-            query: q.copyWith(sort: q.sort.withResolvedRandom(seed)),
+            query: q.copyWith(
+              sort: q.sort.freshForEntry().withResolvedRandom(seed),
+            ),
             message: HomeRowMessage.other,
             name: f.name,
           ),
@@ -268,3 +282,12 @@ List<Map<String, dynamic>> moveRow(
 /// Whether two row lists are the same (order and content).
 bool sameContent(List<Map<String, dynamic>> a, List<Map<String, dynamic>> b) =>
     jsonEncode(a) == jsonEncode(b);
+
+/// The content key of a chip showing [query] ([HomeRowSpec.contentKey]).
+String homeChipContentKey(BrowseQuery query) {
+  final Map<String, Object?> json = query.toJson()
+    ..remove('sfName')
+    ..remove('sortMem');
+  json['sort'] = query.sort.key;
+  return '${query.kind.segment}|${jsonEncode(json)}';
+}

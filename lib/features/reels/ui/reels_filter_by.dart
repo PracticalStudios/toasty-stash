@@ -180,7 +180,7 @@ class ReelsFilterBySection extends StatelessWidget {
                 fontSize: 12,
                 color: picks.isEmpty
                     ? p.textTertiary
-                    : Theme.of(context).colorScheme.primary,
+                    : p.accentText,
               ),
             ),
           ),

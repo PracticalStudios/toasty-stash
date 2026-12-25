@@ -389,7 +389,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSaveNotKept => 'Not kept by the server';
 
   @override
-  String get settingsRetry => 'Retry';
+  String get settingsRetry => 'Try again';
 
   @override
   String get settingsLoadFailedTitle => 'Couldn\'t load server settings';
@@ -900,6 +900,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setSectionAboutDesc => 'Version, what\'s new, licenses';
 
   @override
+  String get setSectionSupportLabel => 'Support the app';
+
+  @override
+  String get setSectionSupportDesc => 'Patreon';
+
+  @override
   String get setSectionJobsLabel => 'Jobs and logs';
 
   @override
@@ -1323,7 +1329,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setFieldShowChildTagContentDesc =>
-      'Tag pages also list items tagged with child tags';
+      'Tag pages also list items tagged with sub-tags';
 
   @override
   String get setFieldShowChildStudioContentLabel =>
@@ -2186,7 +2192,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseErrorBody => 'The server returned an error.';
 
   @override
-  String get browseRetry => 'Retry';
+  String get browseRetry => 'Try again';
 
   @override
   String get browseLoadMoreFailed => 'Couldn\'t load more.';
@@ -2557,6 +2563,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseCritDate => 'Date';
 
   @override
+  String get browseCritProductionDate => 'Production date';
+
+  @override
   String get browseCritCreated => 'Created';
 
   @override
@@ -2721,7 +2730,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseEditorEmptyValue => 'Enter a value.';
 
   @override
-  String get browseEditorLookupFailed => 'Couldn\'t search. Try again.';
+  String get browseEditorLookupFailed => 'Couldn\'t search.';
 
   @override
   String get browseGenderMale => 'Male';
@@ -2999,7 +3008,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sceneErrorTitle => 'Couldn\'t load this scene';
 
   @override
-  String get sceneErrorBody => 'Something went wrong. Try again.';
+  String get sceneErrorBody => 'Something went wrong.';
 
   @override
   String get sceneNoServerTitle => 'No server connected';
@@ -3398,7 +3407,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get entityErrorBody => 'Something went wrong. Try again.';
+  String get entityErrorBody => 'Something went wrong.';
 
   @override
   String get entityFavorite => 'Favorite';
@@ -3933,6 +3942,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authRecoveryAction => 'Edit server';
+
+  @override
+  String get stashPublicBlockedTitle => 'Stash blocks public access';
+
+  @override
+  String get stashPublicBlockedBody =>
+      'Stash blocks public addresses until a username and password are set. Set them in Stash under Settings > Security.';
+
+  @override
+  String get stashUntrustedProxyTitle => 'Stash doesn\'t trust the proxy';
+
+  @override
+  String get stashUntrustedProxyBody =>
+      'Stash doesn\'t trust the proxy in front of it. Add the proxy\'s address to trusted_proxies in Stash\'s config.';
+
+  @override
+  String get shellPublicBlockedBanner =>
+      'Stash blocks public access until a password is set.';
+
+  @override
+  String get shellUntrustedProxyBanner =>
+      'Stash doesn\'t trust the proxy. Add it to trusted_proxies.';
 
   @override
   String get playerSpeed => 'Playback speed';
@@ -4482,7 +4513,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeErrorTitle => 'Couldn\'t load Home';
 
   @override
-  String get homeErrorBody => 'Check your connection and try again.';
+  String get homeErrorBody => 'Check your connection.';
 
   @override
   String get homeEmptyTitle => 'No rows yet';
@@ -5139,7 +5170,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editLoadFailed => 'Couldn\'t load this item';
 
   @override
-  String get editLoadFailedBody => 'Check the connection and try again.';
+  String get editLoadFailedBody => 'Check the connection.';
 
   @override
   String get editNotFound => 'This item no longer exists';
@@ -5307,13 +5338,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editFieldParentTags => 'Parent tags';
 
   @override
-  String get editFieldChildTags => 'Child tags';
+  String get editFieldChildTags => 'Sub-tags';
 
   @override
   String get editFieldDescription => 'Description';
 
   @override
-  String get editFieldDuration => 'Length';
+  String get editFieldDuration => 'Duration';
 
   @override
   String get editFieldContainingGroups => 'Containing groups';
@@ -5453,7 +5484,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editIssueSelf => 'Can\'t link an item to itself';
 
   @override
-  String get editIssueParentAndChild => 'A tag can\'t be both parent and child';
+  String get editIssueParentAndChild =>
+      'A tag can\'t be both parent and sub-tag';
 
   @override
   String editPickerTitle(String kind) {
@@ -5706,7 +5738,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminLoadFailedTitle => 'Couldn\'t load';
 
   @override
-  String get adminLoadFailedBody => 'Check the connection and try again.';
+  String get adminLoadFailedBody => 'Check the connection.';
 
   @override
   String get adminModeJobs => 'Jobs';
@@ -6072,8 +6104,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminChangelogInDevelopment => 'In development';
 
   @override
+  String get adminChangelog110PlayAll =>
+      'Play all: play any list of videos from the top, or start at one with “Play from here”';
+
+  @override
+  String get adminChangelog110Slideshow =>
+      'Slideshow button on image lists and gallery pages';
+
+  @override
+  String get adminChangelog110ReelsControls =>
+      'Reels controls hide while you watch. Tap to bring them back, or turn this off in Settings';
+
+  @override
+  String get adminChangelog110ReelsReload =>
+      'Reels loads again after you sign in again or switch servers';
+
+  @override
+  String get adminChangelog110Background =>
+      'Videos pause when you leave the app, and you come back to where you were';
+
+  @override
+  String get adminChangelog110HomeChips =>
+      'Home loads its chips ahead, so they open faster';
+
+  @override
+  String get adminChangelog110Stash032 =>
+      'If Stash blocks an address or proxy, the app names the setting';
+
+  @override
+  String get adminChangelog101Servers => 'Newer Stash servers are accepted';
+
+  @override
+  String get adminChangelog101OlderServers =>
+      'A server older than v0.30.0 now connects, with a notice you can dismiss';
+
+  @override
   String get adminChangelog100Connect =>
-      'Connect to a Stash v0.31.1 server with a one-time setup, sign-in and a server chooser';
+      'Connect to your Stash server: one-time setup, sign-in and a server chooser';
 
   @override
   String get adminChangelog100Home =>
@@ -6097,11 +6164,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminChangelog100Edit =>
-      'Edit and delete for all eight kinds, and create for performers, studios, tags, groups, galleries and markers';
+      'Edit and delete for scenes, galleries, images, performers, studios, tags, groups and markers';
+
+  @override
+  String get adminChangelog100Create =>
+      'Create for performers, studios, tags, groups, galleries and markers';
 
   @override
   String get adminChangelog100Settings =>
-      'Server settings, running and stopping server tasks, a view-only server log, statistics and this about page';
+      'Server settings, running and stopping server tasks, a view-only server log, statistics and About';
 
   @override
   String get adminChangelog100Offline =>
@@ -9239,6 +9310,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cardMenuOPlus => 'O-counter +1';
 
   @override
+  String get cardMenuPlayFromHere => 'Play from here';
+
+  @override
   String get cardMenuOpenImages => 'Open images';
 
   @override
@@ -9740,6 +9814,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reelsFillScreen => 'Reels fill the screen';
 
   @override
+  String get reelsHideControls => 'Hide controls while watching';
+
+  @override
   String get cardMenuAddTag => 'Add tag';
 
   @override
@@ -9763,8 +9840,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagPickerAllTags => 'All tags';
 
   @override
-  String get tagPickerTriLegend =>
-      'Check mark: all. Minus: some. Empty box: none. A tap cycles add, remove, leave.';
+  String get tagPickerTriLegend => 'Tap a box to add, remove or keep.';
 
   @override
   String tagPickerChanges(int count) {
@@ -9836,12 +9912,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reelsPinchFitted => 'Fitted';
 
   @override
-  String get adminAboutSupport => 'Support the app';
-
-  @override
-  String get adminAboutSupportDesc => 'Patreon';
-
-  @override
   String get adminAboutLinks => 'Links';
 
   @override
@@ -9875,11 +9945,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Opens in your browser. Nothing is unlocked in the app; it is the same for everyone.';
 
   @override
-  String get supportPaysTitle => 'What your support pays for';
-
-  @override
   String get supportPaysBody =>
-      'Time to build and fix things, and to test on real phones and tablets. Nothing more.';
+      'Your support helps develop and maintain the app.';
 
   @override
   String get settingsFeedGalleryOpenGrid => 'Grid';
@@ -10253,8 +10320,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsThemeGuardNone =>
-      'Nothing needed fixing. Text stays at 4.5:1 or better, whatever you pick.';
+  String get settingsThemeGuardNone => 'Nothing needed fixing';
 
   @override
   String get settingsThemeGuardFixed => 'Fixed automatically';
@@ -10460,6 +10526,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playlistShowList => 'Show the list';
+
+  @override
+  String get playlistHideList => 'Hide the list';
+
+  @override
+  String get playerSuggestions => 'Suggestions';
+
+  @override
   String get playlistLoop => 'Loop playlist';
 
   @override
@@ -10630,8 +10705,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tasksLoadFailed => 'Couldn’t load the task settings';
 
   @override
-  String get tasksLoadFailedDetail =>
-      'Check the connection to the server and try again.';
+  String get tasksLoadFailedDetail => 'Check the connection to the server.';
 
   @override
   String get tasksRetry => 'Try again';
@@ -11203,7 +11277,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This address is http, but your saved server uses https.';
 
   @override
-  String get findCheckNoAnswer => 'The address didn’t answer. Try again.';
+  String get findCheckNoAnswer => 'The address didn’t answer.';
 
   @override
   String imageGridPageSemantic(int page, int total) {
@@ -11669,13 +11743,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get credentialsUnreadBody =>
-      'The saved sign-in couldn\'t be read on this device. Try again.';
+      'The saved sign-in couldn\'t be read on this device.';
 
   @override
   String get credentialsUnreadBanner => 'Couldn\'t read the saved sign-in.';
 
   @override
-  String get credentialsUnreadRetry => 'Retry';
+  String get credentialsUnreadRetry => 'Try again';
 
   @override
   String get reelsFilterBy => 'Filter by';
@@ -11997,4 +12071,158 @@ class AppLocalizationsEn extends AppLocalizations {
   String reelsFilterPickedA11y(String label) {
     return '$label, picked';
   }
+
+  @override
+  String get addrSectionTitle => 'Addresses';
+
+  @override
+  String get addrKindHome => 'Home network';
+
+  @override
+  String get addrKindTailscale => 'Tailscale';
+
+  @override
+  String get addrKindInternet => 'Internet';
+
+  @override
+  String get addrInUse => 'In use';
+
+  @override
+  String get addrMarked => 'Not used: another server answered here';
+
+  @override
+  String get addrRemove => 'Remove';
+
+  @override
+  String get addrAdd => 'Add address';
+
+  @override
+  String get addrAddTitle => 'Add an address';
+
+  @override
+  String get addrAddHelp =>
+      'Another way to reach this same server, such as its Tailscale or home network address.';
+
+  @override
+  String get addrAddAction => 'Add';
+
+  @override
+  String addrChecking(String address) {
+    return 'Checking $address…';
+  }
+
+  @override
+  String addrNoAnswer(String address) {
+    return 'Nothing answered at $address.';
+  }
+
+  @override
+  String get addrNotSame => 'That is a different server, so it was not added.';
+
+  @override
+  String get addrAlready => 'This server already has that address.';
+
+  @override
+  String addrSavedAs(String name) {
+    return 'That address is saved as $name.';
+  }
+
+  @override
+  String get addrKeyNeeded => 'Enter this server\'s key to use that address.';
+
+  @override
+  String get addrNotProven => 'Couldn\'t prove this address is this server.';
+
+  @override
+  String get addrSaveFailed => 'The address could not be saved. Try again.';
+
+  @override
+  String get addrTrustCert => 'Trust this certificate';
+
+  @override
+  String get sameServerTitle => 'Is this the same server?';
+
+  @override
+  String sameServerBody(String address, int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count scenes',
+      one: '1 scene',
+      zero: 'no scenes',
+    );
+    return '$address has $_temp0, so the app can’t tell if it is $name. If it is, its data is shared.';
+  }
+
+  @override
+  String sameServerBodyUnread(String address, String name) {
+    return 'The app could not read $address, so it can’t tell if it is $name. If it is, data is shared.';
+  }
+
+  @override
+  String sameServerBodyPartly(String address, String name) {
+    return '$address looks like $name, but only part of it could be checked. If it is the same, data is shared.';
+  }
+
+  @override
+  String get sameServerYes => 'Yes, same server';
+
+  @override
+  String get sameServerNo => 'No, a different server';
+
+  @override
+  String sameServerFoundTitle(String name) {
+    return 'Same server as $name?';
+  }
+
+  @override
+  String sameServerFoundBody(String address, String name) {
+    return '$address is $name, which is already saved. Add it as another address, so it is one server?';
+  }
+
+  @override
+  String get sameServerAddAddress => 'Add as address';
+
+  @override
+  String get sameServerKeepSeparate => 'Keep as new server';
+
+  @override
+  String get startAddAsAddress => 'Add as another address';
+
+  @override
+  String srvMergeFoundBody(String address, String name, String into) {
+    return '$address is $name, which is already saved separately. Merge $name into $into, so it is one server?';
+  }
+
+  @override
+  String get srvMergeAction => 'Merge servers';
+
+  @override
+  String get srvMergeKeepBoth => 'Keep both servers';
+
+  @override
+  String get srvMergeRunningTitle => 'Merging servers';
+
+  @override
+  String srvMergeRunningBody(String from, String into) {
+    return 'Moving $from into $into. Keep the app open until this finishes.';
+  }
+
+  @override
+  String get srvMergeDoneTitle => 'Servers merged';
+
+  @override
+  String srvMergeDoneBody(String into) {
+    return '$into now has both addresses and the data of both.';
+  }
+
+  @override
+  String get srvMergeFailedTitle => 'The merge did not finish';
+
+  @override
+  String get srvMergeFailedBody =>
+      'Nothing was lost. Try again. If part was done, the app finishes it at the next start.';
+
+  @override
+  String get srvMergeClose => 'Close';
 }

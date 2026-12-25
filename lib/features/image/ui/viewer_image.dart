@@ -97,6 +97,10 @@ class _ViewerImageState extends State<ViewerImage> {
   ImageProvider<Object>? _full;
   bool _fullShown = false;
 
+  /// The decodes last recorded in [MediaDecodeMemory] (once per decode).
+  ImageProvider<Object>? _recordedThumb;
+  ImageProvider<Object>? _recordedFull;
+
   /// The thumbnail or the full layer failed and waits to ask again.
   bool _thumbFailing = false;
   bool _fullFailing = false;
@@ -176,6 +180,10 @@ class _ViewerImageState extends State<ViewerImage> {
     },
   );
 
+  /// The earlier decode drawn under a changed full when the card has no
+  /// thumbnail (blip round 15).
+  ImageProvider<Object>? _earlierFull;
+
   /// The thumbnail decode already on hand (the grid cell just tapped, or
   /// any card of the same picture) while [thumb] itself still loads: drawn
   /// under it so the page shows its picture on its first frame instead of
@@ -188,6 +196,27 @@ class _ViewerImageState extends State<ViewerImage> {
       _earlier = thumb == null ? null : MediaDecodeMemory.earlier(thumb);
     }
     return _thumbShown ? null : _earlier;
+  }
+
+  /// Blip round 10: what this page paints is recorded as the photo's
+  /// painted decode, so a move to the grid (whatever the quarter turn) always
+  /// has a painted picture of the photo to fly and to land on. The thumbnail
+  /// decode is recorded as it is; the full only stands in when the thumbnail
+  /// has no finished decode ([MediaDecodeMemory.paintedAsStandFor]).
+  void _recordThumb(ImageProvider<Object> thumb) {
+    if (_recordedThumb == thumb) return;
+    _recordedThumb = thumb;
+    MediaDecodeMemory.painted(thumb);
+  }
+
+  void _recordFull(ImageProvider<Object> full, ImageProvider<Object>? thumb) {
+    if (_recordedFull == full) return;
+    _recordedFull = full;
+    if (thumb != null) {
+      MediaDecodeMemory.paintedAsStandFor(thumb, full);
+    } else {
+      MediaDecodeMemory.paintedFull(full);
+    }
   }
 
   void _onThumbStatus(PictureStatus s) {
@@ -228,6 +257,12 @@ class _ViewerImageState extends State<ViewerImage> {
       // loadTimeout for every page, as before.
       _full = full;
       _fullShown = false;
+      // A card with no thumbnail whose full changes decode size (a turn):
+      // the earlier decode of the same photo, when still on hand, is drawn
+      // until the new one paints (blip round 15).
+      _earlierFull = thumb == null && full != null
+          ? MediaDecodeMemory.earlier(full)
+          : null;
       // The previous picture's failure is not this one's (r1 P3: it showed
       // the spinner for a frame on a page change).
       _fullFailing = false;
@@ -253,7 +288,9 @@ class _ViewerImageState extends State<ViewerImage> {
     final ImageProvider<Object>? detail = widget.detailFactor > 1
         ? _detail
         : null;
-    final ImageProvider<Object>? earlier = _earlierFor(thumb);
+    final ImageProvider<Object>? earlierThumb = _earlierFor(thumb);
+    final ImageProvider<Object>? earlierFull = _fullShown ? null : _earlierFull;
+    final ImageProvider<Object>? earlier = earlierThumb ?? earlierFull;
     // The loading look while no layer has painted (P2-1: by what painted,
     // not by whether a provider exists): the spinner shows while nothing
     // painted and the thumbnail cannot cover for it (none, or it failed and
@@ -279,10 +316,19 @@ class _ViewerImageState extends State<ViewerImage> {
             'thumb',
             thumb,
             fade: false,
-            onShown: _onThumbShown,
+            onShown: () {
+              _recordThumb(thumb);
+              _onThumbShown();
+            },
             onStatus: _onThumbStatus,
           ),
-        if (full != null) _layer('full', full, onStatus: _onFullStatus),
+        if (full != null)
+          _layer(
+            'full',
+            full,
+            onShown: () => _recordFull(full, thumb),
+            onStatus: _onFullStatus,
+          ),
         if (detail != null && _fullShown) _layer('detail', detail, fade: false),
         // D172 Q4 C: shown only once nothing has painted for 0.3 s, then
         // at least 0.5 s (it never flashes over a photo that lands).

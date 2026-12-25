@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../catalog/setting_definitions.dart';
@@ -33,7 +34,7 @@ class CaptionStyleTile extends ConsumerWidget {
       subtitle: Text(
         '${SettingsText.appValue(l, ValueUnit.captionSize, size)} · '
         '${SettingsText.appValue(l, ValueUnit.captionBackground, background)}',
-        style: TextStyle(color: Theme.of(context).colorScheme.primary),
+        style: TextStyle(color: StashPalette.of(context).accentText),
       ),
       onTap: () {
         ref.read(focusedSettingProvider.notifier).set('captionStyle');

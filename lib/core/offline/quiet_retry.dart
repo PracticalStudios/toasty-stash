@@ -38,6 +38,11 @@ class QuietRetry {
 
   /// Pauses between attempts; the last one repeats.
   final List<Duration> backoff;
+
+  /// The pause after [nudge], so a burst of signals sends one request.
+  static const Duration nudgePause = Duration(seconds: 1);
+  bool _nudged = false;
+  bool _again = false;
   late final StreamSubscription<ConnectivityState> _sub;
   Timer? _timer;
   int _attempt = 0;
@@ -50,12 +55,31 @@ class QuietRetry {
   /// A retry is waiting to fire.
   bool get pending => _timer?.isActive ?? false;
 
+  /// The connection may be back (the app resumed, the network changed):
+  /// tries after [nudgePause] instead of the pending wait, and the pauses
+  /// start over. While an attempt is in flight, one more follows it if it
+  /// fails. Nothing while online.
+  void nudge() {
+    if (_disposed || _tracker.isOnline) return;
+    _attempt = 0;
+    if (_probing) {
+      _again = true;
+      return;
+    }
+    if (_nudged && pending) return;
+    _nudged = true;
+    _timer?.cancel();
+    _timer = Timer(nudgePause, _fire);
+  }
+
   void _onChange(ConnectivityState s) {
     switch (s) {
       case ConnectivityState.online:
         _timer?.cancel();
         _timer = null;
         _attempt = 0;
+        _nudged = false;
+        _again = false;
       case ConnectivityState.offline:
         _schedule();
       case ConnectivityState.reconnecting:
@@ -71,6 +95,7 @@ class QuietRetry {
 
   Future<void> _fire() async {
     _timer = null;
+    _nudged = false;
     if (_disposed || _tracker.isOnline) return;
     _attempt++;
     _probing = true;
@@ -82,7 +107,14 @@ class QuietRetry {
     } finally {
       _probing = false;
     }
-    if (!_disposed && !_tracker.isOnline) _schedule();
+    final bool again = _again;
+    _again = false;
+    if (_disposed || _tracker.isOnline) return;
+    if (again) {
+      nudge();
+    } else {
+      _schedule();
+    }
   }
 
   void dispose() {

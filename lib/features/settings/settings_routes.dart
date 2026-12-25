@@ -79,6 +79,6 @@ List<RouteBase> settingsRoutes() => <RouteBase>[
 /// link); otherwise null (the root).
 SettingsSectionId? _openable(String? name) {
   final SettingsSectionId? id = SettingsSectionId.tryParse(name);
-  if (id == null) return null;
+  if (id == null || !sectionShown(id)) return null;
   return sectionDef(id).kind != SectionKind.link ? id : null;
 }

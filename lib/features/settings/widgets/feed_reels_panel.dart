@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/session/session_providers.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../data/connection/stash_server.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../feed/domain/feed_album_layout.dart'
@@ -98,7 +99,7 @@ class _FeedGroupState extends ConsumerState<_FeedGroup> {
     final AppLocalizations l = AppLocalizations.of(context);
     final ForYouSettingsView v = ref.watch(forYouSettingsProvider);
     final FeedSettings s = v.settings;
-    final Color accent = Theme.of(context).colorScheme.primary;
+    final Color accent = StashPalette.of(context).accentText;
     final bool ready = !v.loading;
     return SettingsGroupCard(
       title: SettingsStrings.groupLabel(l, 'feed'),
@@ -222,16 +223,19 @@ class _ReelsGroupState extends ConsumerState<_ReelsGroup> {
     if (mounted) setState(() => _stored = prefs);
   }
 
-  (bool, bool, bool)? get _values {
+  (bool, bool, bool, bool)? get _values {
     if (_runtime.started) {
       return (
         _runtime.state.loop,
         _runtime.state.autoAdvance,
         _runtime.state.fillScreen,
+        _runtime.state.hideControls,
       );
     }
     final ReelsPrefs? s = _stored;
-    return s == null ? null : (s.loop, s.autoAdvance, s.fillScreen);
+    return s == null
+        ? null
+        : (s.loop, s.autoAdvance, s.fillScreen, s.hideControls);
   }
 
   Future<void> _set(String id, String key, bool on) async {
@@ -239,13 +243,15 @@ class _ReelsGroupState extends ConsumerState<_ReelsGroup> {
     if (!_runtime.started && _stored == null) await _loading;
     if (!mounted) return;
     if (_runtime.started) {
-      final (bool loop, bool auto, bool fill) = _values!;
+      final (bool loop, bool auto, bool fill, bool hide) = _values!;
       if (key == ReelsPrefs.keyLoop && loop != on) {
         _runtime.dispatch(const ReelsToggleLoop());
       } else if (key == ReelsPrefs.keyAutoAdvance && auto != on) {
         _runtime.dispatch(const ReelsToggleAutoAdvance());
       } else if (key == ReelsPrefs.keyFillScreen && fill != on) {
         _runtime.dispatch(const ReelsToggleFillScreen());
+      } else if (key == ReelsPrefs.keyHideControls && hide != on) {
+        _runtime.dispatch(const ReelsToggleHideControls());
       }
       return;
     }
@@ -254,6 +260,7 @@ class _ReelsGroupState extends ConsumerState<_ReelsGroup> {
       loop: key == ReelsPrefs.keyLoop ? on : s.loop,
       autoAdvance: key == ReelsPrefs.keyAutoAdvance ? on : s.autoAdvance,
       fillScreen: key == ReelsPrefs.keyFillScreen ? on : s.fillScreen,
+      hideControls: key == ReelsPrefs.keyHideControls ? on : s.hideControls,
     );
     setState(() => _stored = next);
     try {
@@ -266,7 +273,7 @@ class _ReelsGroupState extends ConsumerState<_ReelsGroup> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l = AppLocalizations.of(context);
-    final (bool, bool, bool)? v = _values;
+    final (bool, bool, bool, bool)? v = _values;
     Widget row(String id, String key, bool? value, {bool defaultOn = true}) =>
         KeyedSubtree(
           key: widget.anchor(id),
@@ -293,6 +300,8 @@ class _ReelsGroupState extends ConsumerState<_ReelsGroup> {
               v?.$3,
               defaultOn: false,
             ),
+            // D263: on by default.
+            row('reelsHideControls', ReelsPrefs.keyHideControls, v?.$4),
             row('reelsAutoAdvance', ReelsPrefs.keyAutoAdvance, v?.$2),
           ],
         ),

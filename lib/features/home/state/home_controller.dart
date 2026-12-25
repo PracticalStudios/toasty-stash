@@ -1,15 +1,21 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show KeepAliveLink;
 
 import '../../../app/session/session_providers.dart';
 import '../../../core/offline/connectivity.dart';
 import '../../../core/result.dart';
 import '../../browse/data/browse_source.dart';
 import '../../browse/domain/saved_filter.dart';
+import '../../browse/domain/sort.dart';
+import '../../browse/model/browse_kind.dart';
 import '../../browse/state/browse_query.dart';
+import '../../browse/state/sort_memory.dart';
 import '../data/home_source.dart';
 import '../domain/home_rows.dart';
+import 'home_random_seeds.dart';
 
 enum HomePhase { loading, ready, error }
 
@@ -63,12 +69,21 @@ class HomeState {
 class HomeController extends Notifier<HomeState> {
   int _generation = 0;
 
+  /// Picks forgotten by the last editor deletes (content key to chip kind and
+  /// pick), so the editor's Undo can put them back with the rows.
+  ///
+  /// A null pick: the delete came before the stored read, so the pick (if
+  /// any) was not known; Undo asks the memory to take the forget back.
+  final Map<String, (BrowseKind, SortSpec?)> _prunedPicks =
+      <String, (BrowseKind, SortSpec?)>{};
+
   HomeSource? get _source => ref.read(homeSourceProvider);
 
   @override
   HomeState build() {
     ref.watch(homeSourceProvider);
     _generation++;
+    _prunedPicks.clear();
     // CAP-2: rows that failed while the server was unreachable load again
     // as soon as any request reaches it (e.g. the For you list's Retry),
     // so no stale "Retry" chip is left in the chip bar.
@@ -92,7 +107,9 @@ class HomeController extends Notifier<HomeState> {
   Future<Failure?> load() async {
     final HomeSource? src = _source;
     if (src == null) return null;
-    if (state.phase == HomePhase.error) state = const HomeState();
+    if (state.phase == HomePhase.error) {
+      state = const HomeState();
+    }
     final int gen = _generation;
     final (Result<Map<String, dynamic>> ui, Result<List<SavedFilter>> saved) =
         await (src.readUi(), src.savedFilters()).wait;
@@ -108,7 +125,20 @@ class HomeController extends Notifier<HomeState> {
     // built-in rows still show.
     final List<SavedFilter> filters = saved.valueOrNull ?? state.savedFilters;
     _apply(frontPageContentOf(ui.valueOrNull!), filters);
+    // Picks of rows that no longer exist go (only when the saved filters were
+    // read too, so a saved-filter row is not mistaken for a deleted one).
+    if (saved.failureOrNull == null) unawaited(_pruneChipPicks());
     return saved.failureOrNull;
+  }
+
+  Future<void> _pruneChipPicks() async {
+    final int gen = _generation;
+    final SortMemoryController memory = ref.read(sortMemoryProvider.notifier);
+    await memory.ready();
+    if (!ref.mounted || gen != _generation) return;
+    memory.pruneHomeChips(<String>{
+      for (final HomeRowSpec r in state.rows) r.contentKey,
+    });
   }
 
   void _apply(List<Map<String, dynamic>> content, List<SavedFilter> filters) {
@@ -142,32 +172,62 @@ class HomeController extends Notifier<HomeState> {
         '${q.q}|${q.filter.toSavedJson()}|${q.savedFilterId}';
   }
 
-  /// Pull to refresh: the rows and every shelf are read again.
-  Future<Failure?> refresh() async {
-    final Failure? f = await load();
-    ref.invalidate(homeRowProvider);
-    await Future.wait(<Future<Result<BrowsePage>>>[
-      for (final HomeRowSpec r in state.rows)
-        ref.read(homeRowProvider(r).future),
-    ]);
-    return f;
-  }
-
   /// Saves [content] as the rows (row editor, and its Undo). Returns the
-  /// rows stored before, for Undo, or the failure (offline: blocked).
+  /// rows stored before, for Undo, or the failure (offline: blocked). With
+  /// [restorePicks] (the Undo of a save) the picks that save took with the
+  /// deleted rows come back with them.
   Future<Result<List<Map<String, dynamic>>>> save(
-    List<Map<String, dynamic>> content,
-  ) async {
+    List<Map<String, dynamic>> content, {
+    bool restorePicks = false,
+  }) async {
     final HomeSource? src = _source;
     if (src == null) return const Err(CancelledFailure());
     final List<Map<String, dynamic>> before = state.content;
+    final int gen = _generation;
     state = state.copyWith(saving: true);
     final Result<List<Map<String, dynamic>>> r = await src.saveRows(content);
     if (!ref.mounted) return r;
+    // A server switch meanwhile: the answer belongs to the old server.
+    if (gen != _generation) return r;
     state = state.copyWith(saving: false);
     switch (r) {
       case Ok<List<Map<String, dynamic>>>(:final value):
+        final SortMemoryController memory = ref.read(
+          sortMemoryProvider.notifier,
+        );
+        final Map<String, HomeRowSpec> was = <String, HomeRowSpec>{
+          for (final HomeRowSpec r in state.rows) r.contentKey: r,
+        };
+        final Set<String> now = <String>{
+          for (final HomeRowSpec r in resolveHomeRows(
+            value,
+            state.savedFilters,
+          ))
+            r.contentKey,
+        };
+        // Undo of an earlier delete: the picks it took come back first, so
+        // the restored rows start in their picked order.
+        if (restorePicks) {
+          for (final String k in now) {
+            final (BrowseKind, SortSpec?)? kept = _prunedPicks[k];
+            if (kept == null) continue;
+            final SortSpec? pick = kept.$2;
+            if (pick != null) {
+              memory.rememberHomeChip(kept.$1, k, pick);
+            } else {
+              memory.unforgetHomeChip(kept.$1, k);
+            }
+          }
+        }
+        _prunedPicks.clear();
         _apply(value, state.savedFilters);
+        // A row removed in the editor takes its sort pick with it (kept for
+        // Undo). Its own list does not reload: the row is gone by now.
+        for (final String k in was.keys.where((String k) => !now.contains(k))) {
+          final SortSpec? pick = memory.state.homeChips[k];
+          _prunedPicks[k] = (was[k]!.kind, pick);
+          memory.forgetHomeChip(k);
+        }
         return Ok<List<Map<String, dynamic>>>(before);
       case Err<List<Map<String, dynamic>>>():
         return r;
@@ -201,25 +261,44 @@ class HomeSelectedChip extends Notifier<String> {
 final NotifierProvider<HomeSelectedChip, String> homeSelectedChipProvider =
     NotifierProvider<HomeSelectedChip, String>(HomeSelectedChip.new);
 
-/// How long a row's first page stays cached after its shelf leaves the
-/// screen.
-const Duration homeRowKeepAlive = Duration(minutes: 5);
-
-/// The first [homeRowWindow] items of a row and its total. Kept for
-/// [homeRowKeepAlive] after the last listener leaves, so scrolling a shelf
-/// off and back does not read it again.
+/// The first [homeRowWindow] items of a row and its total. Kept while the
+/// app is open, for as long as the row is one of Home's rows (one first page
+/// per chip, so the number of chips bounds it); pull to refresh drops all.
+/// A page older than [homeRowQuietRereadAfter] shows at once and is read
+/// again quietly by the row's list.
 final homeRowProvider = FutureProvider.autoDispose
     .family<Result<BrowsePage>, HomeRowSpec>((Ref ref, HomeRowSpec spec) async {
-      final link = ref.keepAlive();
-      Timer? timer;
-      ref.onCancel(() => timer = Timer(homeRowKeepAlive, link.close));
-      ref.onResume(() => timer?.cancel());
-      ref.onDispose(() => timer?.cancel());
+      final Map<HomeRowSpec, DateTime> stamps = ref.read(homeRowReadAtProvider);
+      final Map<HomeRowSpec, String> orders = ref.read(homeRowOrderProvider);
+      // A page the row's own list read just now is taken instead of a read.
+      final HomeRowHanded? handed = ref
+          .read(homeRowHandedProvider)
+          .remove(spec);
+      ref.onDispose(() {
+        stamps.remove(spec);
+        orders.remove(spec);
+      });
+      final KeepAliveLink link = ref.keepAlive();
+      // A removed or changed row gives its page up.
+      ref.listen<bool>(
+        homeControllerProvider.select(
+          (HomeState s) => s.phase != HomePhase.ready || s.rows.contains(spec),
+        ),
+        (bool? _, bool listed) {
+          if (!listed) link.close();
+        },
+      );
       final BrowseSource? src = ref.watch(browseSourceProvider);
       if (src == null) return const Err<BrowsePage>(CancelledFailure());
-      final BrowseQuery q = spec.query;
+      if (handed != null) {
+        orders[spec] = handed.order;
+        stamps[spec] = handed.at;
+        return Ok<BrowsePage>(handed.page);
+      }
+      final BrowseQuery q = homeRowWantedQuery(ref, spec) ?? spec.query;
+      orders[spec] = homeRowOrderOf(q);
       final Map<String, dynamic> filter = q.filter.toGraphQL().input;
-      return src.list(
+      final Result<BrowsePage> page = await src.list(
         spec.kind,
         page: 1,
         perPage: homeRowWindow,
@@ -228,4 +307,67 @@ final homeRowProvider = FutureProvider.autoDispose
         q: q.trimmedQ,
         filter: filter.isEmpty ? null : filter,
       );
+      if (ref.mounted) stamps[spec] = DateTime.now();
+      return page;
     });
+
+/// A first page handed to [homeRowProvider] by the row's own list.
+typedef HomeRowHanded = ({BrowsePage page, String order, DateTime at});
+
+/// Pages on their way into [homeRowProvider] (taken at once).
+final Provider<Map<HomeRowSpec, HomeRowHanded>> homeRowHandedProvider =
+    Provider<Map<HomeRowSpec, HomeRowHanded>>(
+      (Ref ref) => <HomeRowSpec, HomeRowHanded>{},
+    );
+
+/// Rows whose own list is reading its first page now (reads in flight per
+/// row). Asked without touching the lists themselves.
+final Provider<Map<HomeRowSpec, int>> homeRowReadingProvider =
+    Provider<Map<HomeRowSpec, int>>((Ref ref) => <HomeRowSpec, int>{});
+
+/// The order each [homeRowProvider] page was read in ([homeRowOrderOf]).
+final Provider<Map<HomeRowSpec, String>> homeRowOrderProvider =
+    Provider<Map<HomeRowSpec, String>>((Ref ref) => <HomeRowSpec, String>{});
+
+/// What makes two reads of one row the same list: the sort sent (with a
+/// random sort's seed) and its direction.
+String homeRowOrderOf(BrowseQuery q) =>
+    '${q.sort.sortKey}|${q.sort.direction.wire}';
+
+/// The query a row's list starts with now: the chip's picked sort, else the
+/// row's own; a random sort takes the list's newest seed. A picked Random
+/// with no seed yet draws one and records it, so the list shows the same
+/// order. A stored seed is never replayed. Null: sorted by For you.
+BrowseQuery? homeRowWantedQuery(Ref ref, HomeRowSpec spec) {
+  final SortSpec? pick = ref
+      .read(sortMemoryProvider)
+      .homeChips[spec.contentKey];
+  final Map<String, int> seeds = ref.read(homeRowSeedsProvider);
+  final String seedKey = '${spec.index}|${spec.key}';
+  final int? kept = seeds[seedKey];
+  final SortSpec own = spec.query.sort;
+  if (pick == null) {
+    if (own.key == forYouSortKey) return null;
+    if (kept == null || !own.isRandom) return spec.query;
+    return spec.query.copyWith(
+      sort: SortSpec(own.key, own.direction, randomSeed: kept),
+    );
+  }
+  if (pick.key == forYouSortKey) return null;
+  if (!pick.isRandom) return spec.query.copyWith(sort: pick);
+  final int seed = kept ?? math.Random().nextInt(SortSpec.randomSeedLimit);
+  seeds[seedKey] = seed;
+  return spec.query.copyWith(
+    sort: SortSpec(pick.key, pick.direction, randomSeed: seed),
+  );
+}
+
+/// When each [homeRowProvider] page was read (dropped with the page).
+final Provider<Map<HomeRowSpec, DateTime>> homeRowReadAtProvider =
+    Provider<Map<HomeRowSpec, DateTime>>(
+      (Ref ref) => <HomeRowSpec, DateTime>{},
+    );
+
+/// A prefetched page older than this is shown at once and read again
+/// quietly when its chip is first pressed.
+const Duration homeRowQuietRereadAfter = Duration(seconds: 20);

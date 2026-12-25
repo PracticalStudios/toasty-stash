@@ -5,10 +5,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/session/server_run.dart';
 import '../../../app/session/session_providers.dart' show activeServerProvider;
 import '../../../core/result.dart';
 import '../../settings/prefs/app_preferences.dart';
-import '../../player/queue/play_queue_holder.dart' show PlayListSource;
 import '../data/browse_play_list.dart';
 import '../data/browse_source.dart';
 import '../domain/criterion.dart';
@@ -107,7 +107,8 @@ String browseStableHash(String text) {
 /// Owns one entity kind's Browse list: query, paging, refresh, saved
 /// filters. One instance per kind, kept for the session so switching kinds
 /// or destinations keeps each list (and its scroll offset) as it was. A new
-/// server session rebuilds it from scratch.
+/// server session rebuilds it: for the same server with its query, view and
+/// loaded pages, for another server from scratch.
 class BrowseController extends Notifier<BrowseListState>
     with _BrowseSavedFilters {
   BrowseController(this.kind, {this.presetQuery});
@@ -137,9 +138,39 @@ class BrowseController extends Notifier<BrowseListState>
   @override
   BrowseSource? get _source => ref.read(browseSourceProvider);
 
+  /// What the list showed before a new session of the same server, until
+  /// [start] loads it again.
+  BrowseSnapshot? _carry;
+
+  /// The server the current state belongs to ([ServerRun.count]).
+  int? _run;
+
+  /// Whether the state holds a query that was asked of the server.
+  bool _queried = false;
+
+  /// Pages the latest load asked for (kept while it has not landed).
+  int _askedPages = 1;
+
+  /// What the last [start] asked for.
+  (String?, BrowsePreset?) _asked = (null, null);
+
   @override
   BrowseListState build() {
     ref.watch(browseSourceProvider);
+    final int run = ref.read(serverRunProvider).count;
+    if (_run != run) {
+      _carry = null;
+    } else if (_queried) {
+      _carry = BrowseSnapshot(
+        query: stateOrNull!.query,
+        view: stateOrNull!.view,
+        pages: stateOrNull!.phase == BrowsePhase.ready
+            ? math.max(1, stateOrNull!.pagesLoaded)
+            : _askedPages,
+      );
+    }
+    _run = run;
+    _queried = false;
     ref.onDispose(() {
       _epoch++;
       _searchTimer?.cancel();
@@ -163,6 +194,23 @@ class BrowseController extends Notifier<BrowseListState>
   }) async {
     final BrowseSource? src = _source;
     if (src == null) return;
+    // The same request again after a new session of this server: the list
+    // as it was, not the route's starting point. Another request wins.
+    bool carried = false;
+    if (!state.started) {
+      final BrowseSnapshot? carry = _carry;
+      _carry = null;
+      if (carry != null &&
+          restored == null &&
+          (savedFilterId == null || savedFilterId == _asked.$1) &&
+          (preset == null || preset == _asked.$2)) {
+        restored = carry;
+        savedFilterId = null;
+        preset = null;
+        carried = true;
+      }
+    }
+    if (!carried) _asked = (savedFilterId, preset);
     if (state.started) {
       final bool newSaved =
           savedFilterId != null && savedFilterId != state.query.savedFilterId;
@@ -228,7 +276,8 @@ class BrowseController extends Notifier<BrowseListState>
     // new preset list ("See all" from a shelf) keeps its explicit seed, so
     // the list continues the shelf's order; re-entry still reshuffles.
     final bool keepPresetSeed =
-        restored == null && presetQuery != null && savedFilterId == null;
+        carried ||
+        (restored == null && presetQuery != null && savedFilterId == null);
     if (!keepPresetSeed) {
       query = query.copyWith(sort: query.sort.freshForEntry());
     }
@@ -273,6 +322,8 @@ class BrowseController extends Notifier<BrowseListState>
     final BrowseSource? src = _source;
     if (src == null) return;
     final int epoch = ++_epoch;
+    _queried = true;
+    _askedPages = pages;
     _fetching.clear();
     _failedPages.clear();
     _viewPage = 1;
@@ -380,12 +431,16 @@ class BrowseController extends Notifier<BrowseListState>
     );
   }
 
-  /// This scene list as the player queue's list ("Play all", D27.1): same
-  /// filter, sort (random keeps its seed) and text search. Null for other
-  /// kinds and before the first page arrived.
-  PlayListSource? playListSource() {
+  /// The query of the cards on screen: the old one while a new order or a
+  /// pull to refresh is still on its way, else [BrowseListState.query].
+  BrowseQuery get shownQuery => _shownQuery ?? state.query;
+
+  /// This scene list as the player queue's list ("Play all", D27.1): the
+  /// filter, sort (random keeps its seed) and text search of the cards on
+  /// screen. Null for other kinds and before the first page arrived.
+  BrowsePlayListSource? playListSource() {
     final BrowseSource? src = _source;
-    final PagedQuery? paged = _paged;
+    final PagedQuery? paged = _shownPaged ?? _paged;
     final int? count = state.count;
     if (kind != BrowseKind.scene ||
         src == null ||
@@ -397,7 +452,7 @@ class BrowseController extends Notifier<BrowseListState>
     return BrowsePlayListSource(
       source: src,
       paged: paged,
-      filter: _filterInput(state.query.filter),
+      filter: _filterInput(shownQuery.filter),
       total: count,
     );
   }
@@ -559,11 +614,21 @@ class BrowseController extends Notifier<BrowseListState>
 
   /// Pull to refresh: counts are re-read and the first page reloaded
   /// without blanking what is shown.
-  Future<void> refresh() async {
+  ///
+  /// With [newOrder] (the pull gesture) a random sort draws a new seed and
+  /// the new order is held like a sort pick; retries and edits keep it.
+  Future<void> refresh({bool newOrder = false}) async {
     _source?.invalidateCounts();
+    final bool reseed = newOrder && state.query.sort.isRandom;
     // During a held reload (D177) the cards are the old order while
     // state.query is already the new one: the refresh carries the hold.
-    await _reload(state.query, keepItems: true, holdForOrder: _orderHeld);
+    await _reload(
+      reseed
+          ? state.query.copyWith(sort: state.query.sort.freshForEntry())
+          : state.query,
+      keepItems: true,
+      holdForOrder: _orderHeld || reseed,
+    );
   }
 
   /// Retries whatever failed last.
@@ -604,12 +669,21 @@ class BrowseController extends Notifier<BrowseListState>
     return _sorted(SortSpec(s.key, direction));
   }
 
+  bool get _writesBrowseMemory =>
+      presetQuery == null || presetQuery!.followsSortMemory;
+
   SortMemoryController get _memory => ref.read(sortMemoryProvider.notifier);
 
   /// A sort the user picked: shown and remembered for this kind (D49).
   Future<void> _sorted(SortSpec sort) {
-    _holdMemory();
-    _memory.rememberBrowse(kind, sort);
+    // A preset list with a sort of its own (a held Home chip) keeps its sort
+    // on the page: it never writes the kind's Browse memory. An entity
+    // page's "See all" follows the kind's sort, so its pick is the kind's
+    // choice too (D49.2).
+    if (_writesBrowseMemory) {
+      _holdMemory();
+      _memory.rememberBrowse(kind, sort);
+    }
     return _reload(state.query.copyWith(sort: sort), holdForOrder: true);
   }
 
@@ -638,8 +712,10 @@ class BrowseController extends Notifier<BrowseListState>
   /// "Reset to default" (D49): forgets this kind's sort and lists the sort
   /// it starts from without one (server default or preset list's own sort).
   Future<void> resetSort() async {
-    _holdMemory();
-    _memory.forgetBrowse(kind);
+    if (_writesBrowseMemory) {
+      _holdMemory();
+      _memory.forgetBrowse(kind);
+    }
     SortSpec sort = presetQuery?.sort ?? SortCatalog.defaults[kind.entity]!;
     final BrowseSource? src = _source;
     final int epoch = _epoch;
@@ -702,7 +778,11 @@ class BrowseController extends Notifier<BrowseListState>
   }
 
   Future<void> applySaved(SavedFilter saved) {
-    final BrowseQuery q = BrowseQuery.fromSaved(kind, saved);
+    final BrowseQuery fromSaved = BrowseQuery.fromSaved(kind, saved);
+    // A seed stored in the saved filter is never replayed (D154).
+    final BrowseQuery q = fromSaved.copyWith(
+      sort: fromSaved.sort.freshForEntry(),
+    );
     final ObjectFilter? base = state.query.baseFilter;
     return _reload(
       base == null

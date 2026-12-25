@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import '../../../core/result.dart';
+import '../../feed/engine/feed_models.dart' show FeedItemType;
 import '../../feed/engine/feed_engine.dart' show FeedPost;
 import '../../feed/index/feed_index_store.dart' show ShuffleCursor;
 import 'foryou_scope.dart';
@@ -55,6 +56,10 @@ class ForYouRun {
   bool scenesDone = false;
   bool galleriesDone = false;
 
+  /// A Home row's two-page window was asked once for this run; a failed
+  /// page is then asked again alone, never as another two-page window.
+  bool windowTried = false;
+
   /// The pool refill in flight, if any (N3): a page that timed out keeps
   /// reading, so a later refill waits for it and then asks for the page
   /// after the one it read; two reads of one kind never share a page
@@ -88,6 +93,12 @@ class ForYouRun {
 
   /// Candidates for a scoped list: reads server pages (never the index)
   /// until the pool holds [low] scenes or the server has no more.
+  ///
+  /// A Home row ([ForYouScope.kind]): the first fill asks for the window
+  /// (two pages read once); more fills happen only while the pool is still
+  /// EMPTY, at most [EngineForYouService.rowEmptyRefills] more (a high
+  /// gallery minimum can empty a page), so one ask never chains 8
+  /// sequential reads.
   Future<Result<List<FeedPost>>> scopedPool(
     Set<String> skip,
     int low,
@@ -95,7 +106,17 @@ class ForYouRun {
   ) async {
     if (scope.matchesNothing) return const Ok<List<FeedPost>>(<FeedPost>[]);
     pool.removeWhere((FeedPost p) => skip.contains(p.key));
-    for (int i = 0; i < 8 && !scenesDone && pool.length < low; i++) {
+    final bool row = scope.kind != null;
+    bool kindDone() =>
+        scope.kind == FeedItemType.gallery ? galleriesDone : scenesDone;
+    final int limit = row ? 1 + EngineForYouService.rowEmptyRefills : 8;
+    for (
+      int i = 0;
+      i < limit &&
+          !kindDone() &&
+          ((i == 0 || !row) ? pool.length < low : pool.isEmpty);
+      i++
+    ) {
       final Failure? f = await fill();
       if (f != null && pool.isEmpty) return Err<List<FeedPost>>(f);
       if (f != null) break;

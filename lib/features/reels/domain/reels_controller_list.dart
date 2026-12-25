@@ -31,6 +31,7 @@ extension _ReelsList on ReelsController {
       loop: prefs.loop,
       autoAdvance: prefs.autoAdvance,
       fillScreen: prefs.fillScreen,
+      hideControls: prefs.hideControls,
       filter: filter,
       pendingFilterName: pending,
       picks: prefs.picks,

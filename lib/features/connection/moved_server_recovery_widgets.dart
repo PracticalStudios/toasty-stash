@@ -87,7 +87,7 @@ class MovedServerOfferLine extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: StashTokens.space2,
                 ),
-                foregroundColor: p.action,
+                foregroundColor: p.accentText,
               ),
               onPressed: () {
                 // The tap only opens the window, which names the address

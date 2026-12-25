@@ -4,6 +4,7 @@ import 'dart:io' show InternetAddress, InternetAddressType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/session/address_in_use.dart' show addressInUseProvider;
 import '../../app/session/session_providers.dart';
 import '../../core/offline/connectivity.dart';
 import '../../core/result.dart';
@@ -258,6 +259,16 @@ class MovedServerRecovery extends Notifier<MovedServerRecoveryState> {
     if (!canScanOn(net)) return;
     final String? prefix = net.prefix;
     if (prefix == null) return;
+    // Rule B: a multi-address server sends the key only where the
+    // session would (never to a marked or ineligible address). A one-address
+    // server is as before.
+    if (server.persisted.more.isNotEmpty &&
+        !await ref
+            .read(addressInUseProvider.notifier)
+            .mayReceiveKey(server, server.baseUrl)) {
+      return;
+    }
+    if (!ref.mounted) return;
     final String? key =
         (await ref.read(credentialStoreProvider).readApiKey(server.id))
             .valueOrNull;
@@ -484,6 +495,14 @@ class MovedServerRecovery extends Notifier<MovedServerRecoveryState> {
     if (fp == null || fp.prefix != prefix || fp.sceneCount == null) {
       return null;
     }
+    // Rule B: the key goes to no address marked
+    // "not this server" for this server.
+    if (!await ref
+        .read(addressInUseProvider.notifier)
+        .mayReceiveKey(server, hit.address.canonical, userTyped: true)) {
+      return null;
+    }
+    if (!ref.mounted) return null;
     final String? key =
         (await ref.read(credentialStoreProvider).readApiKey(server.id))
             .valueOrNull;

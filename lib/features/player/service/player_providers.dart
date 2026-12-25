@@ -15,6 +15,7 @@ import '../../../core/logging.dart';
 import '../../../core/result.dart';
 import '../../../data/connection/tls_trust.dart';
 import '../../../data/media/video_start_cache.dart';
+import '../../image/state/screen_wake.dart';
 import '../domain/stream_fallback.dart';
 import '../relay/media_relay.dart';
 import 'default_player_service.dart';
@@ -58,9 +59,11 @@ final FutureProvider<MediaRelay?> mediaRelayProvider =
       if (session == null || session.isDisposed) return null;
       MediaRelay? relay;
       ref.onDispose(() => relay?.close());
-      final Result<String?> key = await ref
-          .read(credentialStoreProvider)
-          .readApiKey(session.server.id);
+      final Result<String?> key = session.keyWithheld
+          ? const Ok<String?>(null)
+          : await ref
+                .read(credentialStoreProvider)
+                .readApiKey(session.server.id);
       if (!ref.mounted) return null;
       final RedactingLogger log = ref.read(loggerProvider);
       final VideoStartCache? startCache = ref.read(videoStartCacheProvider);
@@ -130,8 +133,13 @@ final FutureProvider<PlayerService Function()?> playerServiceFactoryProvider =
         nativePlayerBudgetProvider.future,
       );
       final RedactingLogger log = ref.read(loggerProvider);
-      return () =>
-          DefaultPlayerService(backend: backend, router: relay, log: log);
+      final ScreenWakeHolds screen = ref.read(screenWakeHoldsProvider);
+      return () => DefaultPlayerService(
+        backend: backend,
+        router: relay,
+        log: log,
+        wake: screen.hold(),
+      );
     });
 
 /// Session-scoped player pool with the device-class live-player cap and
@@ -163,6 +171,22 @@ previewPlayerServiceFactoryProvider =
       );
       if (create == null) return null;
       return () => asPreviewPlayer(create());
+    });
+
+/// [previewPlayerServiceFactoryProvider] for previews that never have
+/// sound (cards, the wall): they leave other apps' audio playing.
+final FutureProvider<PlayerService Function()?>
+previewPlayerServiceFactoryProviderNoFocus =
+    FutureProvider<PlayerService Function()?>((Ref ref) async {
+      final PlayerService Function()? create = await ref.watch(
+        previewPlayerServiceFactoryProvider.future,
+      );
+      if (create == null) return null;
+      return () {
+        final PlayerService s = create();
+        if (s is DefaultPlayerService) s.silent = true;
+        return s;
+      };
     });
 
 /// Marks [s] as a preview player (pre-empted by an explicit play).

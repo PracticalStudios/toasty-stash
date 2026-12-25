@@ -37,6 +37,7 @@ import '../../../app/router/routes.dart';
 import '../../../app/session/image_providers.dart';
 import '../../../app/session/session_providers.dart' show connectivityProvider;
 import '../../../app/theme/tokens.dart';
+import '../../../core/data_stamp.dart';
 import '../../../core/offline/connectivity.dart';
 import '../../../core/result.dart';
 import '../../../data/repos/entities/entity_repositories.dart';
@@ -47,12 +48,15 @@ import '../mini/mini_player_window.dart';
 import '../mini/player_dock_motion.dart';
 import '../../browse/browse_routes.dart';
 import '../../browse/model/browse_kind.dart';
+import '../../browse/ui/scene_card_actions.dart';
 import '../../edit/ui/edit_entry.dart';
 import '../../edit/data/edit_source.dart' show editSourceProvider;
 import '../../edit/ui/tag_picker.dart' show editItemTags;
 import '../../entities/state/entity_channel.dart' show EntityChannelChip;
 import '../../feed/state/feed_likes.dart';
+import '../../playlists/state/playlist_playback.dart';
 import '../../playlists/ui/save_button.dart';
+import '../../scene/data/scene_detail_source.dart';
 import '../../scene/state/scene_detail_controller.dart';
 import '../../scene/ui/scene_format.dart';
 import '../../../app/shell/window_class.dart';
@@ -60,6 +64,7 @@ import '../../settings/catalog/setting_definitions.dart' show SettingsSectionId;
 import '../../settings/prefs/app_preferences.dart';
 import '../../settings/settings_routes.dart';
 import '../domain/ab_loop.dart';
+import '../domain/play_queue.dart' show ConsecutiveErrorPolicy;
 import '../domain/play_accounting.dart';
 import '../domain/stream_fallback.dart' show quietRetryDelay, quietRetryLimit;
 import '../domain/stream_models.dart';
@@ -125,7 +130,17 @@ class PlayerScreen extends ConsumerStatefulWidget {
     this.startSeconds,
     this.askResume = false,
     this.fullscreen = false,
+    this.restored,
+    this.listRequest,
   });
+
+  /// Whether this page was restored after Android killed the app: it then
+  /// comes back paused at the saved resume point. Read once, when the screen
+  /// is made.
+  final bool Function()? restored;
+
+  /// The video list this page was opened to play ("Play all", D260).
+  final PlaylistPlayRequest? listRequest;
 
   /// Opens in fullscreen, and Back closes it (a Feed tap, D66.10).
   final bool fullscreen;
@@ -153,6 +168,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// Scene now in the player (changes with Up next).
   late String _sceneId;
   bool _firstScene = true;
+
+  /// The restored scene that has not played yet: it opens paused.
+  String? _restoredScene;
+
+  /// Missing files passed over in a row in a video list (D260).
+  final ConsecutiveErrorPolicy _missing = ConsecutiveErrorPolicy();
   String? _captionsAutoFor; // Captions turned on once per scene (D50).
 
   /// The scene about to open may show the resume prompt (O-F35): the
@@ -256,6 +277,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.initState();
     _sceneId = widget.sceneId;
     _askResumeNow = widget.askResume;
+    if (widget.restored?.call() ?? false) _restoredScene = widget.sceneId;
     // B16 (D124): every newly opened video starts on the video alone, no
     // dim, buttons or bars; a tap shows the controls.
     _controlsVisible = false;
@@ -301,6 +323,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         state == AppLifecycleState.hidden) {
       unawaited(_service?.pause());
       _lv.levels?.restore();
+    } else if (state == AppLifecycleState.resumed && _lv.fullscreen) {
+      // Still full screen: the swiped brightness comes back.
+      _lv.levels?.enterFullscreen();
     }
   }
 

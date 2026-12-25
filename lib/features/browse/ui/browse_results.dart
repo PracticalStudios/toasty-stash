@@ -377,7 +377,7 @@ class BrowseResultsState extends ConsumerState<BrowseResults>
                 edgeOffset: widget.topInset,
                 onRefresh: () {
                   StashHaptics.light();
-                  return _ctl.refresh();
+                  return _ctl.refresh(newOrder: true);
                 },
                 child: scroll,
               )

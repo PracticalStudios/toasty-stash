@@ -222,6 +222,9 @@ class ConnectionTester {
   ConnectionResult _classify(
       ServerAddress address, RawGraphQLResponse r, bool sentCredentials,
       {bool proxySent = false, bool proxySignInSent = false}) {
+    // Stash's own network rules (0.32), before the proxy and sign-in reads.
+    final StashBlock? block = stashBlockOf(r.statusCode, r.body);
+    if (block != null) return ConnectionError(StashBlockedFailure(block));
     // A reverse proxy's refusal names the proxy, never Stash's sign-in.
     final ProxyFailure? refusal = proxyRefusalOf(
       status: r.statusCode,

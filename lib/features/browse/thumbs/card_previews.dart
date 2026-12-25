@@ -184,6 +184,12 @@ class CardPreviews {
     unawaited(s.pause());
   }
 
+  /// The app is back: the card playing goes on (one that opened while the
+  /// app was away was held).
+  void resume() {
+    if (!_disposed && !_paused) unawaited(_svc?.play());
+  }
+
   /// Stops and releases the player (card left, list hidden, Off).
   Future<void> release() async {
     _serial++;

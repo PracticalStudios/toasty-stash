@@ -45,6 +45,7 @@ class SearchTopResult extends StatelessWidget {
     required this.top,
     required this.onOpen,
     required this.onPlayAll,
+    this.waiting = false,
     this.gutter = StashTokens.gutterCompact,
   });
 
@@ -54,6 +55,9 @@ class SearchTopResult extends StatelessWidget {
 
   /// Null while her scenes are loading or when she has none.
   final VoidCallback? onPlayAll;
+
+  /// Play all is reading its list: the working sign on it.
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +119,7 @@ class SearchTopResult extends StatelessWidget {
                       semanticLabel: l.searchPlayAllSemantic(item.title),
                       icon: Icons.play_arrow_rounded,
                       primary: true,
+                      loading: waiting,
                       onTap: onPlayAll,
                     ),
                     _PillButton(
@@ -144,12 +149,14 @@ class _PillButton extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.primary = false,
+    this.loading = false,
   });
 
   final String label;
   final String semanticLabel;
   final IconData? icon;
   final bool primary;
+  final bool loading;
   final VoidCallback? onTap;
 
   @override
@@ -173,7 +180,10 @@ class _PillButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (icon != null) ...<Widget>[
-            Icon(icon, size: StashTokens.iconSm, color: fg),
+            if (loading)
+              StashSpinner(size: StashTokens.iconSm, color: fg)
+            else
+              Icon(icon, size: StashTokens.iconSm, color: fg),
             const SizedBox(width: StashTokens.space1),
           ],
           Flexible(

@@ -77,6 +77,15 @@ class FeedPreviewSlot {
   double _reported = 0;
 }
 
+/// Where the playing card was when the app was left, kept in memory only.
+class _Place {
+  _Place(this.key, this.at, {required this.paused, required this.muted});
+  final String key;
+  final Duration at;
+  bool paused;
+  final bool muted;
+}
+
 class FeedPreviews extends ChangeNotifier {
   FeedPreviews({
     required PlayerService Function() create,
@@ -169,6 +178,7 @@ class FeedPreviews extends ChangeNotifier {
   Timer? _retry;
   final Map<String, int> _retries = <String, int>{};
   bool _suspended = false;
+  _Place? _place;
   bool _disposed = false;
   int _epoch = 0;
 
@@ -217,6 +227,7 @@ class FeedPreviews extends ChangeNotifier {
       return;
     }
     if (key == _current && _slots.containsKey(key)) return;
+    if (key != _place?.key) _place = null; // Another card: nothing to go on.
     if (key != _current) {
       _retry?.cancel();
       _retry = null;
@@ -282,7 +293,9 @@ class FeedPreviews extends ChangeNotifier {
     void listener() => _onSnapshot(slot);
     slot._listener = listener;
     slot.service.state.addListener(listener);
-    slot._opening = _open(slot);
+    final _Place? place = _place?.key == key ? _place : null;
+    if (place != null) slot.userPaused = place.paused;
+    slot._opening = _open(slot, at: place?.at ?? Duration.zero);
   }
 
   /// The card that plays reads a window ahead, every other one is held to
@@ -430,6 +443,7 @@ class FeedPreviews extends ChangeNotifier {
     } else if (s.status == PlayerStatus.ready && s.playing) {
       _retries.remove(slot.key);
     }
+    if (s.isReady && _place?.key == slot.key) _place = null;
     final int d = s.duration.inMilliseconds;
     if (d <= 0) return;
     final double pct = s.position.inMilliseconds / d;
@@ -545,15 +559,17 @@ class FeedPreviews extends ChangeNotifier {
 
   // ------------------------------------------------------------ input
 
-  /// Headphones unplugged (E7, R22): an unmuted playing card pauses as
-  /// if the user paused it (it stays paused until played again); muted
+  /// Headphones unplugged (E7, R22): an unmuted playing or still loading
+  /// card pauses as if the user paused it (it stays paused until played again); muted
   /// previews make no sound and keep playing.
   Future<void> pauseAudible() async {
     if (_disposed) return;
     final FeedPreviewSlot? slot = _slots[_current];
-    if (slot == null || slot.muted || !slot.service.state.value.playing) {
+    if (_suspended) {
+      if (!(_place?.muted ?? true)) _place!.paused = true;
       return;
     }
+    if (slot == null || slot.muted || slot.userPaused) return;
     slot.userPaused = true;
     notifyListeners();
     await slot.service.pause();
@@ -616,8 +632,11 @@ class FeedPreviews extends ChangeNotifier {
   /// next card is kept, and only while the device has a native player to
   /// spare next to the handed one; the rest is released as before (a
   /// foreground player can still pre-empt it, [NativePlayerBudget]).
-  void suspend() {
+  ///
+  /// [keepPlace]: the app was left, so [resume] goes on where the card was.
+  void suspend({bool keepPlace = false}) {
     if (_suspended || _disposed) return;
+    _place = keepPlace && _handed.isEmpty ? _placeNow() : null;
     _suspended = true;
     _later?.cancel();
     final Set<String> keep = _handed.isEmpty || players < 2
@@ -642,6 +661,31 @@ class FeedPreviews extends ChangeNotifier {
     notifyListeners();
   }
 
+  _Place? _placeNow() {
+    final String? key = _current;
+    final FeedPreviewSlot? slot = _slots[key];
+    if (key == null || slot == null) return _place;
+    final PlayerSnapshot s = slot.service.state.value;
+    return _Place(
+      key,
+      s.isReady
+          ? s.position
+          : (_place?.key == key ? _place!.at : Duration.zero),
+      paused: slot.userPaused,
+      muted: slot.muted,
+    );
+  }
+
+  /// The kept card would be heard if it went on.
+  bool get placeWouldSound =>
+      _place != null && !_place!.paused && !_place!.muted;
+
+  /// Other audio while away: the card comes back paused.
+  void holdPlace() => _place?.paused = true;
+
+  /// The Feed was left for another tab: nothing is kept.
+  void dropPlace() => _place = null;
+
   /// Every kept slot released (suspended, nothing handed any more).
   void _releaseSlots() {
     prefetch?.call()?.retain(prefetchOwner, const <String>{});
@@ -657,10 +701,13 @@ class FeedPreviews extends ChangeNotifier {
     final String? key = _current;
     _current = null;
     setCurrent(key);
+    // The card left the list meanwhile.
+    if (!_slots.containsKey(_place?.key)) _place = null;
   }
 
   /// Every preview released (controls changed, list replaced).
   void releaseAll() {
+    _place = null;
     _later?.cancel();
     prefetch?.call()?.retain(prefetchOwner, const <String>{});
     for (final String k in _slots.keys.toList()) {

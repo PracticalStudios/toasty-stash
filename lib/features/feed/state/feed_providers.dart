@@ -3,6 +3,8 @@
 /// players. Tests override these.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,6 +19,7 @@ import '../engine/feed_engine.dart';
 import '../index/feed_index_database.dart';
 import '../index/feed_index_store.dart';
 import '../index/feed_user_store.dart';
+import 'feed_files_hold.dart';
 import 'feed_pipeline.dart';
 
 /// The active server's index, opened from its own file on a background
@@ -25,6 +28,8 @@ final FutureProvider<FeedIndexStore?> feedIndexStoreProvider =
     FutureProvider<FeedIndexStore?>((Ref ref) async {
       final StashServer? server = ref.watch(activeServerProvider);
       if (server == null) return null;
+      // A merge of two saved servers replaces the files: closed meanwhile.
+      if (ref.watch(feedFilesHeldProvider)) return null;
       final RedactingLogger log = ref.read(loggerProvider);
       // The user's own data first: opening it copies the state out of an
       // old index file before the index is opened (data safety).
@@ -33,7 +38,7 @@ final FutureProvider<FeedIndexStore?> feedIndexStoreProvider =
         await user.close();
         return null;
       }
-      ref.onDispose(user.close);
+      ref.onDispose(() => unawaited(closeFeedUserOnce(user)));
       final FeedIndexDatabase db = await openFeedIndexDatabase(
         server.id,
         log: log,
@@ -54,7 +59,7 @@ final FutureProvider<FeedIndexStore?> feedIndexStoreProvider =
           user: user,
         ),
       );
-      ref.onDispose(store.close);
+      ref.onDispose(() => unawaited(closeFeedStoreOnce(store)));
       return store;
     });
 

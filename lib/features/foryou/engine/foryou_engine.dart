@@ -28,9 +28,14 @@ import '../../feed/engine/feed_engine.dart';
 /// player's "Up next" list (D45.5): scenes only, nudged towards the
 /// playing scene ([ForYouRelated]). [pager] is the Feed's full-screen
 /// next-video pager (D194): scenes only, its own seed per pager session,
-/// never the Feed's list.
+/// never the Feed's list. [homeRow] is a Home row chip sorted by For you
+/// (owner 2026-12-01): one kind (scenes or galleries) of the row's own
+/// filter, ranked with Home's saved settings and nudges, but no screen of
+/// its own: it records no top picks, pushes no other screen's picks down
+/// and is never a plain pick.
 enum ForYouConsumer {
   home,
+  homeRow,
   reels,
   feed,
   player,
@@ -234,7 +239,9 @@ Map<String, double> forYouAdjustments({
               math.min(h.oCount, 5) /
               5;
         }
-        if (consumer == ForYouConsumer.home && h.inProgress(nowMs)) {
+        if ((consumer == ForYouConsumer.home ||
+                consumer == ForYouConsumer.homeRow) &&
+            h.inProgress(nowMs)) {
           v += ForYouTuning.resumeBoost;
         }
       }
@@ -265,6 +272,9 @@ int forYouInteractions(
 FeedSettings forYouSettings(ForYouConsumer consumer, FeedSettings feed) =>
     switch (consumer) {
       ForYouConsumer.feed => feed,
+      // The list is one kind, so the service has already forced the mode
+      // and mix ([forYouHomeRowSettings]); the rest are Home's saved ones.
+      ForYouConsumer.homeRow => feed,
       ForYouConsumer.home => feed.copyWith(
         filterMode: _homeMode(feed.homeForYou),
         sceneMix: feed.homeForYou.mix,
@@ -278,6 +288,18 @@ FeedSettings forYouSettings(ForYouConsumer consumer, FeedSettings feed) =>
         galleryMix: FeedSettings.defaults.galleryMix,
       ),
     };
+
+/// The settings a Home row sorted by For you ranks with: [feed] with the
+/// mode and the scene / gallery mix forced to the row's one [kind] (the
+/// list holds nothing else, so the mix must not starve it).
+FeedSettings forYouHomeRowSettings(FeedSettings feed, FeedItemType kind) =>
+    feed.copyWith(
+      filterMode: kind == FeedItemType.scene
+          ? FeedFilterMode.scenes
+          : FeedFilterMode.galleries,
+      sceneMix: kind == FeedItemType.scene ? 100 : 0,
+      galleryMix: kind == FeedItemType.scene ? 0 : 100,
+    );
 
 FeedFilterMode _homeMode(HomeForYouContent c) => c.videos && c.galleries
     ? FeedFilterMode.all

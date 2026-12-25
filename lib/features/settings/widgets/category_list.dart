@@ -46,6 +46,7 @@ List<SettingsSearchHit> searchSettings(
       a.toLowerCase().contains(q) || (b?.toLowerCase().contains(q) ?? false);
   final List<SettingsSearchHit> hits = <SettingsSearchHit>[];
   for (final SectionDef s in settingsSections) {
+    if (!sectionShown(s.id)) continue;
     final String name = SettingsStrings.sectionLabel(l, s.id.name);
     final String desc = SettingsStrings.sectionDesc(l, s.id.name);
     if (hit(name, desc)) hits.add(SettingsSearchHit(s.id, null, name, desc));
@@ -268,7 +269,7 @@ class _SettingsCategoryListState extends ConsumerState<SettingsCategoryList> {
         );
       }
       for (final SectionDef s in settingsSections.where(
-        (SectionDef d) => d.group == group,
+        (SectionDef d) => d.group == group && sectionShown(d.id),
       )) {
         final bool dirty = draft.dirtyIn(s.id).isNotEmpty;
         final String? subtitle = switch (s.kind) {

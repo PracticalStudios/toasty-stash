@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/tokens.dart';
+import '../../../app/theme/theme_math.dart';
 import '../../../data/models/admin/server_activity.dart';
 import '../../../data/models/admin/server_tasks.dart';
 import '../../../l10n/app_localizations.dart';
@@ -445,6 +446,9 @@ class JobStatusPill extends StatelessWidget {
       ServerJobStatus.failed => p.dangerInk,
       ServerJobStatus.cancelled || ServerJobStatus.unknown => p.textMuted,
     };
+    // APPU-4: the border keeps the state color; the word takes the primary
+    // text tone only where that color is under 4.5:1 on the card.
+    final Color words = contrast(ink, p.card) >= 4.5 ? ink : p.textPrimary;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(StashTokens.radiusSm),
@@ -457,7 +461,7 @@ class JobStatusPill extends StatelessWidget {
         ),
         child: Text(
           jobStatusLabel(l, status),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: ink),
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: words),
         ),
       ),
     );

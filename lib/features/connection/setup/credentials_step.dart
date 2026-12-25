@@ -219,7 +219,7 @@ class _Link extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: StashTokens.space2),
-        foregroundColor: StashPalette.of(context).action,
+        foregroundColor: StashPalette.of(context).accentText,
       ),
       onPressed: onPressed,
       child: Text(label),

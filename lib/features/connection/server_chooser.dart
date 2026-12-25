@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router/routes.dart';
 import '../../app/shell/window_class.dart';
+import '../../app/session/address_in_use.dart' show addressInUseProvider;
 import '../../app/session/session_providers.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/tokens.dart';
 import '../../core/result.dart';
+import '../../data/connection/server_address.dart' show ServerAddress;
 import '../../data/connection/stash_server.dart';
 import '../../l10n/app_localizations.dart';
 import '../browse/ui/browse_sheet.dart';
@@ -83,6 +85,7 @@ class ServerRow extends StatelessWidget {
     required this.onTap,
     this.trailing,
     this.showCertificateNotice = false,
+    this.addressInUse,
   });
 
   final StashServer server;
@@ -93,6 +96,21 @@ class ServerRow extends StatelessWidget {
   /// Adds the single quiet "trusted self-signed certificate" line. Only
   /// Settings > Servers shows it (D59.13); the shell chooser does not.
   final bool showCertificateNotice;
+
+  /// The address the app reaches a multi-address server at now (second
+  /// line); null shows the server's own address.
+  final String? addressInUse;
+
+  /// The address shown on the second line: the one in use when it is one of
+  /// the server's own, else its primary.
+  String _shownAddress() {
+    final String? url = addressInUse;
+    if (url != null &&
+        server.allAddresses.any((ServerAddressEntry e) => e.baseUrl == url)) {
+      return ServerAddress.tryParse(url)?.display ?? server.address.display;
+    }
+    return server.address.display;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +135,7 @@ class ServerRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            server.address.display,
+            _shownAddress(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: text.bodySmall?.copyWith(
@@ -128,7 +146,7 @@ class ServerRow extends StatelessWidget {
             Text(
               l.serversActive,
               style: text.labelSmall?.copyWith(
-                color: StashPalette.of(context).action,
+                color: StashPalette.of(context).accentText,
               ),
             ),
           if (showCertificateNotice && server.hasTrustedSelfSignedCert)
@@ -285,6 +303,7 @@ class _ChooserSheetBody extends ConsumerWidget {
           ServerRow(
             server: s,
             active: s.id == active?.id,
+            addressInUse: ref.watch(addressInUseProvider)[s.id],
             onTap: () {
               Navigator.of(context).pop();
               chooseServer(ref, router, s);

@@ -416,7 +416,7 @@ class _Crumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final StashPalette p = StashPalette.of(context);
     final TextStyle? style = Theme.of(context).textTheme.labelLarge?.copyWith(
-      color: current ? p.textPrimary : p.action,
+      color: current ? p.textPrimary : p.accentText,
       fontWeight: current ? FontWeight.w700 : FontWeight.w600,
     );
     return ConstrainedBox(

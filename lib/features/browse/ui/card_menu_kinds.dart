@@ -31,6 +31,7 @@ import '../../foryou/ui/foryou_card_feedback.dart'
     show ForYouFold, ForYouFolds, forYouFoldsProvider, forYouNeverFoldKey;
 import '../../home/ui/item_open.dart' show ItemStack, itemDetailLocation;
 import '../../image/data/image_source.dart';
+import '../../scene/data/scene_detail_source.dart' show settleAddedO;
 import '../model/browse_item.dart';
 import '../model/browse_kind.dart';
 import '../state/card_favorites.dart';
@@ -370,7 +371,15 @@ Future<void> _imageO(
   final AppLocalizations l = AppLocalizations.of(context);
   final ImageSource? source = ref.read(imageSourceProvider);
   if (source == null) return;
-  final Result<int> r = await source.changeO(id, OCountChange.increment);
+  Future<int?> count() async =>
+      (await source.detail(id)).valueOrNull?.card.oCounter;
+  // The count before the +1, asked for alongside it (nothing waits).
+  final Future<int?> before = count();
+  final Result<int> r = await settleAddedO(
+    await source.changeO(id, OCountChange.increment),
+    before: before,
+    read: count,
+  );
   if (!context.mounted) return;
   switch (r) {
     case Ok<int>(:final int value):

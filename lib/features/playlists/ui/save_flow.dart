@@ -63,7 +63,7 @@ Future<void> saveVideoTap(
     );
     if (known.isNotEmpty) {
       _saving.remove(sceneId);
-      await showSaveToSheet(context, sceneId);
+      await showSaveToSheet(context, sceneId, cardGroups: cardGroups);
       return;
     }
     final PlaylistActions actions = c.read(playlistActionsProvider);
@@ -74,14 +74,18 @@ Future<void> saveVideoTap(
       case Ok<SaveResult>(:final SaveResult value) when value.already:
         // The server already had it: nothing was written; offer the sheet.
         _saving.remove(sceneId);
-        await showSaveToSheet(toast, sceneId);
+        await showSaveToSheet(toast, sceneId, cardGroups: cardGroups);
       case Ok<SaveResult>(:final SaveResult value):
         showStashToast(
           toast,
           message: l.playlistToastSaved(_nameOf(l, value.list)),
           actionLabel: l.playlistToastChange,
           onAction: () {
-            if (toast.mounted) unawaited(showSaveToSheet(toast, sceneId));
+            if (toast.mounted) {
+              unawaited(
+                showSaveToSheet(toast, sceneId, cardGroups: cardGroups),
+              );
+            }
           },
         );
       case Err<SaveResult>(:final Failure failure):
@@ -101,20 +105,27 @@ String _nameOf(AppLocalizations l, PlaylistInfo p) =>
 /// Public form of [_nameOf] for the other playlist screens.
 String playlistDisplayName(AppLocalizations l, PlaylistInfo p) => _nameOf(l, p);
 
-/// Opens the "Save to…" sheet of [sceneId].
-Future<void> showSaveToSheet(BuildContext context, String sceneId) {
+/// Opens the "Save to…" sheet of [sceneId]. [cardGroups] (the group ids
+/// of the card it was opened from) stand in when the server can't be asked.
+Future<void> showSaveToSheet(
+  BuildContext context,
+  String sceneId, {
+  Iterable<String> cardGroups = const <String>[],
+}) {
   final AppLocalizations l = AppLocalizations.of(context);
   return showBrowseSheet<void>(
     context,
     title: l.playlistSaveTo,
-    body: (BuildContext _) => _SaveToBody(sceneId: sceneId),
+    body: (BuildContext _) =>
+        _SaveToBody(sceneId: sceneId, cardGroups: cardGroups.join(',')),
   );
 }
 
 class _SaveToBody extends ConsumerStatefulWidget {
-  const _SaveToBody({required this.sceneId});
+  const _SaveToBody({required this.sceneId, required this.cardGroups});
 
   final String sceneId;
+  final String cardGroups;
 
   @override
   ConsumerState<_SaveToBody> createState() => _SaveToBodyState();
@@ -137,7 +148,17 @@ class _SaveToBodyState extends ConsumerState<_SaveToBody> {
     await a.freshLayout();
     final Result<Set<String>> r = await a.listsOf(widget.sceneId);
     if (!mounted) return;
-    setState(() => _in = r.valueOrNull ?? const <String>{});
+    // A failed read shows what the app already knows, not "in no list".
+    setState(
+      () => _in =
+          r.valueOrNull ??
+          ref.read(
+            sceneListsProvider((
+              sceneId: widget.sceneId,
+              cardGroups: widget.cardGroups,
+            )),
+          ),
+    );
   }
 
   Future<void> _toggle(PlaylistInfo p) async {

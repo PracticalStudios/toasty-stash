@@ -38,6 +38,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../../app/session/server_session.dart';
+import '../../../data/graphql/foreground_traffic.dart'
+    show isBackgroundTraffic, runAsBackgroundTraffic, runAsForegroundTraffic;
 import '../../../data/local/json_snapshot_store.dart';
 import 'gallery_cover_batch.dart';
 import 'gallery_cover_choice.dart';
@@ -111,6 +113,7 @@ class GalleryCoverPicker {
     JsonSnapshotStore? store,
     int Function()? nowMs,
     this.writeDelay = galleryCoverWriteDelay,
+    this.holdTraffic,
   }) : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch) {
     if (store != null) bind(store);
   }
@@ -125,6 +128,7 @@ class GalleryCoverPicker {
     final GalleryCoverPicker picker = _pickers[session] ??= GalleryCoverPicker(
       serverId: session.server.id,
       fetch: (List<GalleryCoverPick> p) => loadGalleryCoverBatch(session, p),
+      holdTraffic: session.foregroundTraffic.hold,
     );
     if (store != null) picker.bind(store);
     return picker;
@@ -137,6 +141,11 @@ class GalleryCoverPicker {
   final String serverId;
   final GalleryCoverFetch fetch;
   final Duration cap;
+
+  /// Counts one wait of the user's as foreground traffic until the returned
+  /// function is called (the session's [ForegroundTraffic.hold]). Used when
+  /// a card joins a pick that a background batch is already reading.
+  final void Function() Function()? holdTraffic;
 
   /// Quiet time before a changed answer map is written.
   final Duration writeDelay;
@@ -154,6 +163,16 @@ class GalleryCoverPicker {
   final Queue<GalleryCoverPick> _queue = Queue<GalleryCoverPick>();
   final Map<String, int> _since = <String, int>{};
   final Map<String, Completer<void>> _waiters = <String, Completer<void>>{};
+  /// Keys asked only from background traffic (the Home chip prefetch). A
+  /// batch is read as background traffic only when every pick in it is
+  /// one of these; any card that asks for the same pick makes it the
+  /// user's. The traffic class is chosen per batch, never inherited from
+  /// the zone of whoever happened to start the pump.
+  final Set<String> _background = <String>{};
+
+  /// Keys in a batch that was started as background traffic and has not
+  /// answered yet.
+  final Set<String> _flightBackground = <String>{};
   int _inFlight = 0;
   bool _pumpScheduled = false;
 
@@ -233,14 +252,25 @@ class GalleryCoverPicker {
   }) {
     final List<Future<void>> waits = <Future<void>>[];
     final List<GalleryCoverPick> fresh = <GalleryCoverPick>[];
+    final bool background = isBackgroundTraffic;
     for (final GalleryCoverPick p in picks) {
       final String key = p.key;
       if (_resolved.containsKey(key) || _kept.contains(key)) continue;
       final Completer<void>? w = _waiters[key];
       if (w != null) {
+        if (!background) {
+          _background.remove(key);
+          // The card waits on a read that is not counted as the user's:
+          // count the wait until the key settles.
+          if (_flightBackground.contains(key) && holdTraffic != null) {
+            final void Function() release = holdTraffic!();
+            unawaited(w.future.whenComplete(release));
+          }
+        }
         waits.add(w.future);
         continue;
       }
+      if (background) _background.add(key);
       final Completer<void> c = Completer<void>();
       _waiters[key] = c;
       _since[key] = _nowMs();
@@ -324,7 +354,19 @@ class GalleryCoverPicker {
         break;
       }
       _inFlight++;
-      unawaited(_run(batch));
+      final bool background = batch.every(
+        (GalleryCoverPick p) => _background.contains(p.key),
+      );
+      if (background) {
+        for (final GalleryCoverPick p in batch) {
+          _flightBackground.add(p.key);
+        }
+      }
+      unawaited(
+        background
+            ? runAsBackgroundTraffic(() => _run(batch))
+            : runAsForegroundTraffic(() => _run(batch)),
+      );
     }
   }
 
@@ -357,6 +399,8 @@ class GalleryCoverPicker {
   }
 
   void _settleKey(String key) {
+    _background.remove(key);
+    _flightBackground.remove(key);
     final Completer<void>? c = _waiters.remove(key);
     if (c != null && !c.isCompleted) c.complete();
   }

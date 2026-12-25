@@ -192,10 +192,22 @@ class ReelsController {
         :final skip,
         :final savePlayHistory,
         :final serverTrackActivity,
+        :final paused,
+        :final positionMs,
+        :final durationMs,
       ):
         _enterScreen(
           skip,
           _trackingAllowed(savePlayHistory, serverTrackActivity),
+        );
+        final sc = _sc!;
+        _setScreen(
+          sc.copyWith(
+            pausedPage: paused ? sc.settledPage : null,
+            restoredPage: paused || positionMs > 0 ? sc.settledPage : null,
+            positionMs: positionMs,
+            durationMs: durationMs,
+          ),
         );
       case ReelsTrackingSettingsChanged(
         :final savePlayHistory,
@@ -266,7 +278,16 @@ class ReelsController {
         _onTap(isPlaying);
       case ReelsAudioBecomingNoisy():
         final sc = _sc;
-        if (sc != null && _hasSettledPlayer && !sc.isPaused) {
+        final job = sc?.settleJob;
+        if (sc != null &&
+            job != null &&
+            job.stage == ReelsSettleStage.awaitingPrepare) {
+          _setScreen(
+            sc.copyWith(
+              settleJob: ReelsSettleJob(job.page, job.stage, held: true),
+            ),
+          );
+        } else if (sc != null && _hasSettledPlayer && !sc.isPaused) {
           _emit(ReelsPause(sc.settledPage));
           _setScreen(sc.copyWith(isPaused: true));
         }
@@ -369,6 +390,9 @@ class ReelsController {
         _persist();
       case ReelsToggleFillScreen():
         _s = _s.copyWith(fillScreen: !_s.fillScreen);
+        _persist();
+      case ReelsToggleHideControls():
+        _s = _s.copyWith(hideControls: !_s.hideControls);
         _persist();
       case ReelsOpenSavedList():
         _readSavedFilters();
@@ -661,7 +685,8 @@ class ReelsController {
   /// Settled page handler, second part (`ReelsPage.kt:317-339`).
   void _settleContinue(int page) {
     final sc = _sc!;
-    _emit(ReelsPlay(page));
+    final held = (sc.settleJob?.held ?? false) || sc.pausedPage == page;
+    _emit(ReelsPlay(page, paused: held));
     final distant = ReelsPoolPolicy.distantSlots(
       page,
       listSize: _s.sceneIds.length,
@@ -670,7 +695,9 @@ class ReelsController {
     _emit(ReelsFetchSettledScene(sc.epoch, page, _s.sceneIds[page]));
     _setScreen(
       sc.copyWith(
-        isPaused: false,
+        isPaused: held,
+        pausedPage: null,
+        restoredPage: null,
         settleJob: ReelsSettleJob(page, ReelsSettleStage.awaitingDetail),
         // D84.12 (Feed R76): a pass planned while this page was still two
         // away only start-cached it, so it lacks a native player. Re-run

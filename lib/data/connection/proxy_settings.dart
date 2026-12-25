@@ -277,6 +277,32 @@ class ProxyHeaders {
   String toString() => 'ProxyHeaders($origin: ${headers.keys.join(', ')})';
 }
 
+/// Stash 0.32's own two refusals, matched on the exact answer
+/// (`internal/api/authentication.go` and `request_ip.go`): the 403 is plain
+/// text or `{"error": ...}` by the Accept header, the 400 plain text. Any
+/// other 403 or 400 is null.
+StashBlock? stashBlockOf(int status, String body) {
+  const String publicAccess =
+      'Access denied: Stash cannot be accessed from public IPs when '
+      'authentication is not configured';
+  String text = body.trim();
+  if (status == 400) {
+    return text == 'Invalid IP address' ? StashBlock.untrustedProxy : null;
+  }
+  if (status != 403) return null;
+  if (text.startsWith('{')) {
+    try {
+      final Object? json = jsonDecode(text);
+      if (json is Map && json['error'] is String) {
+        text = json['error'] as String;
+      }
+    } on FormatException {
+      return null;
+    }
+  }
+  return text == publicAccess ? StashBlock.publicAccess : null;
+}
+
 /// Classifies a refusal that came from a reverse proxy rather than from
 /// Stash (D115), or null when it reads like Stash's own answer (or like
 /// nothing proxy-specific):

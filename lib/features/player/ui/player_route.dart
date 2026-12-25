@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/router/routes.dart';
 import '../../../app/theme/accent_controller.dart';
 import '../../../app/theme/tokens.dart';
+import '../../playlists/state/playlist_playback.dart';
 import '../mini/mini_player.dart';
 import 'player_launch.dart';
 import 'player_open_motion.dart';
@@ -74,7 +75,24 @@ class PlayerRouteBody extends ConsumerStatefulWidget {
   ConsumerState<PlayerRouteBody> createState() => _PlayerRouteBodyState();
 }
 
-class _PlayerRouteBodyState extends ConsumerState<PlayerRouteBody> {
+class _PlayerRouteBodyState extends ConsumerState<PlayerRouteBody>
+    with RestorationMixin {
+  /// This page has been on screen; read back after Android killed the app.
+  final RestorableBool _opened = RestorableBool(false);
+
+  /// The page is one the system restored, not one the user just opened.
+  bool _restored = false;
+
+  @override
+  String? get restorationId => 'player';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_opened, 'opened');
+    if (initialRestore) _restored = _opened.value;
+    _opened.value = true;
+  }
+
   late final MiniPlayerController _ctl = ref.read(miniPlayerProvider);
   late final MiniPlayerSlot _slot;
 
@@ -97,7 +115,22 @@ class _PlayerRouteBodyState extends ConsumerState<PlayerRouteBody> {
   @override
   void initState() {
     super.initState();
-    final MiniPlayerSlot? adopted = widget.startSeconds == null
+    // D260: a "Play all" tap's request belongs to the page it opened: held
+    // by this page (a failed load can be retried), gone with it. A later
+    // plain tap never finds it.
+    final PlaylistPlayRequests requests = ref.read(
+      playlistPlayRequestProvider.notifier,
+    );
+    final PlaylistPlayRequest? pending = requests.pendingList;
+    final PlaylistPlayRequest? list = pending?.sceneId == widget.sceneId
+        ? pending
+        : null;
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => requests.drop(pending),
+      );
+    }
+    final MiniPlayerSlot? adopted = widget.startSeconds == null && list == null
         ? _ctl.takeExpanding(widget.sceneId)
         : null;
     _slot =
@@ -113,7 +146,9 @@ class _PlayerRouteBodyState extends ConsumerState<PlayerRouteBody> {
               sceneId: widget.sceneId,
               startSeconds: widget.startSeconds,
               askResume: widget.askResume,
+              listRequest: list,
               fullscreen: widget.fullscreen,
+              restored: () => _restored,
             ),
           ),
         );
@@ -132,6 +167,7 @@ class _PlayerRouteBodyState extends ConsumerState<PlayerRouteBody> {
   @override
   void dispose() {
     _ctl.removeListener(_changed);
+    _opened.dispose();
     super.dispose();
   }
 

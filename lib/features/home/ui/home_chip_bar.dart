@@ -7,6 +7,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
@@ -18,10 +19,15 @@ import 'home_chip_enter.dart';
 /// One chip of the row.
 @immutable
 class HomeChipSpec {
-  const HomeChipSpec({required this.id, required this.label});
+  const HomeChipSpec({required this.id, required this.label, this.identity});
 
   final String id;
   final String label;
+
+  /// What the chip stands for, when that can change under the same [id] (a
+  /// Home row chip: the id is the row's place, this is its content). A hold
+  /// in progress is cancelled when it changes.
+  final String? identity;
 }
 
 /// A compact action chip after the section chips (an entity page's sort
@@ -35,6 +41,8 @@ class HomeChipAction {
     required this.semanticLabel,
     required this.onTap,
     this.label,
+    this.onTapAt,
+    this.loading = false,
   });
 
   final Key key;
@@ -42,6 +50,13 @@ class HomeChipAction {
   final String? label;
   final String semanticLabel;
   final VoidCallback? onTap;
+
+  /// A tap that also gets the chip's own context, so a window can hang
+  /// under it (Home's Sort chip); wins over [onTap] when set.
+  final ValueChanged<BuildContext>? onTapAt;
+
+  /// The working sign in place of the icon (Play all reading its list).
+  final bool loading;
 }
 
 class HomeChipBar extends StatefulWidget {
@@ -50,6 +65,7 @@ class HomeChipBar extends StatefulWidget {
     required this.chips,
     required this.selected,
     required this.onSelect,
+    this.onInView,
     required this.onSearch,
     required this.onCustomize,
     this.onLongPress,
@@ -61,8 +77,8 @@ class HomeChipBar extends StatefulWidget {
     this.dividerAfterFirst = true,
     this.chipKeyOf,
     this.semanticLabel,
-    this.onReshuffle,
-  }) : actions = const <HomeChipAction>[];
+    this.actions = const <HomeChipAction>[],
+  });
 
   /// The same bar on another page (an entity page's sections, D52.3): no
   /// search, no row editor, no divider after the first chip; chip keys
@@ -78,12 +94,12 @@ class HomeChipBar extends StatefulWidget {
     required String this.semanticLabel,
     this.rowsLoading = false,
     this.actions = const <HomeChipAction>[],
-  }) : onSearch = null,
+  }) : onInView = null,
+       onSearch = null,
        rowsArrived = true,
        onLongPress = null,
        onCustomize = null,
        onRetryRows = null,
-       onReshuffle = null,
        showSearch = false,
        showCustomize = false,
        dividerAfterFirst = false;
@@ -92,10 +108,15 @@ class HomeChipBar extends StatefulWidget {
   final String selected;
   final ValueChanged<String> onSelect;
 
+  /// The section chips in view, told when a scroll of the row ends.
+  final ValueChanged<Set<String>>? onInView;
+
   /// D141: the Home For you chip's algorithm menu, also a custom action
   /// for TalkBack (Android's screen reader).
-  /// Long press (or its TalkBack action) on the first chip. Gets the
-  /// chip's own context so a window can hang under that chip (D141).
+  /// Long press (or its TalkBack action) on a chip: on every section
+  /// chip (For you opens its window, D141; a row chip opens its list in
+  /// Browse, 500 ms hold with a fill). Gets the chip's own context so a
+  /// window can hang under that chip (D141).
   final void Function(String id, BuildContext chipContext)? onLongPress;
   final VoidCallback? onSearch;
 
@@ -115,10 +136,6 @@ class HomeChipBar extends StatefulWidget {
   /// The rows failed to load: a retry chip shows.
   final VoidCallback? onRetryRows;
 
-  /// The shown row sorts randomly: a Reshuffle chip is offered (D66.3);
-  /// null for any other sort and for "For you".
-  final VoidCallback? onReshuffle;
-
   /// Whether the search button leads the bar (Home).
   final bool showSearch;
 
@@ -134,7 +151,8 @@ class HomeChipBar extends StatefulWidget {
   /// What a screen reader calls the chip row; null: Home's label.
   final String? semanticLabel;
 
-  /// Compact action chips after the sections (D59.3); none on Home.
+  /// Compact action chips after the sections (D59.3): Home's Sort chip and,
+  /// while a row sorts randomly, its Reshuffle chip.
   final List<HomeChipAction> actions;
 
   /// Widest label of an action chip (a sort name), so the pinned actions
@@ -143,6 +161,7 @@ class HomeChipBar extends StatefulWidget {
 
   static const Key searchButtonKey = ValueKey<String>('home-search');
   static const Key customizeButtonKey = ValueKey<String>('home-customize');
+  static const Key sortButtonKey = ValueKey<String>('home-sort');
   static const Key reshuffleButtonKey = ValueKey<String>('home-reshuffle');
   static const Key chipRowKey = ValueKey<String>('home-chip-row');
 
@@ -219,6 +238,25 @@ class _HomeChipBarState extends State<HomeChipBar> {
     _reveal(widget.selected);
   }
 
+  void _reportInView() {
+    final ValueChanged<Set<String>>? tell = widget.onInView;
+    if (tell == null || !mounted) return;
+    final Set<String> inView = <String>{};
+    for (final HomeChipSpec c in widget.chips) {
+      final BuildContext? at = _keys[c.id]?.currentContext;
+      if (at == null) continue;
+      final RenderObject? box = at.findRenderObject();
+      final RenderObject? row = Scrollable.maybeOf(at)?.context
+          .findRenderObject();
+      if (box is! RenderBox || row is! RenderBox || !box.hasSize) continue;
+      final double middle = box
+          .localToGlobal(box.size.center(Offset.zero), ancestor: row)
+          .dx;
+      if (middle >= 0 && middle <= row.size.width) inView.add(c.id);
+    }
+    tell(inView);
+  }
+
   /// Brings the selected chip to the middle of the row.
   void _reveal(String id) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -264,14 +302,17 @@ class _HomeChipBarState extends State<HomeChipBar> {
       add(
         _Chip(
           key: _keyOf(c.id),
+          identity: c.identity,
           chipKey: (widget.chipKeyOf ?? HomeChipBar.chipKey)(c.id),
           label: c.label,
           selected: c.id == widget.selected,
-          onLongPress: widget.onLongPress != null && i == 0
+          onLongPress: widget.onLongPress != null
               ? (BuildContext chipContext) =>
                     widget.onLongPress!(c.id, chipContext)
               : null,
-          longPressLabel: l.homeForYouAlgorithmAction,
+          // The row chips fill while held; For you's hold shows no fill.
+          holdFill: widget.onLongPress != null && i > 0,
+          longPressLabel: i == 0 ? l.homeForYouAlgorithmAction : null,
           onTap: () {
             if (c.id != widget.selected) StashHaptics.selection();
             widget.onSelect(c.id);
@@ -282,7 +323,10 @@ class _HomeChipBarState extends State<HomeChipBar> {
       // The saved rows follow "For you" after a thin divider.
       if (widget.dividerAfterFirst &&
           i == 0 &&
-          (widget.chips.length > 1 || widget.rowsLoading)) {
+          (widget.chips.length > 1 ||
+              widget.rowsLoading ||
+              widget.onRetryRows != null ||
+              widget.showCustomize)) {
         add(
           Container(
             width: 1,
@@ -292,6 +336,16 @@ class _HomeChipBarState extends State<HomeChipBar> {
         );
       }
     }
+    // Customize always stands right after the divider (skeletons and Retry
+    // follow it), so it does not move between loading, loaded and failed.
+    final Widget customize = _Chip(
+      chipKey: HomeChipBar.customizeButtonKey,
+      icon: Icons.tune_rounded,
+      semanticLabel: l.homeCustomizeButton,
+      selected: false,
+      onTap: widget.onCustomize,
+    );
+    if (widget.showCustomize) add(customize);
     if (widget.rowsLoading) {
       for (int i = 0; i < 3; i++) {
         add(
@@ -315,60 +369,44 @@ class _HomeChipBarState extends State<HomeChipBar> {
         ),
       );
     }
-    if (widget.onReshuffle != null) {
-      add(
-        _Chip(
-          chipKey: HomeChipBar.reshuffleButtonKey,
-          icon: Icons.shuffle_rounded,
-          semanticLabel: l.browseReshuffle,
-          selected: false,
-          onTap: widget.onReshuffle,
-        ),
-      );
-    }
-    if (widget.showCustomize) {
-      add(
-        _Chip(
-          chipKey: HomeChipBar.customizeButtonKey,
-          icon: Icons.tune_rounded,
-          semanticLabel: l.homeCustomizeButton,
-          selected: false,
-          onTap: widget.onCustomize,
-        ),
-      );
-    }
     final Widget row = Semantics(
       container: true,
       label: widget.semanticLabel ?? l.homeChipsLabel,
       // A handful of chips: all built, so each can be scrolled
       // into view.
-      child: SingleChildScrollView(
-        key: HomeChipBar.chipRowKey,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: StashTokens.space2),
-        child: Row(
-          children: <Widget>[
-            for (int i = 0; i < chips.length; i++)
-              if (ids[i] != null)
-                // The gap travels with the joining chip, so the row
-                // makes room without a jump.
-                HomeChipEnter(
-                  key: ValueKey<String>('home-chip-enter-${ids[i]}'),
-                  gap: i > 0 ? StashTokens.space2 : 0,
-                  // A chip selected while it joined was revealed at width
-                  // 0: reveal it again at its full width.
-                  onJoined: () {
-                    if (mounted && widget.selected == ids[i]) {
-                      _reveal(ids[i]!);
-                    }
-                  },
-                  child: chips[i],
-                )
-              else ...<Widget>[
-                if (i > 0) const SizedBox(width: StashTokens.space2),
-                chips[i],
-              ],
-          ],
+      child: NotificationListener<ScrollEndNotification>(
+        onNotification: (ScrollEndNotification _) {
+          _reportInView();
+          return false;
+        },
+        child: SingleChildScrollView(
+          key: HomeChipBar.chipRowKey,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: StashTokens.space2),
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < chips.length; i++)
+                if (ids[i] != null)
+                  // The gap travels with the joining chip, so the row
+                  // makes room without a jump.
+                  HomeChipEnter(
+                    key: ValueKey<String>('home-chip-enter-${ids[i]}'),
+                    gap: i > 0 ? StashTokens.space2 : 0,
+                    // A chip selected while it joined was revealed at width
+                    // 0: reveal it again at its full width.
+                    onJoined: () {
+                      if (mounted && widget.selected == ids[i]) {
+                        _reveal(ids[i]!);
+                      }
+                    },
+                    child: chips[i],
+                  )
+                else ...<Widget>[
+                  if (i > 0) const SizedBox(width: StashTokens.space2),
+                  chips[i],
+                ],
+            ],
+          ),
         ),
       ),
     );
@@ -413,6 +451,8 @@ class _HomeChipBarState extends State<HomeChipBar> {
                     selected: false,
                     maxLabelWidth: HomeChipBar.maxActionLabelWidth,
                     onTap: a.onTap,
+                    onTapAt: a.onTapAt,
+                    loading: a.loading,
                   ),
                 ),
             ],
@@ -426,10 +466,11 @@ class _HomeChipBarState extends State<HomeChipBar> {
 
 /// A chip: raised fill; selected = light fill with dark text (YouTube,
 /// option A). Icon-only chips carry a [semanticLabel].
-class _Chip extends StatelessWidget {
+class _Chip extends StatefulWidget {
   const _Chip({
     super.key,
     required this.chipKey,
+    this.identity,
     required this.selected,
     required this.onTap,
     this.label,
@@ -438,9 +479,15 @@ class _Chip extends StatelessWidget {
     this.maxLabelWidth = HomeChipBar.maxLabelWidth,
     this.onLongPress,
     this.longPressLabel,
+    this.onTapAt,
+    this.holdFill = false,
+    this.loading = false,
   });
 
   final Key chipKey;
+
+  /// See [HomeChipSpec.identity].
+  final String? identity;
   final double maxLabelWidth;
   final String? label;
   final IconData? icon;
@@ -450,33 +497,135 @@ class _Chip extends StatelessWidget {
   final ValueChanged<BuildContext>? onLongPress;
   final String? longPressLabel;
 
+  /// A tap that gets this chip's context (a window anchors under it).
+  final ValueChanged<BuildContext>? onTapAt;
+
+  /// The chip fills left to right with its pressed shade while held
+  /// (the 500 ms hold of a row chip).
+  final bool holdFill;
+
+  /// A spinner where the icon is.
+  final bool loading;
+
+  /// A finger that drifts further than this (dp) cancels the hold.
+  static const double holdSlop = 18;
+
+  @override
+  State<_Chip> createState() => _ChipState();
+}
+
+class _ChipState extends State<_Chip> with SingleTickerProviderStateMixin {
+  late final AnimationController _fill = AnimationController(
+    vsync: this,
+    duration: kLongPressTimeout,
+  );
+  Offset? _down;
+  int? _pointer;
+
+  /// The pointer whose hold was cancelled by a size change; its long press
+  /// does nothing and the mark goes at its pointer up.
+  int? _abortedPointer;
+  Size? _holdSize;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final Size size = MediaQuery.sizeOf(context);
+    final Size? was = _holdSize;
+    _holdSize = size;
+    // Rotating the phone or resizing the window cancels a hold in progress.
+    if (was != null && was != size && _pointer != null) {
+      _abortedPointer = _pointer;
+      _end();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_Chip old) {
+    super.didUpdateWidget(old);
+    // A reload put another row under this chip's place: the hold was on the
+    // old row, so it ends and its long press does nothing.
+    if (old.identity != widget.identity && _pointer != null) {
+      _abortedPointer = _pointer;
+      _end();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fill.dispose();
+    super.dispose();
+  }
+
+  void _start(PointerDownEvent e) {
+    if (!widget.holdFill || widget.onLongPress == null) return;
+    // A second finger down during a hold neither restarts nor ends it.
+    if (_pointer != null) return;
+    _pointer = e.pointer;
+    // Whether the fill runs or only the tint shows is decided in build, from
+    // the reduced-motion setting as it is now (it can change mid-hold).
+    setState(() => _down = e.position);
+    _fill.forward(from: 0);
+  }
+
+  void _move(PointerMoveEvent e) {
+    final Offset? d = _down;
+    if (e.pointer == _pointer &&
+        d != null &&
+        (e.position - d).distance > _Chip.holdSlop) {
+      _end(e);
+    }
+  }
+
+  void _end([PointerEvent? e]) {
+    if (_pointer == null || (e != null && e.pointer != _pointer)) return;
+    _pointer = null;
+    if (!mounted) return;
+    _fill.value = 0;
+    setState(() => _down = null);
+  }
+
+  void _up(PointerEvent e) {
+    if (e.pointer == _abortedPointer) _abortedPointer = null;
+    _end(e);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final _Chip w = widget;
+    final bool selected = w.selected;
     final AppLocalizations l = AppLocalizations.of(context);
     final StashPalette p = StashPalette.of(context);
     final Color bg = selected ? p.inverseSurface : p.raised;
     final Color fg = selected ? p.onInverseSurface : p.textPrimary;
     final Duration d = StashMotion.of(context, StashTokens.durFade);
-    final String? text = label;
-    final String name = semanticLabel ?? text ?? '';
+    final String? text = w.label;
+    final String name = w.semanticLabel ?? text ?? '';
     // The window anchors on this chip on both paths: the touch and the
     // TalkBack action, which sends no pointer-down (D141).
-    final VoidCallback? longPress = onLongPress == null
+    final VoidCallback? longPress = w.onLongPress == null
         ? null
-        : () => onLongPress!(context);
+        : () {
+            if (_abortedPointer != null) return;
+            if (w.holdFill) StashHaptics.longPress();
+            w.onLongPress!(context);
+          };
+    final VoidCallback? tap = w.onTapAt != null
+        ? () => w.onTapAt!(context)
+        : w.onTap;
     return Semantics(
-      key: chipKey,
+      key: w.chipKey,
       button: true,
       selected: selected,
-      enabled: onTap != null,
+      enabled: tap != null,
       label: selected ? l.homeChipSelected(name) : name,
       // TalkBack's double-tap presses the chip (NAV-BUG-09).
-      onTap: onTap,
+      onTap: tap,
       onLongPress: longPress,
-      customSemanticsActions: longPress == null || longPressLabel == null
+      customSemanticsActions: longPress == null || w.longPressLabel == null
           ? null
           : <CustomSemanticsAction, VoidCallback>{
-              CustomSemanticsAction(label: longPressLabel!): longPress,
+              CustomSemanticsAction(label: w.longPressLabel!): longPress,
             },
       excludeSemantics: true,
       child: ConstrainedBox(
@@ -484,63 +633,151 @@ class _Chip extends StatelessWidget {
           minWidth: StashTokens.minTouchTarget,
           minHeight: StashTokens.minTouchTarget,
         ),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: longPress,
-          borderRadius: BorderRadius.circular(StashTokens.space2),
-          child: Center(
-            child: AnimatedContainer(
-              duration: d,
-              curve: StashTokens.easeSheet,
-              constraints: BoxConstraints(
-                minHeight: HomeChipBar.chipHeightOf(context),
-                minWidth: StashTokens.chipHeight,
-              ),
-              padding: EdgeInsets.symmetric(
-                horizontal: text == null
-                    ? StashTokens.space2
-                    : StashTokens.space3,
-              ),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(StashTokens.space2),
-              ),
-              // No `alignment` here: an aligned container fills the
-              // 48 dp hit area, which drew 48 dp pills (O-F18). The row
-              // centers its content inside the 32 dp pill instead.
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  if (icon != null)
-                    Icon(icon, size: StashTokens.iconSm, color: fg),
-                  if (icon != null && text != null)
-                    const SizedBox(width: StashTokens.space1),
-                  if (text != null)
-                    AnimatedDefaultTextStyle(
-                      duration: d,
-                      style: TextStyle(
-                        fontSize: HomeChipBar._fontSize,
-                        fontWeight: FontWeight.w500,
-                        color: fg,
-                      ),
-                      // Long row names end in "…" so a chip never
-                      // fills the bar (200% text).
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: maxLabelWidth),
-                        child: Text(
-                          text,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+        child: Listener(
+          onPointerDown: _start,
+          onPointerMove: _move,
+          onPointerUp: _up,
+          onPointerCancel: _up,
+          child: InkWell(
+            onTap: tap == null || !w.holdFill
+                ? tap
+                : () {
+                    Feedback.forTap(context);
+                    tap();
+                  },
+            onLongPress: longPress,
+            // A row chip's hold buzzes once, from StashHaptics.longPress
+            // above; the InkWell's own long-press feedback would be a second,
+            // so its feedback is off and the tap click is played by hand.
+            enableFeedback: !w.holdFill,
+            borderRadius: BorderRadius.circular(StashTokens.space2),
+            child: Center(
+              child: AnimatedContainer(
+                duration: d,
+                curve: StashTokens.easeSheet,
+                constraints: BoxConstraints(
+                  minHeight: HomeChipBar.chipHeightOf(context),
+                  minWidth: StashTokens.chipHeight,
+                ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(StashTokens.space2),
+                ),
+                // No `alignment` here: an aligned container fills the
+                // 48 dp hit area, which drew 48 dp pills (O-F18). The row
+                // centers its content inside the 32 dp pill instead.
+                child: _HoldFill(
+                  fill: _fill,
+                  held: _down != null && StashMotion.reduced(context),
+                  color: fg.withValues(alpha: StashTokens.statePressOpacity),
+                  radius: StashTokens.space2,
+                  // The padding sits inside the fill, so the fill covers the
+                  // whole pill from its left edge.
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: text == null
+                          ? StashTokens.space2
+                          : StashTokens.space3,
                     ),
-                ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        if (w.icon != null && w.loading)
+                          StashSpinner(size: StashTokens.iconSm, color: fg)
+                        else if (w.icon != null)
+                          Icon(
+                            w.icon,
+                            size: StashTokens.iconSm,
+                            // Nothing to tap yet (an empty or loading list's
+                            // Play all).
+                            color: tap != null
+                                ? fg
+                                : fg.withValues(
+                                    alpha: StashTokens.disabledOpacity,
+                                  ),
+                          ),
+                        if (w.icon != null && text != null)
+                          const SizedBox(width: StashTokens.space1),
+                        if (text != null)
+                          AnimatedDefaultTextStyle(
+                            duration: d,
+                            style: TextStyle(
+                              fontSize: HomeChipBar._fontSize,
+                              fontWeight: FontWeight.w500,
+                              color: fg,
+                            ),
+                            // Long row names end in "…" so a chip never
+                            // fills the bar (200% text).
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: w.maxLabelWidth,
+                              ),
+                              child: Text(
+                                text,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The fill of a held row chip: its pressed shade grows from the start
+/// edge to the far edge over the hold; [held] shows the whole shade at once
+/// (reduced motion).
+class _HoldFill extends StatelessWidget {
+  const _HoldFill({
+    required this.fill,
+    required this.held,
+    required this.color,
+    required this.radius,
+    required this.child,
+  });
+
+  final Animation<double> fill;
+  final bool held;
+  final Color color;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: fill,
+              builder: (BuildContext c, Widget? _) {
+                final double f = held ? 1 : fill.value;
+                if (f <= 0) return const SizedBox.shrink();
+                return Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: f,
+                    heightFactor: 1,
+                    child: ColoredBox(color: color),
+                  ),
+                );
+              },
+            ),
+          ),
+          child,
+        ],
       ),
     );
   }

@@ -56,7 +56,8 @@ import 'card_previews.dart';
 /// override it).
 final FutureProvider<PlayerService Function()?> cardPreviewFactoryProvider =
     FutureProvider<PlayerService Function()?>(
-      (Ref ref) => ref.watch(previewPlayerServiceFactoryProvider.future),
+      (Ref ref) =>
+          ref.watch(previewPlayerServiceFactoryProviderNoFocus.future),
     );
 
 class CardPreviewScope extends ConsumerStatefulWidget {
@@ -216,6 +217,7 @@ class CardPreviewScopeState extends ConsumerState<CardPreviewScope>
           unawaited(_previews?.release());
         },
         onShow: _schedule,
+        onResume: () => _previews?.resume(),
       );
       if (_mini == null) {
         // A dock or close, and an uncovering that ended undocked (a

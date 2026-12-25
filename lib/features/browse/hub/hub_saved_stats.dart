@@ -394,6 +394,8 @@ class _HubSavedFilterShelfState extends ConsumerState<HubSavedFilterShelf> {
     }
     final SavedFilter filter = found;
     BrowseQuery query = BrowseQuery.fromSaved(kind, filter);
+    // A seed stored in the filter is never replayed: the shelf draws its own.
+    query = query.copyWith(sort: query.sort.freshForEntry());
     // D186: a saved filter sorted Random IS a Random shelf: its seed goes
     // to "See all" and the list opens at the card the shelf was at.
     final bool random = query.sort.isRandom;

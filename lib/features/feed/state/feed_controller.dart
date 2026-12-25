@@ -532,6 +532,7 @@ class FeedController extends Notifier<FeedViewState>
             filters: state.filters,
             page: page,
             hidden: state.hidden,
+            generation: gen,
           ),
         );
       }

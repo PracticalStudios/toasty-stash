@@ -45,6 +45,10 @@ class ProxyForm extends ChangeNotifier {
   /// server keeps its saved settings.
   bool dirty = false;
 
+  /// The user changed a field by hand (not the automatic clearing of values
+  /// that belong to another host, which sets only [dirty]).
+  bool userEdited = false;
+
   bool expanded = false;
   bool passwordRevealed = false;
 
@@ -186,6 +190,7 @@ class ProxyForm extends ChangeNotifier {
 
   void edited() {
     dirty = true;
+    userEdited = true;
     problem = null;
     notifyListeners();
   }
@@ -384,7 +389,7 @@ class ProxySettingsSection extends StatelessWidget {
                 StashTokens.minTouchTarget,
                 StashTokens.minTouchTarget,
               ),
-              foregroundColor: p.action,
+              foregroundColor: p.accentText,
             ),
             onPressed: () => showProxyHow(context),
             icon: const Icon(

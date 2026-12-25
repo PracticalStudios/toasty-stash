@@ -113,10 +113,13 @@ final class ReelsPrepareSettled extends ReelsEffect {
 
 /// Play-when-ready on for the player of [page].
 final class ReelsPlay extends ReelsEffect {
-  const ReelsPlay(this.page);
+  const ReelsPlay(this.page, {this.paused = false});
   final int page;
+
+  /// The reel is shown where it was, not started.
+  final bool paused;
   @override
-  List<Object?> get props => [page];
+  List<Object?> get props => [page, paused];
 }
 
 /// Play-when-ready off for the player of [page].

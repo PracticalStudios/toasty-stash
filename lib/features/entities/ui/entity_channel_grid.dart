@@ -10,14 +10,19 @@ import '../../../app/theme/tokens.dart';
 import '../../../core/result.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../ui/ui.dart';
+import '../../browse/data/browse_play_list.dart';
+import '../../browse/data/browse_source.dart';
 import '../../browse/domain/sort.dart';
 import '../../browse/model/browse_item.dart';
+import '../../browse/model/browse_kind.dart';
+import '../../browse/state/browse_query.dart';
 import '../../browse/thumbs/card_thumb_scroll_follow.dart';
 import '../../browse/thumbs/card_thumb_warmup.dart';
 import '../../browse/ui/browse_card.dart' show galleryGridDelegate;
 import '../../browse/ui/browse_strings.dart';
 import '../../browse/ui/card_menu_kinds.dart' show cardHasMenu;
 import '../../browse/ui/kind_sort_sheet.dart';
+import '../../browse/ui/play_all.dart';
 import '../../connection/auth_recovery.dart';
 import '../../foryou/ui/foryou_card_feedback.dart';
 import '../../home/state/home_lists.dart';
@@ -25,6 +30,8 @@ import '../../home/ui/home_chip_bar.dart' show HomeChipAction;
 import '../../home/ui/home_shelf.dart';
 import '../../home/ui/item_open.dart';
 import '../../home/ui/recent_row_card.dart';
+import '../../image/data/image_list_ref.dart';
+import '../../image/ui/image_viewer_route.dart';
 import '../domain/entity_related.dart';
 import '../state/entity_channel.dart';
 import 'entity_detail_layout.dart';
@@ -40,12 +47,105 @@ abstract final class EntityChannelActions {
   static const Key sortKey = ValueKey<String>('entity-channel-sort');
   static const Key seeAllKey = ValueKey<String>('entity-channel-see-all');
   static const Key reshuffleKey = ValueKey<String>('entity-reshuffle');
+  static const Key playAllKey = ValueKey<String>('entity-channel-play-all');
+
+  /// D260: the Videos list plays in the order shown, a Reshuffle's too.
+  /// Nothing happens while it is loading or empty.
+  static void _playAll(
+    BuildContext context,
+    RelatedSpec spec,
+    String name,
+    bool Function() stillShown,
+  ) {
+    final ProviderContainer c = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    final RelatedSpec shown = _withSeed(
+      spec,
+      c.read(entityReshuffleProvider)[EntityReshuffle.keyOf(spec)],
+    );
+    final HomeListState s = c.read(entityChannelListProvider(shown));
+    final int? seed = c.read(
+      entityReshuffleProvider,
+    )[EntityReshuffle.keyOf(spec)];
+    final BrowseSource? src = c.read(browseSourceProvider);
+    final int total = s.total ?? s.length;
+    if (s.phase != HomeListPhase.ready || total <= 0 || src == null) return;
+    unawaited(
+      playSceneList(
+        context,
+        list: BrowsePlayListSource.forQuery(
+          source: src,
+          query: s.query ?? shown.query,
+          total: total,
+        ),
+        name: name,
+        button: spec.key,
+        // The same section and order, not reshuffled since.
+        unchanged: () =>
+            stillShown() &&
+            c.read(entityReshuffleProvider)[EntityReshuffle.keyOf(spec)] ==
+                seed,
+        sceneId: s.itemAt(0)?.id,
+      ),
+    );
+  }
+
+  static const Key slideshowKey = ValueKey<String>('entity-channel-slideshow');
+
+  /// D260: the photo viewer on the first of the Images shown, slideshow
+  /// running. Nothing happens while it is loading or empty.
+  static void _slideshow(BuildContext context, RelatedSpec spec) {
+    final ProviderContainer c = ProviderScope.containerOf(
+      context,
+      listen: false,
+    );
+    final RelatedSpec shown = _withSeed(
+      spec,
+      c.read(entityReshuffleProvider)[EntityReshuffle.keyOf(spec)],
+    );
+    final HomeListState s = c.read(entityChannelListProvider(shown));
+    if (s.phase != HomeListPhase.ready || s.length <= 0) return;
+    final BrowseQuery query = s.query ?? shown.query;
+    final Map<String, dynamic> filter =
+        query.filterInput ?? const <String, dynamic>{};
+    openImageViewer(
+      context,
+      ImageListRef(
+        filter: filter.isEmpty ? null : filter,
+        sort: query.sort,
+        q: query.trimmedQ,
+        imageId: s.itemAt(0)?.id,
+      ),
+      slideshow: true,
+    );
+  }
+
+  /// Whether the list [spec] shows has videos or images to play: Play all
+  /// and the slideshow are greyed out while it is loading, empty or failed.
+  static bool watchPlayable(WidgetRef ref, RelatedSpec spec) {
+    final int? seed = ref.watch(
+      entityReshuffleProvider.select(
+        (Map<String, int> seeds) => seeds[EntityReshuffle.keyOf(spec)],
+      ),
+    );
+    return ref.watch(
+      entityChannelListProvider(_withSeed(spec, seed)).select(
+        (HomeListState s) => s.phase == HomeListPhase.ready && s.length > 0,
+      ),
+    );
+  }
 
   static List<HomeChipAction> of(
     BuildContext context,
     RelatedSpec spec,
     EntityDetailActions actions,
-  ) {
+    String name, {
+    required bool playable,
+    required bool waiting,
+    required bool Function() stillShown,
+  }) {
     final AppLocalizations l = AppLocalizations.of(context);
     final SortSpec sort = spec.query.sort;
     final String sortName = BrowseStrings.sortLabel(l, spec.kind, sort.key);
@@ -73,6 +173,23 @@ abstract final class EntityChannelActions {
             context,
             listen: false,
           ).read(entityReshuffleProvider.notifier).reshuffle(spec),
+        ),
+      if (spec.kind == BrowseKind.scene)
+        HomeChipAction(
+          key: playAllKey,
+          icon: Icons.play_arrow_rounded,
+          semanticLabel: l.browsePlayAll,
+          loading: waiting,
+          onTap: playable
+              ? () => _playAll(context, spec, name, stillShown)
+              : null,
+        ),
+      if (spec.kind == BrowseKind.image)
+        HomeChipAction(
+          key: slideshowKey,
+          icon: Icons.slideshow_rounded,
+          semanticLabel: l.imageSlideshowStart,
+          onTap: playable ? () => _slideshow(context, spec) : null,
         ),
       HomeChipAction(
         key: seeAllKey,
@@ -138,7 +255,11 @@ class EntityChannelGrid extends ConsumerStatefulWidget {
     required this.spec,
     required this.gutter,
     required this.itemsKey,
+    this.listName,
   });
+
+  /// The page's name, for "Play from here" on its Videos (D260).
+  final String? listName;
 
   final RelatedSpec spec;
   final double gutter;
@@ -273,6 +394,10 @@ class _EntityChannelGridState extends ConsumerState<EntityChannelGrid> {
         query: s.query ?? spec.query,
         index: i,
         total: s.total ?? s.length,
+        listName: spec.kind == BrowseKind.scene ? widget.listName : null,
+        playButton: spec.key,
+        // Another section or sort is another grid (keyed by it).
+        listStillShown: () => mounted && _effective == effective,
       );
       if (width != null) {
         return ForYouFoldable(

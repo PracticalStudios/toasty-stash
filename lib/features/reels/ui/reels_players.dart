@@ -78,6 +78,8 @@ class ReelsPlayers {
     double Function()? volume,
     int maxLive = ReelsPoolPolicy.poolSize,
     VideoStartPrefetch? Function()? prefetch,
+    this.resume,
+    this.carry,
     RedactingLogger? log,
   }) : // A named parameter cannot be private.
        // ignore: prefer_initializing_formals
@@ -103,6 +105,15 @@ class ReelsPlayers {
   }
 
   final PlayerPool pool;
+
+  /// The reel to go on with after the app was left, opened at [at].
+  ({String sceneId, Duration at})? resume;
+
+  /// The settled reel is held paused: a quiet retry opens it paused.
+  bool _held = false;
+
+  /// Watch time already counted for that reel, so one watch is one play.
+  ({String sceneId, int playMs, bool counted})? carry;
 
   /// Most slots holding a native player at once (device limit, at most 3).
   final int maxLive;
@@ -408,7 +419,12 @@ class ReelsPlayers {
     // `setMediaItem` + `prepare`). A failed open still counts: the page
     // shows the failure.
     await svc.open(
-      PlayerOpenRequest(scene: scene, first: first, autoPlay: false),
+      PlayerOpenRequest(
+        scene: scene,
+        first: first,
+        autoPlay: false,
+        startAt: resume?.sceneId == sceneId ? resume!.at : Duration.zero,
+      ),
     );
     if (_disposed || work != _work) return false;
     return true;
@@ -453,37 +469,6 @@ class ReelsPlayers {
     _startPrefetch(s.sceneId, scene, _source(scene));
   }
 
-  /// Opens the original of [slot]'s failed reel again at its position (a
-  /// quiet retry, or a swipe back to it); playing when it is the settled
-  /// reel. No-op when the slot holds no player or no longer failed.
-  Future<void> _reopen(int slot, String sceneId) async {
-    if (slot < 0 || _disposed) return;
-    final PlayerService? svc = _slots[slot];
-    if (svc == null || !_holding[slot]) return;
-    final Result<SceneDetail?> r;
-    try {
-      r = await loadScene(sceneId).timeout(ReelsPoolPolicy.sceneLoadTimeout);
-    } on TimeoutException {
-      return;
-    }
-    final SceneDetail? detail = r.valueOrNull;
-    if (_disposed || detail == null || !identical(_slots[slot], svc)) return;
-    final PlayableScene scene = playableSceneFromDetail(detail);
-    final PlaybackSource? first = _source(scene);
-    final PlayerSnapshot before = svc.state.value;
-    if (first == null || before.status != PlayerStatus.failed) return;
-    // A later prepare for the same scene is a no-op again.
-    _openFor[slot] = sceneId;
-    _openFuture[slot] = Future<bool>.value(true);
-    await svc.open(
-      PlayerOpenRequest(
-        scene: scene,
-        first: first,
-        startAt: before.position,
-        autoPlay: _isCurrent(slot),
-      ),
-    );
-  }
 
   /// Runs a preload pass, [parallelPrepares] steps at a time, the target
   /// first, then the neighbour in the swipe's direction ([forwardFirst]);
@@ -615,7 +600,7 @@ class ReelsPlayers {
   /// Plays the settled [page]. Below 3 players, every slot except this
   /// page's and the next page's is stopped, then a next page that was
   /// skipped for lack of room is prepared.
-  void play(int page) {
+  void play(int page, {bool paused = false}) {
     _current = page;
     final int slot = ReelsPoolPolicy.slotFor(page);
     // A swipe back to a reel whose open failed opens it again.
@@ -638,7 +623,11 @@ class ReelsPlayers {
         if (_holding[s] && !keep.contains(s)) _stopSlot(s);
       }
     }
-    if (failedScene != null) {
+    resume = null;
+    _held = paused;
+    if (paused) {
+      unawaited(serviceOf(page)?.pause());
+    } else if (failedScene != null) {
       unawaited(_reopen(slot, failedScene));
     } else {
       unawaited(serviceOf(page)?.play());
@@ -657,7 +646,10 @@ class ReelsPlayers {
     }
   }
 
-  void pause(int page) => unawaited(serviceOf(page)?.pause());
+  void pause(int page) {
+    if (page == _current) _held = true;
+    unawaited(serviceOf(page)?.pause());
+  }
 
   /// Playback speed of [page]'s player (hold = 2x, D51.2).
   void setSpeed(int page, double speed) =>
@@ -736,7 +728,17 @@ class ReelsPlayers {
     final ReelsWatchTrackers? t = trackers;
     final PlayerService? svc = serviceOf(page);
     if (t == null) return;
+    final bool same = carry?.sceneId == sceneId;
+    final int playMs = same ? carry!.playMs : 0;
+    final bool counted = same && carry!.counted;
+    carry = null;
+    // The same watch going on (the app was left and came back) keeps what
+    // was known of the server, as the watch page does with its carry.
+    final ReelsTracking? wiring = tracking;
+    if (!same) wiring?.sender.startWatch(wiring.serverId, sceneId);
     final PlayActivityTracker tracker = t.start(
+      carriedPlayMs: playMs,
+      playCounted: counted,
       slot: ReelsPoolPolicy.slotFor(page),
       sceneId: sceneId,
       sceneDurationSeconds: durationSeconds,

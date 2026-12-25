@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../core/logging.dart';
 import '../../../core/result.dart';
+import '../../image/state/screen_wake.dart' show ScreenWake;
 import '../domain/stream_fallback.dart';
 import '../domain/stream_models.dart';
 import '../domain/stream_selection.dart';
@@ -45,6 +46,7 @@ part 'default_player_poll.dart';
 part 'default_player_play_intent.dart';
 part 'default_player_watchdog.dart';
 part 'default_player_watch.dart';
+part 'default_player_wake.dart';
 
 sealed class _OpenOutcome {
   const _OpenOutcome();
@@ -75,6 +77,7 @@ class DefaultPlayerService
         PlayerVolumeControl,
         PlayerReadAhead,
         PlayerWatchMode,
+        PlayerHeldOpen,
         BudgetOwner {
   DefaultPlayerService({
     required this.backend,
@@ -85,6 +88,8 @@ class DefaultPlayerService
     this.callTimeout = const Duration(seconds: 5),
     this.positionPollInterval = const Duration(milliseconds: 250),
     this.priority = PlayerPriority.foreground,
+    this.wake,
+    this.appHidden = _appHidden,
   }) : _log = log ?? logger;
 
   /// Who this player is for: [PlayerPriority.foreground] (the player
@@ -92,6 +97,46 @@ class DefaultPlayerService
   /// at the native live-player cap instead of waiting for them.
   @override
   PlayerPriority priority;
+
+  /// This service's hold on the screen-on flag (`default_player_wake.dart`);
+  /// null in tests.
+  final ScreenWake? wake;
+  bool _awake = false;
+  Timer? _awakeStall;
+
+  /// Longest the screen stays on for a video that is only loading.
+  static const Duration awakeStallLimit = Duration(seconds: 30);
+
+  /// The app is in the background or the screen is locked: nothing starts.
+  /// `inactive` (shade, split screen, a system window) is not hidden.
+  final bool Function() appHidden;
+
+  static bool _appHidden() {
+    final AppLifecycleState? s;
+    try {
+      s = WidgetsBinding.instance.lifecycleState;
+    } catch (_) {
+      return false; // No binding (plain unit tests).
+    }
+    return s == AppLifecycleState.hidden ||
+        s == AppLifecycleState.paused ||
+        s == AppLifecycleState.detached;
+  }
+
+  /// The latest [play] (true) or [pause] (false) asked since the latest
+  /// [open]; null when neither was. The last wish decides how an open still
+  /// running ends.
+  bool? _wish;
+  bool _openHeld = false;
+
+  @override
+  bool get openHeld => _openHeld;
+
+  bool _starts(bool autoPlay) => (_wish ?? autoPlay) && !appHidden();
+
+  /// A preview that never has sound: its native player takes no audio
+  /// focus, so another app's music goes on.
+  bool silent = false;
 
   /// Native player factory (video_player on Android; a fake in tests).
   final PlayerBackend backend;
@@ -228,6 +273,7 @@ class DefaultPlayerService
     _state.value = _frames.apply(s);
     // The index build waits for audible video (D201: not muted clips).
     VideoActivity.shared.report(this, s, volume: _volume);
+    _syncWake();
   }
 
   void _emit(MediaFailure f) {
@@ -240,6 +286,8 @@ class DefaultPlayerService
   Future<Result<PlaybackSource>> open(PlayerOpenRequest request) async {
     if (_disposed) return const Err<PlaybackSource>(CancelledFailure());
     final int gen = ++_generation;
+    _wish = null;
+    _openHeld = false;
     _pendingSeek = null;
     _watchdog?.cancel();
     _endPlayIntent();
@@ -282,10 +330,15 @@ class DefaultPlayerService
         case _Stale():
           return const Err<PlaybackSource>(CancelledFailure());
         case _Opened(:final bool playing):
-          if (autoPlay) {
+          if (_starts(autoPlay)) {
             final BackendPlayer? p = _player;
-            if (p != null && !playing) await _bounded(p.play(), 'play');
-            _armWatchdog(gen, at);
+            // Asked to play while preparing and paused since: ask again.
+            if (p != null && (!playing || !p.value.playing)) {
+              await _bounded(p.play(), 'play');
+            }
+            if (_starts(autoPlay)) _armWatchdog(gen, at);
+          } else if (autoPlay) {
+            _openHeld = true;
           }
           return Ok<PlaybackSource>(source);
         case _OpenFailed(:final String message, :final bool stalled):
@@ -393,6 +446,7 @@ class DefaultPlayerService
     final Uri routed = _routeFor(source, target, progressive);
     final BackendCreateOptions options = BackendCreateOptions(
       backBuffer: progressive ? Duration.zero : _backBuffer,
+      mixWithOthers: silent,
     );
     final BackendPlayer p = b is NativePlayerBudget
         ? b.createFor(routed, backendFormatFor(source), this, options: options)
@@ -401,9 +455,10 @@ class DefaultPlayerService
     if (_volume != 1) await _applyVolume(p);
     // Watch mode: sought while it prepares and playing once ready (F2a).
     final bool direct = _startsAt(p, progressive);
+    final bool startNow = _starts(autoPlay);
     try {
       await (direct
-              ? (p as BackendStartAt).initializeAt(at, play: autoPlay)
+              ? (p as BackendStartAt).initializeAt(at, play: startNow)
               : p.initialize())
           .timeout(_prepareTimeout(direct, at));
       final String? err = p.value.error;
@@ -436,7 +491,7 @@ class DefaultPlayerService
     }
     if (identical(_opening, p)) _opening = null;
     await _swapIn(p, source, progressive, at);
-    return _Opened(playing: direct && autoPlay);
+    return _Opened(playing: direct && startNow);
   }
 
   /// Relay URL for [target]. The scene's direct file goes through the
@@ -581,7 +636,8 @@ class DefaultPlayerService
   /// watched, so paused preloads cannot stall.
   @override
   Future<void> play() async {
-    if (_disposed) return;
+    if (_disposed || appHidden()) return;
+    _wish = true;
     if (_state.value.status == PlayerStatus.stopped) return _resumeStopped();
     final BackendPlayer? p = _player;
     if (p == null) return;
@@ -631,6 +687,7 @@ class DefaultPlayerService
     if (_disposed) return;
     _volume = volume.isNaN ? 0 : volume.clamp(0.0, 1.0);
     VideoActivity.shared.report(this, _state.value, volume: _volume);
+    _syncWake();
     final BackendPlayer? p = _player;
     if (p != null) await _applyVolume(p);
   }
@@ -687,6 +744,10 @@ class DefaultPlayerService
     // Paused on purpose: not a stall, and the play intent ends.
     _watchdog?.cancel();
     _endPlayIntent();
+    _wish = false;
+    // A player still preparing may already be set to play once ready.
+    final BackendPlayer? opening = _opening;
+    if (opening != null) unawaited(_bounded(opening.pause(), 'pause'));
     final BackendPlayer? p = _player;
     if (p != null) await _bounded(p.pause(), 'pause');
   }
@@ -937,6 +998,7 @@ class DefaultPlayerService
     );
     _frames.dispose();
     VideoActivity.shared.end(this);
+    _setAwake(false);
     _disposed = true;
     if (p != null) await _safeDispose(p);
     await _failures.close();

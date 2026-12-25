@@ -104,7 +104,13 @@ abstract interface class BackendVolume {
 /// Create-time settings of one native player.
 @immutable
 class BackendCreateOptions {
-  const BackendCreateOptions({this.backBuffer = Duration.zero});
+  const BackendCreateOptions({
+    this.backBuffer = Duration.zero,
+    this.mixWithOthers = false,
+  });
+
+  /// The player takes no audio focus (previews that never have sound).
+  final bool mixWithOthers;
 
   /// Media kept behind the playhead, so a seek back inside it needs no
   /// new request (media3 `DefaultLoadControl` back buffer, kept from the
@@ -113,13 +119,17 @@ class BackendCreateOptions {
 
   @override
   bool operator ==(Object other) =>
-      other is BackendCreateOptions && other.backBuffer == backBuffer;
+      other is BackendCreateOptions &&
+      other.backBuffer == backBuffer &&
+      other.mixWithOthers == mixWithOthers;
 
   @override
-  int get hashCode => backBuffer.hashCode;
+  int get hashCode => Object.hash(backBuffer, mixWithOthers);
 
   @override
-  String toString() => 'BackendCreateOptions(backBuffer: $backBuffer)';
+  String toString() =>
+      'BackendCreateOptions(backBuffer: $backBuffer, '
+      'mixWithOthers: $mixWithOthers)';
 }
 
 /// Creates native players and their render views.

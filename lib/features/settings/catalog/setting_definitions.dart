@@ -32,6 +32,9 @@ enum SettingsSectionId {
   logs,
   changelog,
   about,
+
+  /// "Support the app": the Support page, the last row of the list.
+  support,
   jobs,
   statistics,
 
@@ -54,7 +57,7 @@ enum SectionGroup {
   /// "Server activity".
   activity,
 
-  /// The end of the list, without a heading: Advanced and About.
+  /// The end of the list, without a heading: Advanced, About and Support.
   bottom,
 
   /// Not listed: opened from another section ([SectionDef.parent]).
@@ -74,6 +77,10 @@ enum SectionKind {
   /// Read-only server activity and app information with its own page
   /// (jobs, logs, statistics, about, changelog; P5.2/P5.3).
   admin,
+
+  /// The Support page (nothing to set); listed only while
+  /// `supportLinksConfigured`.
+  support,
 }
 
 class SectionDef {

@@ -39,7 +39,7 @@ class VideoActivity {
 
   /// Whether [owner] counts at [volume]: always for the Watch page (a
   /// foreground player) and Reels, otherwise only with sound.
-  bool _counts(Object owner, double volume) =>
+  bool counts(Object owner, double volume) =>
       volume > 0 ||
       (_always[owner] ?? false) ||
       (owner is BudgetOwner && owner.priority == PlayerPriority.foreground);
@@ -50,7 +50,7 @@ class VideoActivity {
   /// [owner]'s latest snapshot, at output [volume] (0 = muted).
   void report(Object owner, PlayerSnapshot s, {double volume = 1}) {
     final bool on = s.playing || s.status == PlayerStatus.opening;
-    if (on && _counts(owner, volume)) {
+    if (on && counts(owner, volume)) {
       _active.add(owner);
     } else {
       _active.remove(owner);

@@ -49,6 +49,46 @@ extension _PlayerScreenUpNext on _PlayerScreenState {
     return true;
   }
 
+  /// Up next is a video list ("Play all", D260).
+  bool get _playsList =>
+      ref.read(upNextFeedProvider(_upNextKey).notifier).isList;
+
+  /// In a video list, a video whose file is missing is passed over (D260):
+  /// the next one plays, at most twice in a row (the third shows its
+  /// notice, as does the last video of the list).
+  void _skipMissing() {
+    if (!_playsList) return;
+    final String id = _sceneId;
+    final UpNextKey key = _upNextKey;
+    void skip() {
+      if (!mounted || _sceneId != id) return;
+      final SceneCard? next = ref.read(upNextFeedProvider(key)).next;
+      if (!_missing.onError(hasNext: next != null)) return;
+      _advance();
+      ref.read(upNextFeedProvider(key).notifier).forget(id);
+    }
+
+    // Not from a build; and the list may still be on its way.
+    ProviderSubscription<bool>? wait;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      wait = ref.listenManual<bool>(
+        upNextFeedProvider(key).select((UpNextState s) => s.loading),
+        (bool? _, bool loading) {
+          if (loading) return;
+          wait?.close();
+          WidgetsBinding.instance.addPostFrameCallback((_) => skip());
+          WidgetsBinding.instance.scheduleFrame();
+        },
+      );
+      if (!ref.read(upNextFeedProvider(key)).loading) {
+        wait?.close();
+        skip();
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   /// Plays the first Up next scene after an ended one.
   void _advance() {
     final UpNextFeed feed = ref.read(upNextFeedProvider(_upNextKey).notifier);
@@ -59,6 +99,98 @@ extension _PlayerScreenUpNext on _PlayerScreenState {
     }
     feed.start(next);
     _switchTo(next.id, saveCurrent: false);
+  }
+
+  /// A row of the playing list's opened list: that video plays now, and the
+  /// list goes on after it.
+  void _pickListRow(SceneCard card, int place, int position) {
+    final UpNextFeed feed = ref.read(upNextFeedProvider(_upNextKey).notifier);
+    final SceneCard? c = feed.jumpTo(card, place, position, _sceneId);
+    if (c == null) return;
+    feed.start(c);
+    _switchTo(c.id, saveCurrent: true, ask: true);
+  }
+
+  /// A suggestion beside a playing list opens like a card anywhere else: a
+  /// player of its own over this one, which waits, paused. Back returns.
+  void _openSuggestion(SceneCard card) {
+    _sh.suggesting = true;
+    SceneCardActions.play(context, ref, card.id);
+  }
+
+  /// [page], the suggestion's player, opened over this one: the video here
+  /// waits (also one still opening, when it would start).
+  void _coveredBy(Object page) {
+    _sh.suggesting = false;
+    _sh.over = page;
+    final PlayerService? svc = _service;
+    if (svc == null) return;
+    _sh.resume = svc.state.value.playing;
+    _sh.resumeFor = _serviceId;
+    _holdCovered(svc);
+  }
+
+  /// Whether a video being opened starts playing: not under another page,
+  /// where it starts on the way back instead.
+  bool _playsNow(bool wanted) {
+    if (_sh.over == null) return wanted;
+    // The video already held, opened again (its player was dropped under
+    // the other page): it was paused here, so it still resumes.
+    _sh.resume = _sh.resumeFor == _sceneId ? _sh.resume || wanted : wanted;
+    _sh.resumeFor = _sceneId;
+    return false;
+  }
+
+  /// Keeps [svc] paused while this page is covered, one it opens meanwhile
+  /// included (a tapped video whose details came after the tap).
+  void _holdCovered(PlayerService svc) {
+    if (_sh.over == null) return;
+    final VoidCallback? last = _sh.hold;
+    if (last != null) _sh.held?.state.removeListener(last);
+    void hold() {
+      if (!svc.state.value.playing) return;
+      _sh.resume = true;
+      scheduleMicrotask(() {
+        if (_sh.over != null) unawaited(svc.pause());
+      });
+    }
+
+    _sh.held = svc;
+    _sh.hold = hold;
+    svc.state.addListener(hold);
+    hold();
+  }
+
+  /// Unregisters this screen; the list player under a suggestion's page is
+  /// told it is on top again.
+  void _unregisterScreen() {
+    _openScreens.remove(this);
+    _release();
+    for (final _PlayerScreenState o in _openScreens) {
+      if (identical(o._sh.over, this)) {
+        // After this page is gone (it restores the system bars and the
+        // orientation as it goes).
+        scheduleMicrotask(o._uncovered);
+      }
+    }
+  }
+
+  void _release() {
+    final VoidCallback? hold = _sh.hold;
+    if (hold != null) _sh.held?.state.removeListener(hold);
+    _sh.hold = null;
+    _sh.held = null;
+    _sh.over = null;
+  }
+
+  void _uncovered() {
+    if (!mounted || _disposed) return;
+    final bool resume = _sh.resume;
+    _release();
+    _sh.resume = false;
+    if (resume) unawaited(_service?.play());
+    if (_lock != _OrientationLock.none) _lockTo(_lock);
+    _rebuild(() => _immersiveApplied = null);
   }
 
   void _toggleAutoplay() {

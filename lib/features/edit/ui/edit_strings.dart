@@ -33,6 +33,9 @@ abstract final class EditStrings {
   /// and an unreachable server reads as a plain failure (D57.7–8).
   static String failureReason(AppLocalizations l, Failure f) => switch (f) {
     TimeoutFailure() => l.failureReasonTimeout,
+    StashBlockedFailure(block: StashBlock.publicAccess) =>
+      l.stashPublicBlockedTitle,
+    StashBlockedFailure() => l.stashUntrustedProxyTitle,
     AuthFailure() || ForbiddenFailure() => l.failureReasonDenied,
     // Review L2: the proxy in front of the server said no, not Stash.
     ProxyFailure() => l.failureReasonProxy,

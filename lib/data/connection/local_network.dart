@@ -44,6 +44,15 @@ class LocalNetworkInfo {
       ipv4 == null &&
       (transport == NetworkTransport.cellular ||
           transport == NetworkTransport.none);
+
+  /// Whether [other] is the same network for ranking addresses: same /24,
+  /// transport and Tailscale. A changed host part alone is not a change.
+  /// (Not `==`: state holders that compare readings keep seeing every new
+  /// reading.)
+  bool sameNetworkAs(LocalNetworkInfo other) =>
+      other.prefix == prefix &&
+      other.transport == transport &&
+      other.hasTailscale == hasTailscale;
 }
 
 /// Whether the scan may run on [net]: Wi-Fi or Ethernet with a local
@@ -146,17 +155,19 @@ class LocalNetwork {
     return fallback;
   }
 
+  /// The platform's transport name as an enum (null: not reported).
+  static NetworkTransport parseTransport(String? t) => switch (t) {
+    'wifi' => NetworkTransport.wifi,
+    'ethernet' => NetworkTransport.ethernet,
+    'cellular' => NetworkTransport.cellular,
+    'none' => NetworkTransport.none,
+    null => NetworkTransport.unknown,
+    _ => NetworkTransport.other,
+  };
+
   Future<NetworkTransport> _transport() async {
     try {
-      final String? t = await channel.invokeMethod<String>('transport');
-      return switch (t) {
-        'wifi' => NetworkTransport.wifi,
-        'ethernet' => NetworkTransport.ethernet,
-        'cellular' => NetworkTransport.cellular,
-        'none' => NetworkTransport.none,
-        null => NetworkTransport.unknown,
-        _ => NetworkTransport.other,
-      };
+      return parseTransport(await channel.invokeMethod<String>('transport'));
     } on MissingPluginException {
       return NetworkTransport.unknown;
     } on PlatformException {

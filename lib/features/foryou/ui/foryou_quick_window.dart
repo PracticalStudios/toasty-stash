@@ -151,7 +151,7 @@ class ForYouQuickWindow extends ConsumerWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: active
-              ? TextStyle(color: p.action, fontWeight: FontWeight.w700)
+              ? TextStyle(color: p.accentText, fontWeight: FontWeight.w700)
               : null,
         ),
       );

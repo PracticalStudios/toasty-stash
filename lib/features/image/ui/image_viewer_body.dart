@@ -113,12 +113,20 @@ extension _ImageViewerBody on _ImageViewerScreenState {
   ) {
     final bool gridMode = _grid.value;
     final SessionImageLoader? loader = ref.watch(sessionImageLoaderProvider);
-    final Widget? grid = _gridLayer(c, loader);
+    final Widget? gridRaw = _gridLayer(c, loader);
     final ViewerFlight? flight = _flight;
+    // Blip fix (owner 2026-12-01): a move toward the grid whose photo has
+    // not painted yet leaves the single view drawn (as the person last saw
+    // it) under the still-hidden flight, so no frame is a bare ground.
+    final bool holdSingle =
+        flight != null && !flight.toSingle && !_flightPainted;
     final Widget? moving = flight == null
         ? null
         : ViewerFlightLayer(
             key: const ValueKey<String>('viewer-flight-layer'),
+            holdBack: holdSingle,
+            onPainted: _flightPaintedNow,
+            onResized: _cutHold,
             flight: flight,
             t: _pinchHero ? kAlwaysCompleteAnimation : _flightT,
             // D99 r1 P2-3: a pinch out moves only this layer.
@@ -126,13 +134,24 @@ extension _ImageViewerBody on _ImageViewerScreenState {
             loader: loader,
             ground: StashPalette.of(context).wall,
           );
-    if (gridMode) {
+    // The grid's bar (close, options) lies under the ignoring single and
+    // flight during the hold: it takes no touch until the move starts (blip
+    // round 13). Wrapped in both branches, so the grid keeps its element.
+    final Widget? grid = gridRaw == null
+        ? null
+        : ExcludeSemantics(
+            excluding: holdSingle,
+            child: IgnorePointer(ignoring: holdSingle, child: gridRaw),
+          );
+    if (gridMode && !holdSingle) {
       return Stack(fit: StackFit.expand, children: <Widget>[?grid, ?moving]);
     }
     final Widget single = _single(context, l, c, loader);
     // A photo growing out of its cell: the single view is built (its
-    // photo decodes) but shows only once the photo has landed.
-    final bool shown = flight == null;
+    // photo decodes) but shows only once the photo has landed. A move to
+    // the grid keeps it drawn until the flight's picture has painted
+    // ([holdSingle]).
+    final bool shown = flight == null || holdSingle;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -142,7 +161,7 @@ extension _ImageViewerBody on _ImageViewerScreenState {
         Opacity(
           key: const ValueKey<String>('viewer-single'),
           opacity: shown ? 1 : 0,
-          child: IgnorePointer(ignoring: !shown, child: single),
+          child: IgnorePointer(ignoring: flight != null, child: single),
         ),
         ?moving,
       ],

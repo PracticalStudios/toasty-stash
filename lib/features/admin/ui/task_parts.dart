@@ -136,7 +136,7 @@ class TaskRow extends StatelessWidget {
                     Text(
                       title,
                       style: t.bodyLarge?.copyWith(
-                        color: accent ? p.action : p.textPrimary,
+                        color: accent ? p.accentText : p.textPrimary,
                       ),
                     ),
                     if (subtitle case final String s)
