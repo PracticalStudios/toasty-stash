@@ -128,6 +128,12 @@ Each page has a header, stats, a favorite button, and a row of chips above an en
 
 ## Install
 
+| Toasty Stash 1.1.0 | Download |
+|---|---|
+| Most phones and tablets | [ToastyStash-1.1.0-arm64-v8a.apk](https://github.com/PracticalStudios/toasty-stash/releases/download/v1.1.0/ToastyStash-1.1.0-arm64-v8a.apk) |
+| Older 32-bit phones | [ToastyStash-1.1.0-armeabi-v7a.apk](https://github.com/PracticalStudios/toasty-stash/releases/download/v1.1.0/ToastyStash-1.1.0-armeabi-v7a.apk) |
+| Not sure: works on both | [ToastyStash-1.1.0-universal.apk](https://github.com/PracticalStudios/toasty-stash/releases/download/v1.1.0/ToastyStash-1.1.0-universal.apk) |
+
 An APK is an Android app installation file. On the [Releases page](https://github.com/PracticalStudios/toasty-stash/releases/latest), expand **Assets** and download `ToastyStash-<version>-arm64-v8a.apk` for most phones, or `ToastyStash-<version>-universal.apk` if you are unsure. Open the downloaded file from your browser's downloads or your phone's Files app. If Android asks, open Settings and allow that browser or file manager to install apps from this source. Return to the installer, tap **Install**, then **Open**.
 
 The app updates itself from Settings > About > Check for updates.
